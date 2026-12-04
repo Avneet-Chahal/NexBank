@@ -1,0 +1,230 @@
+/**
+ * NexBank – Services Page Styling
+ */
+
+.nex-services-page {
+  background-color: var(--navy-50);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.nex-services-content {
+  flex: 1;
+  padding: 4rem 1.5rem;
+}
+
+.nex-services-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.nex-services-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 2rem;
+  margin-bottom: 5rem;
+}
+
+/* Forex Section */
+.nex-forex-section {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-xl);
+  padding: 3rem;
+  box-shadow: var(--shadow-card);
+}
+
+.nex-forex-header {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem;
+  align-items: center;
+  margin-bottom: 3rem;
+}
+
+.nex-forex-title {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  margin-top: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.nex-forex-desc {
+  font-size: 0.95rem;
+  color: var(--navy-600);
+  line-height: 1.6;
+}
+
+.nex-forex-calc {
+  background: var(--navy-50);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.nex-forex-calc-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1rem;
+}
+
+.nex-forex-input-wrap,
+.nex-forex-select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.nex-forex-lbl {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--navy-700);
+}
+
+.nex-forex-input,
+.nex-forex-select {
+  padding: 0.65rem 0.85rem;
+  border: 1.5px solid var(--navy-200);
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+  font-family: var(--font-sans);
+  outline: none;
+  background: var(--white);
+  color: var(--navy-900);
+}
+
+.nex-forex-input:focus,
+.nex-forex-select:focus {
+  border-color: var(--primary-500);
+}
+
+.nex-forex-result-box {
+  padding: 1rem;
+  background: var(--white);
+  border: 1px solid var(--primary-100);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.nex-forex-approx {
+  font-size: 0.8rem;
+  color: var(--navy-500);
+}
+
+.nex-forex-inr-val {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--primary-600);
+}
+
+.nex-forex-rate-note {
+  font-size: 0.75rem;
+  color: var(--navy-400);
+}
+
+.nex-forex-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 1.5rem;
+}
+
+.nex-forex-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.nex-forex-table th,
+.nex-forex-table td {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--navy-100);
+  font-size: 0.925rem;
+}
+
+.nex-forex-table th {
+  background: var(--navy-50);
+  color: var(--navy-900);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.nex-forex-table td {
+  color: var(--navy-700);
+}
+
+.nex-curr-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nex-curr-flag {
+  font-size: 1.2rem;
+}
+
+.nex-forex-disclaimer {
+  font-size: 0.775rem;
+  color: var(--navy-400);
+  line-height: 1.5;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .nex-forex-header {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  .nex-forex-section {
+    padding: 1.5rem;
+  }
+}
+
+.nex-services-page {
+  background: #f1f3f6;
+}
+
+.nex-services-content {
+  padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2rem);
+}
+
+.nex-services-container {
+  max-width: 1240px;
+}
+
+.nex-services-grid {
+  gap: clamp(1.15rem, 2.2vw, 2rem);
+}
+
+.nex-forex-section {
+  border-color: #e0e5ec;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.055);
+}
+
+.nex-forex-calc {
+  border-color: #e1e5eb;
+  background: #f4f6f8;
+}
+
+.nex-forex-result-box {
+  border-color: #f0d7c6;
+}
+
+@media (max-width: 640px) {
+  .nex-services-content {
+    padding: 2.25rem 1rem;
+  }
+
+  .nex-forex-section {
+    padding: 1.25rem;
+  }
+
+  .nex-forex-calc-row {
+    grid-template-columns: 1fr;
+  }
+}

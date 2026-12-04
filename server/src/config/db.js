@@ -52,6 +52,20 @@ export async function connectDB() {
     console.log(
       `[DATABASE] Connected successfully to MongoDB Atlas database: "${mongoose.connection.name}"`
     );
+
+    // Drop legacy unique index on cards.user if present
+    try {
+      const cardsCol = mongoose.connection.collection("cards");
+      const indexes = await cardsCol.indexes();
+      const userIdx = indexes.find((idx) => idx.name === "user_1");
+      if (userIdx && userIdx.unique) {
+        await cardsCol.dropIndex("user_1");
+        console.log("[DATABASE] Dropped legacy unique index 'user_1' on cards collection");
+      }
+    } catch {
+      // Ignore if collection or index does not exist
+    }
+
     return true;
   } catch (error) {
     isConnected = false;

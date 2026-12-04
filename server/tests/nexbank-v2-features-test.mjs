@@ -172,6 +172,23 @@ async function runTests() {
     const ticketIdent = createTicketRes.body.data.id || createTicketRes.body.data.ticketId;
     assert(ticketIdent.startsWith('TKT-'), 'Ticket number generated with proper TKT- prefix');
 
+    // 5b. Public Contact Inquiry Tests (Phase 2 Public Website Integration)
+    const inquiryMissingRes = await request('POST', '/api/tickets/inquiry', {
+      name: 'Rohan Sharma',
+      email: 'invalid-email'
+    });
+    assert(inquiryMissingRes.status === 400, 'POST /api/tickets/inquiry with invalid payload returns 400');
+
+    const inquirySuccessRes = await request('POST', '/api/tickets/inquiry', {
+      name: 'Rohan Sharma',
+      email: 'rohan.sharma@example.com',
+      subject: 'Inquiry regarding Fixed Deposit interest rates',
+      message: 'Hello, I would like to inquire about the quarterly compounding payout options for your 3-year term deposits.'
+    });
+    assert(inquirySuccessRes.status === 201, 'POST /api/tickets/inquiry creates an inquiry ticket (201)');
+    assert(inquirySuccessRes.body.data && inquirySuccessRes.body.data.referenceNumber, 'Inquiry response contains a reference number');
+    assert(inquirySuccessRes.body.data.referenceNumber.startsWith('INQ-') || inquirySuccessRes.body.data.referenceNumber.startsWith('TKT-'), 'Inquiry reference has proper prefix');
+
     // 6. Statement CSV Streaming Export Test
     const exportRes = await request('GET', '/api/accounts/statement/export?format=csv', null, { Authorization: `Bearer ${token}` });
     assert(exportRes.status === 200, 'GET /api/accounts/statement/export returns 200');

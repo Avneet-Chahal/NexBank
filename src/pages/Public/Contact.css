@@ -1,0 +1,359 @@
+/**
+ * NexBank – Contact Us Page Styling
+ */
+
+.nex-contact-page {
+  background-color: var(--navy-50);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.nex-contact-content {
+  flex: 1;
+  padding: 4rem 1.5rem;
+}
+
+.nex-contact-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* Main Grid */
+.nex-contact-main-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 3rem;
+  margin-bottom: 5rem;
+}
+
+.nex-column-header {
+  margin-bottom: 2rem;
+}
+
+.nex-column-title {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.nex-column-desc {
+  font-size: 0.95rem;
+  color: var(--navy-600);
+  line-height: 1.6;
+}
+
+/* Right Info Card */
+.nex-info-card {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-xl);
+  padding: 2.5rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.nex-info-card__title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--navy-900);
+}
+
+.nex-info-card__desc {
+  font-size: 0.9rem;
+  color: var(--navy-600);
+  margin-top: -1rem;
+  line-height: 1.5;
+}
+
+.nex-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.nex-info-item {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.nex-info-item__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--primary-50);
+  color: var(--primary-500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nex-info-item__lbl {
+  display: block;
+  font-size: 0.775rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--navy-500);
+  letter-spacing: 0.03em;
+  margin-bottom: 0.2rem;
+}
+
+.nex-info-item__val {
+  display: block;
+  font-size: 1rem;
+  color: var(--navy-900);
+}
+
+.nex-info-item__note {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--navy-500);
+  margin-top: 0.15rem;
+}
+
+.nex-grievance-box {
+  background: var(--navy-50);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  border-left: 3px solid var(--primary-500);
+}
+
+.nex-grievance-title {
+  font-size: 0.925rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin-bottom: 0.35rem;
+}
+
+.nex-grievance-desc {
+  font-size: 0.825rem;
+  color: var(--navy-600);
+  line-height: 1.5;
+  margin-bottom: 0.5rem;
+}
+
+.nex-grievance-email {
+  font-size: 0.825rem;
+  font-weight: 600;
+  color: var(--primary-600);
+}
+
+/* Branch Locator Section */
+.nex-locator-section {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-xl);
+  padding: 3.5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.nex-city-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 2.5rem;
+  justify-content: center;
+}
+
+.nex-city-pill {
+  padding: 0.5rem 1.2rem;
+  background: var(--navy-50);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-full);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--navy-700);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.nex-city-pill:hover {
+  border-color: var(--primary-500);
+  color: var(--primary-500);
+}
+
+.nex-city-pill--active {
+  background: var(--primary-gradient);
+  color: var(--white);
+  border-color: transparent;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+}
+
+.nex-branches-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.nex-branch-card {
+  background: var(--navy-50);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  transition: all var(--transition-fast);
+}
+
+.nex-branch-card:hover {
+  border-color: var(--primary-500);
+  background: var(--white);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.nex-branch-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.nex-branch-city {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--primary-600);
+  letter-spacing: 0.05em;
+}
+
+.nex-branch-ifsc {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-sm);
+  color: var(--navy-700);
+  font-family: monospace;
+}
+
+.nex-branch-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin-bottom: 0.5rem;
+}
+
+.nex-branch-address {
+  font-size: 0.875rem;
+  color: var(--navy-600);
+  line-height: 1.5;
+  margin-bottom: 1.25rem;
+}
+
+.nex-branch-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  background: var(--white);
+  border-radius: var(--radius-sm);
+  margin-bottom: 1.25rem;
+}
+
+.nex-meta-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+
+.nex-meta-lbl {
+  color: var(--navy-500);
+}
+
+.nex-meta-val {
+  color: var(--navy-800);
+  font-weight: 600;
+}
+
+.nex-branch-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: auto;
+}
+
+.nex-service-tag {
+  font-size: 0.725rem;
+  padding: 0.2rem 0.5rem;
+  background: var(--primary-50);
+  color: var(--primary-700);
+  border-radius: var(--radius-full);
+  font-weight: 600;
+}
+
+.nex-locator-disclaimer {
+  font-size: 0.775rem;
+  color: var(--navy-400);
+  text-align: center;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .nex-contact-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .nex-locator-section {
+    padding: 2rem 1.5rem;
+  }
+}
+
+.nex-contact-page {
+  background: #f1f3f6;
+}
+
+.nex-contact-content {
+  padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2rem);
+}
+
+.nex-contact-container {
+  max-width: 1240px;
+}
+
+.nex-contact-main-grid {
+  gap: clamp(1.5rem, 3vw, 3rem);
+}
+
+.nex-info-card,
+.nex-locator-section {
+  border-color: #e0e5ec;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.055);
+}
+
+.nex-info-item__icon {
+  background: #fff1e6;
+  color: #c75e22;
+}
+
+.nex-branch-card {
+  border-color: #e0e5ec;
+}
+
+.nex-branch-card:hover {
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.09);
+}
+
+.nex-city-pill:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.28);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .nex-contact-content {
+    padding: 2.25rem 1rem;
+  }
+
+  .nex-info-card,
+  .nex-locator-section {
+    padding: 1.35rem;
+  }
+}

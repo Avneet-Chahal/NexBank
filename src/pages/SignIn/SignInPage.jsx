@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import BrandLogo from "../../components/common/BrandLogo";
 import AlertBanner from "../../components/common/AlertBanner";
 import { validateLoginForm } from "../../utils/validation";
-import { loginUser, getRememberedEmail } from "../../services/authService";
+import { getRememberedEmail } from "../../services/authService";
+import { IS_DEVELOPMENT } from "../../services/apiConfig.js";
 import "./SignIn.css";
 
 /**
@@ -12,7 +13,7 @@ import "./SignIn.css";
  * @param {function} props.onNavigate - Page navigation callback (e.g. to 'register' or 'dashboard')
  * @param {function} props.onLoginSuccess - Callback invoked when login succeeds
  */
-export function SignInPage({ onNavigate, onLoginSuccess }) {
+export function SignInPage({ onNavigate, onLogin, onLoginSuccess }) {
   // Controlled form state
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -96,6 +97,9 @@ export function SignInPage({ onNavigate, onLoginSuccess }) {
   const handleSubmit = async (event) => {
     // Prevent default browser form refresh
     event.preventDefault();
+    if (IS_DEVELOPMENT) {
+      console.info("[AUTH FLOW] Sign-in form submit triggered");
+    }
 
     // Reset previous alerts
     setAlert({ type: null, message: "" });
@@ -115,8 +119,11 @@ export function SignInPage({ onNavigate, onLoginSuccess }) {
     setIsLoading(true);
 
     try {
-      // Call simulated authentication service
-      const result = await loginUser(email, password, rememberMe);
+      // Call the authentication service
+      if (typeof onLogin !== "function") {
+        throw new Error("The login service is unavailable. Please try again.");
+      }
+      const result = await onLogin(email, password, rememberMe);
 
       if (result.success) {
         setAlert({
@@ -139,7 +146,7 @@ export function SignInPage({ onNavigate, onLoginSuccess }) {
     } catch (err) {
       setAlert({
         type: "error",
-        message: "An unexpected error occurred. Please try again."
+        message: err?.message || "An unexpected error occurred. Please try again."
       });
     } finally {
       setIsLoading(false);
@@ -247,7 +254,7 @@ export function SignInPage({ onNavigate, onLoginSuccess }) {
           <div className="signin-demo-pill">
             <div className="signin-demo-pill__info">
               <span className="signin-demo-pill__label">
-                <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" style={{ color: "#0052FF" }}>
+                <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" style={{ color: "var(--primary-500)" }}>
                   <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
                 </svg>
                 Demo Credentials:

@@ -12,8 +12,8 @@
   min-height: 100vh;
   background-color: var(--navy-50);
   background-image: 
-    radial-gradient(circle at 80% 20%, rgba(0, 82, 255, 0.035) 0%, transparent 45%),
-    radial-gradient(circle at 20% 80%, rgba(99, 102, 241, 0.035) 0%, transparent 45%);
+    radial-gradient(circle at 80% 20%, rgba(37, 99, 235, 0.035) 0%, transparent 45%),
+    radial-gradient(circle at 20% 80%, rgba(37, 99, 235, 0.035) 0%, transparent 45%);
   display: flex;
   flex-direction: column;
 }
@@ -73,14 +73,14 @@
   font-weight: 700;
   cursor: pointer;
   transition: all var(--transition-fast);
-  box-shadow: 0 4px 14px rgba(0, 82, 255, 0.28);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
   user-select: none;
 }
 
 .tickets-action-btn:hover {
   background: var(--primary-hover-gradient);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(0, 82, 255, 0.38);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.38);
 }
 
 .tickets-action-btn:focus-visible {
@@ -93,7 +93,7 @@
    ========================================================================== */
 .academic-support-notice {
   background: linear-gradient(135deg, rgba(239, 246, 255, 0.95) 0%, rgba(245, 243, 255, 0.95) 100%);
-  border: 1px solid rgba(99, 102, 241, 0.22);
+  border: 1px solid rgba(37, 99, 235, 0.22);
   border-radius: var(--radius-lg);
   padding: 13px 18px;
   margin-bottom: 28px;
@@ -102,7 +102,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  box-shadow: 0 2px 8px rgba(0, 82, 255, 0.04);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.04);
 }
 
 .academic-support-notice__icon {
@@ -221,7 +221,7 @@
 .ticket-card__status--In_Review {
   background-color: #DBEAFE;
   color: #1E40AF;
-  border: 1px solid rgba(0, 82, 255, 0.25);
+  border: 1px solid rgba(37, 99, 235, 0.25);
 }
 
 .ticket-card__status--Resolved {
@@ -301,7 +301,7 @@
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
-  box-shadow: 0 4px 12px rgba(0, 82, 255, 0.12);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
 }
 
 .tickets-empty-card h3 {
@@ -441,7 +441,7 @@
 .form-input:focus {
   outline: none;
   border-color: var(--primary-500);
-  box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .form-textarea {
@@ -485,7 +485,7 @@
   background: var(--primary-gradient);
   border: 1px solid transparent;
   color: var(--white);
-  box-shadow: 0 4px 12px rgba(0, 82, 255, 0.25);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
 }
 
 .modal-footer .btn-primary:hover {

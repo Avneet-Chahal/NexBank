@@ -1,0 +1,891 @@
+/* =============================================================================
+   NexBank Phase 7: Unified Financial Dashboard & Multi-Source Ledger
+   ============================================================================= */
+
+.nex-finances-page {
+  background-color: var(--color-bg, #0b0f19);
+  min-height: 100vh;
+  color: var(--color-text, #f8fafc);
+}
+
+.nex-finances-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+/* -----------------------------------------------------------------------------
+   Hero Header
+   ----------------------------------------------------------------------------- */
+.nex-finances-hero {
+  margin-bottom: 2rem;
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.9) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+}
+
+.nex-finances-hero__title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.nex-finances-title {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 0.5rem 0;
+  letter-spacing: -0.02em;
+}
+
+.nex-finances-subtitle {
+  font-size: 0.95rem;
+  color: #94a3b8;
+  margin: 0;
+  max-width: 680px;
+  line-height: 1.5;
+}
+
+.nex-finances-hero__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* -----------------------------------------------------------------------------
+   Top Metric Cards
+   ----------------------------------------------------------------------------- */
+.nex-finances-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.nex-fin-card {
+  background: rgba(17, 24, 39, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.nex-fin-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.nex-fin-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.nex-fin-card__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.nex-fin-card__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nex-fin-card__icon--balance {
+  background: rgba(14, 165, 233, 0.15);
+  color: #60A5FA;
+}
+
+.nex-fin-card__icon--income {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+.nex-fin-card__icon--expense {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
+.nex-fin-card__value {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+}
+
+.nex-fin-card__value--income { color: #34d399; }
+.nex-fin-card__value--expense { color: #f87171; }
+
+.nex-fin-card__split {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.nex-fin-card__hint {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-top: auto;
+}
+
+/* -----------------------------------------------------------------------------
+   Accounts Portfolio Strip
+   ----------------------------------------------------------------------------- */
+.nex-finances-accounts-section {
+  margin-bottom: 2.25rem;
+}
+
+.nex-section-header {
+  margin-bottom: 1.25rem;
+}
+
+.nex-section-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 0.25rem 0;
+}
+
+.nex-section-subtitle {
+  font-size: 0.875rem;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.nex-accounts-pills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.nex-acc-pill-card {
+  padding: 1.25rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  transition: all 0.2s ease;
+}
+
+.nex-acc-pill-card:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.nex-acc-pill-card--internal {
+  border-left: 3px solid #60A5FA;
+}
+
+.nex-acc-pill-card--external {
+  border-left: 3px solid #a855f7;
+}
+
+.nex-acc-pill-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.nex-acc-pill-inst {
+  font-size: 0.825rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+}
+
+.nex-acc-tag {
+  font-size: 0.7rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.nex-acc-tag--verified {
+  background: rgba(96, 165, 250, 0.15);
+  color: #60A5FA;
+}
+
+.nex-acc-tag--unverified {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+
+.nex-acc-pill-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 0.2rem;
+}
+
+.nex-acc-pill-number {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-bottom: 0.75rem;
+}
+
+.nex-acc-pill-balance {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-top: auto;
+}
+
+/* -----------------------------------------------------------------------------
+   Category Breakdown Section
+   ----------------------------------------------------------------------------- */
+.nex-finances-category-section {
+  background: rgba(17, 24, 39, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 1.5rem;
+  margin-bottom: 2.25rem;
+}
+
+.nex-category-bars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+
+.nex-cat-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.nex-cat-bar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.nex-cat-name {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.nex-cat-amt {
+  color: #94a3b8;
+}
+
+.nex-cat-bar-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.nex-cat-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #60A5FA 0%, #60A5FA 100%);
+  border-radius: 9999px;
+}
+
+/* -----------------------------------------------------------------------------
+   Ledger Section & Multi-source Filters
+   ----------------------------------------------------------------------------- */
+.nex-finances-ledger-section {
+  background: rgba(17, 24, 39, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 1.75rem;
+}
+
+.nex-ledger-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+  align-items: flex-end;
+  margin-bottom: 1.5rem;
+  background: rgba(15, 23, 42, 0.5);
+  padding: 1rem;
+  border-radius: 10px;
+}
+
+.nex-filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.nex-filter-item label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.nex-filter-item select,
+.nex-filter-item input {
+  padding: 0.5rem 0.85rem;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 0.85rem;
+}
+
+.nex-filter-item--search {
+  flex: 1;
+  min-width: 200px;
+}
+
+.nex-ledger-table-wrap {
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.nex-ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.nex-ledger-table th {
+  background: rgba(15, 23, 42, 0.9);
+  padding: 0.85rem 1rem;
+  color: #94a3b8;
+  font-size: 0.775rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nex-ledger-table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+}
+
+.nex-ledger-table tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.nex-cell-date {
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.nex-cell-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.tx-title-main {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.tx-merchant-tag {
+  font-size: 0.725rem;
+  color: #60A5FA;
+}
+
+.nex-cat-tag {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 0.775rem;
+}
+
+.nex-cell-acc {
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+
+.nex-cell-amt {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nex-cell-amt--income { color: #34d399; }
+.nex-cell-amt--expense { color: #f87171; }
+
+/* -----------------------------------------------------------------------------
+   Source Pills
+   ----------------------------------------------------------------------------- */
+.nex-source-pill {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.725rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.nex-source-pill--simulated {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60A5FA;
+  border: 1px solid rgba(96, 165, 250, 0.25);
+}
+
+.nex-source-pill--imported {
+  background: rgba(168, 85, 247, 0.12);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.25);
+}
+
+.nex-source-pill--manual {
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+/* -----------------------------------------------------------------------------
+   Modal Dialog Styles
+   ----------------------------------------------------------------------------- */
+.nex-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1.5rem;
+}
+
+.nex-modal-card {
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 2rem;
+  width: 100%;
+  max-width: 520px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+}
+
+.nex-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.nex-modal-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+}
+
+.nex-modal-close-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.nex-modal-disclaimer {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-size: 0.8rem;
+  color: #fbbf24;
+  line-height: 1.4;
+  margin-bottom: 1.25rem;
+}
+
+.nex-modal-banner {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.nex-modal-banner--error {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.nex-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.nex-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.nex-fin-loading,
+.nex-fin-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+  color: #94a3b8;
+  gap: 1rem;
+}
+
+/* Align the ledger with the customer banking workspace */
+.nex-finances-page {
+  min-height: 0;
+  background: transparent;
+  color: var(--text-strong);
+}
+
+.nex-finances-container {
+  max-width: 1360px;
+  padding: 1.75rem 1.75rem 3rem;
+}
+
+.nex-finances-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(37, 99, 235, 0.12), transparent 38%),
+    var(--surface-card);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: none;
+}
+
+.nex-finances-title {
+  color: var(--text-strong);
+  font-size: clamp(1.6rem, 2.4vw, 2rem);
+}
+
+.nex-finances-subtitle,
+.nex-fin-card__label,
+.nex-fin-card__split,
+.nex-fin-card__hint,
+.nex-section-subtitle {
+  color: var(--text-secondary);
+}
+
+.nex-finances-hero__actions {
+  gap: 0.6rem;
+}
+
+.nex-btn {
+  border-radius: var(--radius-md);
+  font-weight: 650;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.nex-btn--secondary {
+  border: 1px solid var(--border-default);
+  background: var(--surface-card);
+  color: var(--text-strong);
+}
+
+.nex-btn--secondary:hover {
+  border-color: var(--primary-200);
+  background: var(--primary-50);
+  color: var(--primary-700);
+}
+
+.nex-btn--primary {
+  border-color: transparent;
+  background: var(--primary-gradient);
+  color: #fff;
+}
+
+.nex-btn--primary:hover {
+  background: var(--primary-hover-gradient);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.nex-btn--ai {
+  border: 1px solid var(--primary-200) !important;
+  background: var(--primary-50) !important;
+  color: var(--primary-700) !important;
+}
+
+.nex-fin-card,
+.nex-finances-category-section,
+.nex-finances-ledger-section {
+  border: 1px solid rgba(22, 33, 43, 0.1);
+  border-radius: 16px;
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card);
+}
+
+.nex-fin-card {
+  min-width: 0;
+  padding: 1.35rem;
+}
+
+.nex-fin-card:hover {
+  border-color: var(--primary-200);
+}
+
+.nex-fin-card__label,
+.nex-filter-item label {
+  color: var(--text-secondary);
+}
+
+.nex-fin-card__value {
+  color: var(--text-strong);
+  font-size: clamp(1.45rem, 2vw, 1.8rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.nex-fin-card__value--income,
+.nex-cell-amt--income {
+  color: #047857;
+}
+
+.nex-fin-card__value--expense,
+.nex-cell-amt--expense {
+  color: #b91c1c;
+}
+
+.nex-fin-card__icon--income {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.nex-fin-card__icon--expense {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.nex-section-title {
+  color: var(--text-strong);
+}
+
+.nex-acc-pill-card {
+  border-color: var(--border-default);
+  background: var(--surface-card);
+}
+
+.nex-acc-pill-card:hover {
+  border-color: var(--primary-200);
+  background: var(--surface-raised);
+}
+
+.nex-acc-pill-card--external {
+  border-left-color: #9a6bc3;
+}
+
+.nex-acc-pill-inst,
+.nex-acc-pill-name,
+.nex-acc-pill-balance,
+.nex-cat-name {
+  color: var(--text-strong);
+}
+
+.nex-acc-pill-number,
+.nex-cat-amt,
+.nex-cell-date,
+.nex-cell-acc {
+  color: var(--text-secondary);
+}
+
+.nex-finances-category-section,
+.nex-finances-ledger-section {
+  padding: 1.5rem;
+}
+
+.nex-category-bars-grid {
+  gap: 1.1rem 1.5rem;
+}
+
+.nex-cat-bar-track {
+  height: 8px;
+  background: var(--surface-subtle);
+}
+
+.nex-cat-bar-fill {
+  background: var(--primary-gradient);
+}
+
+.nex-ledger-filters {
+  background: var(--surface-subtle);
+}
+
+.nex-filter-item label {
+  color: var(--navy-700);
+}
+
+.nex-filter-item select,
+.nex-filter-item input {
+  min-height: 40px;
+  border-color: var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-strong);
+}
+
+.nex-ledger-table-wrap {
+  border-color: var(--border-default);
+}
+
+.nex-ledger-table th {
+  background: var(--surface-subtle);
+  border-color: var(--border-default);
+  color: var(--text-secondary);
+}
+
+.nex-ledger-table td {
+  border-color: rgba(22, 33, 43, 0.08);
+  color: var(--text-strong);
+}
+
+.nex-ledger-table tr:hover td {
+  background: rgba(21, 30, 39, 0.035);
+}
+
+.tx-title-main {
+  color: var(--text-strong);
+}
+
+.nex-cat-tag {
+  background: var(--surface-subtle);
+  color: var(--navy-700);
+}
+
+.nex-source-pill--simulated {
+  background: var(--primary-50);
+  border-color: var(--primary-200);
+  color: var(--primary-700);
+}
+
+.nex-source-pill--manual {
+  background: #fff7e6;
+  border-color: #f5d69b;
+  color: #8a5a00;
+}
+
+.nex-modal-card {
+  max-height: min(90vh, 840px);
+  overflow: auto;
+  border-color: var(--border-default);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-xl);
+}
+
+.nex-modal-title {
+  color: var(--text-strong);
+}
+
+.nex-modal-close-btn,
+.nex-fin-loading,
+.nex-fin-empty {
+  color: var(--text-secondary);
+}
+
+.nex-modal-disclaimer {
+  border-color: var(--primary-200);
+  background: var(--primary-50);
+  color: var(--primary-700);
+}
+
+.nex-pagination-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 1.25rem;
+}
+
+.nex-pagination-info {
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .nex-finances-container {
+    padding: 1.25rem 1rem 2rem;
+  }
+
+  .nex-finances-hero,
+  .nex-finances-category-section,
+  .nex-finances-ledger-section {
+    padding: 1.25rem;
+  }
+
+  .nex-finances-hero__actions {
+    width: 100%;
+  }
+
+  .nex-finances-hero__actions .nex-btn {
+    flex: 1 1 180px;
+  }
+
+  .nex-ledger-filters {
+    align-items: stretch;
+  }
+
+  .nex-filter-item,
+  .nex-filter-item--search {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+
+  .nex-pagination-footer {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .nex-finances-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nex-finances-hero__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nex-finances-hero__actions .nex-btn {
+    flex: auto;
+  }
+
+  .nex-pagination-footer {
+    justify-content: center;
+  }
+
+  .nex-pagination-info {
+    order: -1;
+    flex-basis: 100%;
+  }
+}

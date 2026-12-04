@@ -1,0 +1,353 @@
+/**
+ * NexBank – Utility & Bill Payments Stylesheet
+ */
+
+.bills-layout {
+  min-height: 100vh;
+  background-color: var(--navy-50, #F8FAFC);
+  background-image: 
+    radial-gradient(circle at 15% 15%, rgba(2, 132, 199, 0.035) 0%, transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.035) 0%, transparent 45%);
+  display: flex;
+  flex-direction: column;
+}
+
+.bills-main {
+  flex: 1;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 24px 64px 24px;
+}
+
+/* Toast */
+.bills-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 14px 20px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+  z-index: 2000;
+  animation: slideUpToast 250ms ease;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.bills-toast svg {
+  color: #10B981;
+}
+
+/* Header */
+.bills-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.bills-header__title {
+  font-size: 1.95rem;
+  font-weight: 800;
+  color: var(--navy-900, #0F172A);
+  letter-spacing: -0.03em;
+}
+
+.bills-header__subtitle {
+  font-size: 0.95rem;
+  color: var(--navy-500, #64748B);
+  margin-top: 4px;
+}
+
+.bills-header__balance-badge {
+  background: #FFFFFF;
+  border: 1px solid var(--navy-200, #E2E8F0);
+  padding: 12px 20px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+/* Category Grid */
+.utility-categories-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+@media (max-width: 900px) {
+  .utility-categories-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .utility-categories-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.utility-cat-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.utility-cat-card:hover {
+  transform: translateY(-2px);
+  border-color: #2563EB;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+}
+
+.utility-cat-card--active {
+  border-color: #2563EB !important;
+  background: #F0F6FF !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.16);
+}
+
+.cat-icon-wrapper {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #F8FAFC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cat-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0F172A;
+  text-align: center;
+}
+
+/* Content Grid */
+.bills-content-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .bills-content-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bills-form-card {
+  background: #FFFFFF;
+  border: 1px solid var(--navy-200, #E2E8F0);
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+}
+
+.form-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.form-card-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.form-card-tag {
+  background: #ECFDF5;
+  color: #059669;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.bills-error-banner {
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
+.bills-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.direct-debit-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.direct-debit-note svg {
+  color: #2563EB;
+  flex-shrink: 0;
+}
+
+.pay-bill-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 24px;
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 180ms ease;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+  margin-top: 10px;
+}
+
+.pay-bill-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+}
+
+.pay-bill-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* History Card */
+.bills-history-card {
+  background: #FFFFFF;
+  border: 1px solid var(--navy-200, #E2E8F0);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.history-card-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.history-card-desc {
+  font-size: 0.82rem;
+  color: #64748B;
+  margin-top: 2px;
+  margin-bottom: 18px;
+}
+
+.bills-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bill-history-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  transition: all 140ms ease;
+}
+
+.bill-history-item:hover {
+  background: #F1F5F9;
+}
+
+.bill-item-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #ECFDF5;
+  color: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bill-item-info {
+  flex: 1;
+}
+
+.bill-item-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.bill-item-sub {
+  font-size: 0.76rem;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+.bill-item-time {
+  font-size: 0.72rem;
+  color: #94A3B8;
+  margin-top: 2px;
+}
+
+.bill-item-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.paid-tag {
+  background: #ECFDF5;
+  color: #059669;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.empty-bills-box {
+  padding: 32px 16px;
+  text-align: center;
+  color: #94A3B8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+}

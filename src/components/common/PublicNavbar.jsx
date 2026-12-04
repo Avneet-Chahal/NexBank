@@ -1,60 +1,75 @@
 import React, { useState, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import BrandLogo from "./BrandLogo";
+import "./PublicNavbar.css";
 
 /**
  * PublicNavbar Component
  * 
- * Reusable navigation bar for the 5 PUBLIC website pages:
- * 1. Home
- * 2. Features
- * 3. Security
- * 4. About Us
- * 5. Support
+ * Master navigation bar across all Public Banking Website pages:
+ * 1. Home (/)
+ * 2. Products (/products)
+ * 3. Services (/services)
+ * 4. Security (/security)
+ * 5. About Us (/about)
+ * 6. Contact (/contact)
+ * 7. Help (/help)
  * 
- * Includes:
- * - Left: NexBank brand logo + Enterprise Digital Banking tagline
- * - Center: Home | Features | Security | About Us | Support
- * - Right: Customer Login (navigates to Sign In page)
- * - Highlights the active public page (activePage)
- * - Mobile responsive drawer menu
+ * Supports both modern React Router declarative navigation and legacy onNavigate callbacks.
  * 
  * @param {object} props
- * @param {'home' | 'features' | 'security' | 'about' | 'support'} props.activePage - Currently active public page
- * @param {function} props.onNavigate - Navigation callback
+ * @param {string} [props.activePage] - Optional manual override
+ * @param {function} [props.onNavigate] - Optional legacy navigation callback
  */
-export function PublicNavbar({ activePage = "home", onNavigate }) {
+export function PublicNavbar({ activePage, onNavigate }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  // Monitor scroll offset for subtle background elevation
+  // Determine active path from location.pathname if activePage not explicitly provided
+  const currentPath = location?.pathname || "/";
+  const activeKey =
+    activePage ||
+    (currentPath === "/" ? "home" : currentPath.replace(/^\//, ""));
+
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 20) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
+      setIsScrolled(window.scrollY > 20);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleNavClick = (pageId) => {
+  const handleNavClick = (targetPath, pageKey) => {
     setIsMobileMenuOpen(false);
     if (onNavigate) {
-      onNavigate(pageId);
+      onNavigate(pageKey);
+    } else {
+      navigate(targetPath);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
+
+  const navLinks = [
+    { key: "home", label: "Home", to: "/" },
+    { key: "products", label: "Products", to: "/products" },
+    { key: "services", label: "Services", to: "/services" },
+    { key: "security", label: "Security", to: "/security" },
+    { key: "about", label: "About Us", to: "/about" },
+    { key: "contact", label: "Contact", to: "/contact" },
+    { key: "help", label: "Help & FAQs", to: "/help" }
+  ];
 
   return (
     <header className={`landing-nav ${isScrolled ? "landing-nav--scrolled" : ""}`}>
       <div className="landing-nav__container">
         
-        {/* Left: Brand Logo & Enterprise Identity */}
+        {/* Left: Brand Logo & Identity */}
         <div 
           className="landing-nav__brand"
-          onClick={() => handleNavClick("home")}
+          onClick={() => handleNavClick("/", "home")}
           role="button"
           tabIndex={0}
           aria-label="NexBank Home"
@@ -62,61 +77,31 @@ export function PublicNavbar({ activePage = "home", onNavigate }) {
           <BrandLogo size="default" light showTagline />
         </div>
 
-        {/* Center: Desktop Navigation Links (5 Public Pages) */}
+        {/* Center: Desktop Navigation Links */}
         <nav className="landing-nav__links" aria-label="Public Website Navigation">
-          <button
-            type="button"
-            className={`landing-nav__link ${activePage === "home" ? "landing-nav__link--active" : ""}`}
-            onClick={() => handleNavClick("home")}
-            aria-current={activePage === "home" ? "page" : undefined}
-          >
-            <span>Home</span>
-          </button>
-
-          <button
-            type="button"
-            className={`landing-nav__link ${activePage === "features" ? "landing-nav__link--active" : ""}`}
-            onClick={() => handleNavClick("features")}
-            aria-current={activePage === "features" ? "page" : undefined}
-          >
-            <span>Features</span>
-          </button>
-
-          <button
-            type="button"
-            className={`landing-nav__link ${activePage === "security" ? "landing-nav__link--active" : ""}`}
-            onClick={() => handleNavClick("security")}
-            aria-current={activePage === "security" ? "page" : undefined}
-          >
-            <span>Security</span>
-          </button>
-
-          <button
-            type="button"
-            className={`landing-nav__link ${activePage === "about" ? "landing-nav__link--active" : ""}`}
-            onClick={() => handleNavClick("about")}
-            aria-current={activePage === "about" ? "page" : undefined}
-          >
-            <span>About Us</span>
-          </button>
-
-          <button
-            type="button"
-            className={`landing-nav__link ${activePage === "support" ? "landing-nav__link--active" : ""}`}
-            onClick={() => handleNavClick("support")}
-            aria-current={activePage === "support" ? "page" : undefined}
-          >
-            <span>Support</span>
-          </button>
+          {navLinks.map((link) => {
+            const isActive = activeKey === link.key || currentPath === link.to;
+            return (
+              <button
+                key={link.key}
+                type="button"
+                className={`landing-nav__link ${isActive ? "landing-nav__link--active" : ""}`}
+                onClick={() => handleNavClick(link.to, link.key)}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <span>{link.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Right: Customer Login Action */}
+        {/* Right: Auth Actions (Customer Login & Open Account) */}
         <div className="landing-nav__actions">
-          <button
-            type="button"
+          <Link
+            to="/signin"
             id="public-customer-login-btn"
             className="landing-nav__login-btn"
-            onClick={() => onNavigate && onNavigate("signin")}
+            onClick={() => setIsMobileMenuOpen(false)}
           >
             <svg 
               viewBox="0 0 24 24" 
@@ -131,7 +116,16 @@ export function PublicNavbar({ activePage = "home", onNavigate }) {
               <circle cx="12" cy="7" r="4" />
             </svg>
             <span>Customer Login</span>
-          </button>
+          </Link>
+
+          <Link
+            to="/register"
+            id="public-open-account-btn"
+            className="landing-nav__register-btn-desktop"
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            Open Account
+          </Link>
 
           {/* Mobile Hamburger Toggle Button */}
           <button
@@ -162,70 +156,38 @@ export function PublicNavbar({ activePage = "home", onNavigate }) {
       {isMobileMenuOpen && (
         <div className="landing-nav__mobile-drawer">
           <div className="landing-nav__mobile-links">
-            <button
-              type="button"
-              className={`landing-nav__mobile-link ${activePage === "home" ? "landing-nav__mobile-link--active" : ""}`}
-              onClick={() => handleNavClick("home")}
-              aria-current={activePage === "home" ? "page" : undefined}
-            >
-              Home
-            </button>
-            <button
-              type="button"
-              className={`landing-nav__mobile-link ${activePage === "features" ? "landing-nav__mobile-link--active" : ""}`}
-              onClick={() => handleNavClick("features")}
-              aria-current={activePage === "features" ? "page" : undefined}
-            >
-              Features
-            </button>
-            <button
-              type="button"
-              className={`landing-nav__mobile-link ${activePage === "security" ? "landing-nav__mobile-link--active" : ""}`}
-              onClick={() => handleNavClick("security")}
-              aria-current={activePage === "security" ? "page" : undefined}
-            >
-              Security
-            </button>
-            <button
-              type="button"
-              className={`landing-nav__mobile-link ${activePage === "about" ? "landing-nav__mobile-link--active" : ""}`}
-              onClick={() => handleNavClick("about")}
-              aria-current={activePage === "about" ? "page" : undefined}
-            >
-              About Us
-            </button>
-            <button
-              type="button"
-              className={`landing-nav__mobile-link ${activePage === "support" ? "landing-nav__mobile-link--active" : ""}`}
-              onClick={() => handleNavClick("support")}
-              aria-current={activePage === "support" ? "page" : undefined}
-            >
-              Support
-            </button>
+            {navLinks.map((link) => {
+              const isActive = activeKey === link.key || currentPath === link.to;
+              return (
+                <button
+                  key={link.key}
+                  type="button"
+                  className={`landing-nav__mobile-link ${isActive ? "landing-nav__mobile-link--active" : ""}`}
+                  onClick={() => handleNavClick(link.to, link.key)}
+                  aria-current={isActive ? "page" : undefined}
+                >
+                  {link.label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="landing-nav__mobile-actions">
-            <button
-              type="button"
+            <Link
+              to="/signin"
               className="landing-nav__mobile-login-btn"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                onNavigate && onNavigate("signin");
-              }}
+              onClick={() => setIsMobileMenuOpen(false)}
             >
               Customer Login
-            </button>
+            </Link>
 
-            <button
-              type="button"
+            <Link
+              to="/register"
               className="landing-nav__mobile-register-btn"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                onNavigate && onNavigate("register");
-              }}
+              onClick={() => setIsMobileMenuOpen(false)}
             >
               Create Account
-            </button>
+            </Link>
           </div>
         </div>
       )}

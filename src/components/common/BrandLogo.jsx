@@ -38,8 +38,8 @@ export function BrandLogo({ size = "default", light = false, showTagline = false
           />
           <defs>
             <linearGradient id="brandGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#0052FF" />
-              <stop offset="1" stopColor="#0F172A" />
+              <stop stopColor="#2563EB" />
+              <stop offset="1" stopColor="#17212B" />
             </linearGradient>
           </defs>
         </svg>

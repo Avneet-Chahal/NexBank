@@ -8,6 +8,8 @@ import {
   getTicketById,
   createTicket
 } from "../data/ticketStore.js";
+import { Notification } from "../models/Notification.js";
+import { createNotification } from "../data/notificationStore.js";
 
 const router = Router();
 const DEFAULT_CUSTOMER_ID = "NX-8801";
@@ -101,6 +103,21 @@ router.post("/", requireAuth, async (req, res, next) => {
         status: "Open"
       });
 
+      // Create in-app notification confirming ticket submission
+      try {
+        const ticketRef = created.ticketId ? ` (ID: ${created.ticketId})` : "";
+        await Notification.create({
+          user: req.user._id,
+          title: "Support Ticket Submitted",
+          message: `Your support ticket '${created.subject}' has been submitted successfully${ticketRef}. Our team will review it.`,
+          type: "activity",
+          isRead: false
+        });
+      } catch (notifErr) {
+        // Notification failure must not falsely report ticket submission failure
+        console.error("[TICKETS] Failed to create in-app notification (handled gracefully):", notifErr.message);
+      }
+
       return res.status(201).json({
         success: true,
         message: "Support ticket registered successfully.",
@@ -120,6 +137,20 @@ router.post("/", requireAuth, async (req, res, next) => {
       },
       currentUserId
     );
+
+    try {
+      const ticketRef = newTicket.id ? ` (ID: ${newTicket.id})` : "";
+      createNotification(
+        {
+          title: "Support Ticket Submitted",
+          message: `Your support ticket '${newTicket.subject}' has been submitted successfully${ticketRef}. Our team will review it.`,
+          type: "activity"
+        },
+        currentUserId
+      );
+    } catch (notifErr) {
+      console.error("[TICKETS] In-memory notification creation error (handled gracefully):", notifErr.message);
+    }
 
     res.status(201).json({
       success: true,
@@ -174,6 +205,127 @@ router.get("/:id", requireAuth, async (req, res, next) => {
     res.status(200).json({
       success: true,
       data: item,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route   POST /api/tickets/inquiry
+ * @desc    Submit a public contact/helpdesk inquiry with validation
+ * @access  Public (Authenticated or Guest)
+ */
+router.post("/inquiry", optionalAuth, async (req, res, next) => {
+  try {
+    const { name, email, subject, message, category, phone } = req.body;
+
+    // 1. Input Validation
+    if (!name || typeof name !== "string" || name.trim().length < 2) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Please provide your full name (at least 2 characters).", statusCode: 400, field: "name" }
+      });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || typeof email !== "string" || !emailRegex.test(email.trim())) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Please provide a valid email address.", statusCode: 400, field: "email" }
+      });
+    }
+
+    if (!subject || typeof subject !== "string" || subject.trim().length < 3) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Subject line must be at least 3 characters.", statusCode: 400, field: "subject" }
+      });
+    }
+
+    if (!message || typeof message !== "string" || message.trim().length < 10) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Inquiry message must be at least 10 characters long.", statusCode: 400, field: "message" }
+      });
+    }
+
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const inquiryId = `INQ-2026-${randomSuffix}`;
+    const validCategory = [
+      "Card Dispute",
+      "Transaction Query",
+      "Technical Bug",
+      "Account Verification",
+      "General Inquiry"
+    ].includes(category)
+      ? category
+      : "General Inquiry";
+
+    // 2. MongoDB Persistence
+    if (isDbConnected()) {
+      let targetUserId = req.user ? (req.user._id || req.user.id) : null;
+
+      if (!targetUserId) {
+        // If unauthenticated, check if email matches a customer, else attach to default demo user
+        const { User } = await import("../models/User.js");
+        const matched = await User.findOne({ email: email.trim().toLowerCase() });
+        if (matched) {
+          targetUserId = matched._id;
+        } else {
+          const demoUser = await User.findOne({ email: "demo@nexbank.com" });
+          if (demoUser) {
+            targetUserId = demoUser._id;
+          }
+        }
+      }
+
+      if (targetUserId) {
+        const fullDescription = `[Contact Form Inquiry from: ${name.trim()} <${email.trim()}>${phone ? ` | Phone: ${phone.trim()}` : ""}]\n\n${message.trim()}`;
+        
+        const created = await SupportTicket.create({
+          user: targetUserId,
+          ticketId: inquiryId,
+          category: validCategory,
+          subject: subject.trim(),
+          description: fullDescription,
+          priority: "Normal",
+          status: "Open"
+        });
+
+        return res.status(201).json({
+          success: true,
+          message: "Thank you for reaching out! Your inquiry has been registered with NexBank Support.",
+          data: {
+            inquiryId: created.ticketId,
+            referenceNumber: created.ticketId,
+            ticketId: created.ticketId,
+            status: created.status,
+            name: name.trim(),
+            email: email.trim(),
+            subject: created.subject,
+            createdAt: created.createdAt
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+    }
+
+    // 3. Fallback in-memory response
+    res.status(201).json({
+      success: true,
+      message: "Thank you for reaching out! Your inquiry has been registered with NexBank Support.",
+      data: {
+        inquiryId,
+        referenceNumber: inquiryId,
+        ticketId: inquiryId,
+        status: "Open",
+        name: name.trim(),
+        email: email.trim(),
+        subject: subject.trim(),
+        createdAt: new Date().toISOString()
+      },
       timestamp: new Date().toISOString()
     });
   } catch (error) {

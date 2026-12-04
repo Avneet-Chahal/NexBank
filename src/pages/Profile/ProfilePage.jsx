@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import TopNavbar from "../../components/common/TopNavbar";
 import AlertBanner from "../../components/common/AlertBanner";
 import { validateFullName, validateMobile, getPasswordRuleStatus } from "../../utils/validation";
 import {
@@ -456,13 +455,6 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
 
   return (
     <div className="profile-layout">
-      {/* Top Navigation Bar */}
-      <TopNavbar
-        user={user}
-        activePage="profile"
-        onNavigate={onNavigate}
-        onLogout={onLogout}
-      />
 
       <main className="profile-main">
         {/* Global Feedback Banner */}
@@ -730,7 +722,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
 
                 <div className="account-stat-box">
                   <div className="account-stat-box__label">Account Category</div>
-                  <div className="account-stat-box__val" style={{ color: "#0052FF", fontFamily: "var(--font-sans)" }}>Premier Tier</div>
+                  <div className="account-stat-box__val" style={{ color: "var(--primary-600)", fontFamily: "var(--font-sans)" }}>Premier Tier</div>
                 </div>
 
                 <div className="account-stat-box" style={{ gridColumn: "1 / -1" }}>
@@ -749,13 +741,37 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
 
             {/* 1. Security & Preferences Card */}
             <div className="profile-card">
-              <div className="profile-card__header">
+              <div className="profile-card__header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <h2 className="profile-card__title">
                   <svg className="profile-card__title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="22" height="22">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   </svg>
                   Security &amp; Credentials
                 </h2>
+                <button
+                  type="button"
+                  className="profile-security-center-btn"
+                  onClick={() => onNavigate("security")}
+                  style={{
+                    background: "rgba(56, 189, 248, 0.15)",
+                    border: "1px solid rgba(56, 189, 248, 0.3)",
+                    color: "#38bdf8",
+                    padding: "4px 10px",
+                    borderRadius: "6px",
+                    fontSize: "0.8rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px"
+                  }}
+                  title="Open full Security Centre"
+                >
+                  <span>Security Centre</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="12" height="12">
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </button>
               </div>
 
               <div className="security-list">
@@ -1018,7 +1034,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
                   </svg>
                   Security &amp; Device Audit Log
                 </h2>
-                <span className="hero-role-badge" style={{ fontSize: "0.75rem", background: "#EFF6FF", color: "#0052FF" }}>
+                <span className="hero-role-badge" style={{ fontSize: "0.75rem", background: "var(--primary-50)", color: "var(--primary-700)" }}>
                   Live Telemetry
                 </span>
               </div>
