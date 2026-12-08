@@ -412,6 +412,17 @@
   color: #60A5FA;
 }
 
+.nex-ledger-reversed {
+  width: fit-content;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 9999px;
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 .nex-cat-tag {
   display: inline-block;
   padding: 0.15rem 0.5rem;
@@ -775,6 +786,12 @@
 
 .tx-title-main {
   color: var(--text-strong);
+}
+
+.nex-ledger-reversed {
+  border-color: rgba(185, 28, 28, 0.25);
+  background: rgba(239, 68, 68, 0.08);
+  color: #b91c1c;
 }
 
 .nex-cat-tag {

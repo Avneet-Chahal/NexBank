@@ -5,6 +5,8 @@ import Budget from "../models/Budget.js";
 import User from "../models/User.js";
 import { isDbConnected } from "../config/db.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
+import { calculateFinancialReportMetrics } from "../services/financialReportCalculations.js";
+import { getFinancialTransactionTypeLabel } from "../../../shared/financialTransactionRules.js";
 
 const router = Router();
 
@@ -37,43 +39,10 @@ async function computeReportData(userId, start, end, label) {
     date: { $gte: start, $lte: end }
   }).sort({ date: 1 }).lean();
 
-  let totalIncome = 0;
-  let totalExpense = 0;
-  let incomeCount = 0;
-  let expenseCount = 0;
-  const categoryMap = {};
-
-  txs.forEach((tx) => {
-    const amt = Number(tx.amount) || 0;
-    const type = (tx.type || "").toLowerCase();
-
-    if (type === "income") {
-      totalIncome += amt;
-      incomeCount++;
-    } else if (type === "expense") {
-      totalExpense += amt;
-      expenseCount++;
-
-      const cat = tx.category || "Uncategorized";
-      if (!categoryMap[cat]) {
-        categoryMap[cat] = { category: cat, total: 0, count: 0 };
-      }
-      categoryMap[cat].total += amt;
-      categoryMap[cat].count++;
-    }
-  });
-
-  const netSavings = totalIncome - totalExpense;
-  const savingsRate = totalIncome > 0 ? Math.round((netSavings / totalIncome) * 1000) / 10 : 0;
-
-  const categoryBreakdown = Object.values(categoryMap)
-    .map((c) => ({
-      category: c.category,
-      total: Math.round(c.total * 100) / 100,
-      count: c.count,
-      percentage: totalExpense > 0 ? Math.round((c.total / totalExpense) * 1000) / 10 : 0
-    }))
-    .sort((a, b) => b.total - a.total);
+  const { summary, categoryBreakdown } = calculateFinancialReportMetrics(txs);
+  const categoryMap = Object.fromEntries(
+    categoryBreakdown.map((category) => [category.category, category])
+  );
 
   // Fetch budgets
   const budgets = await Budget.find({ user: userId }).lean();
@@ -93,15 +62,7 @@ async function computeReportData(userId, start, end, label) {
     label,
     startDate: start.toISOString(),
     endDate: end.toISOString(),
-    summary: {
-      totalIncome: Math.round(totalIncome * 100) / 100,
-      incomeCount,
-      totalExpense: Math.round(totalExpense * 100) / 100,
-      expenseCount,
-      netSavings: Math.round(netSavings * 100) / 100,
-      savingsRate,
-      transactionCount: txs.length
-    },
+    summary,
     categoryBreakdown,
     budgetPerformance,
     transactions: txs
@@ -126,7 +87,7 @@ router.get("/financial", requireAuth, async (req, res, next) => {
         source: "In-Memory Demo",
         data: {
           label,
-          summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: 0, transactionCount: 0 },
+          summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: null, transactionCount: 0 },
           categoryBreakdown: [],
           budgetPerformance: [],
           transactions: []
@@ -162,7 +123,7 @@ router.get("/financial/csv", requireAuth, async (req, res, next) => {
       ? await computeReportData(userId, start, end, label)
       : {
           label,
-          summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: 0 },
+          summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: null },
           categoryBreakdown: [],
           transactions: []
         };
@@ -179,9 +140,10 @@ router.get("/financial/csv", requireAuth, async (req, res, next) => {
     lines.push("");
     lines.push(`"--- EXECUTIVE SUMMARY ---"`);
     lines.push(`"Total Income (INR)",${report.summary.totalIncome}`);
-    lines.push(`"Total Expenses (INR)",${report.summary.totalExpense}`);
+    lines.push(`"Consumer Expenses (INR)",${report.summary.totalExpense}`);
     lines.push(`"Net Savings (INR)",${report.summary.netSavings}`);
-    lines.push(`"Savings Rate (%)",${report.summary.savingsRate}%`);
+    const savingsRate = report.summary.savingsRate === null ? "N/A" : `${report.summary.savingsRate}%`;
+    lines.push(`"Savings Rate (%)","${savingsRate}"`);
     lines.push("");
     lines.push(`"--- CATEGORY BREAKDOWN ---"`);
     lines.push(`"Category","Amount (INR)","Percentage Share (%)","Transaction Count"`);
@@ -193,10 +155,10 @@ router.get("/financial/csv", requireAuth, async (req, res, next) => {
     lines.push(`"Date","Reference","Title","Category","Type","Payment Method","Amount (INR)"`);
     report.transactions.forEach((tx) => {
       const d = new Date(tx.date || tx.createdAt).toISOString().slice(0, 10);
-      const ref = tx.transactionId || tx._id;
-      const amtPrefix = tx.type === "income" ? "+" : "-";
+      const ref = tx.sourceReference || tx.reference || tx.transactionId || tx._id;
+      const amtPrefix = ["income", "credit"].includes(String(tx.type || "").toLowerCase()) ? "+" : "-";
       lines.push(
-        `"${d}","${ref}","${tx.title}","${tx.category}","${tx.type}","${tx.paymentMethod || "Debit Card"}","${amtPrefix}${tx.amount}"`
+        `"${d}","${ref}","${tx.title}","${tx.category}","${getFinancialTransactionTypeLabel(tx)}","${tx.paymentMethod || "Debit Card"}","${amtPrefix}${tx.amount}"`
       );
     });
 
@@ -221,7 +183,7 @@ router.get("/financial/pdf", requireAuth, async (req, res, next) => {
       ? await computeReportData(userId, start, end, label)
       : {
           label,
-          summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: 0, transactionCount: 0 },
+          summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: null, transactionCount: 0 },
           categoryBreakdown: [],
           budgetPerformance: [],
           transactions: []
@@ -258,7 +220,7 @@ router.get("/financial/pdf", requireAuth, async (req, res, next) => {
     doc.fillColor("#16a34a").fontSize(13).font("Helvetica-Bold").text(`₹${report.summary.totalIncome.toLocaleString("en-IN")}`, 55, kpiY + 14);
 
     // 2. Expenses
-    doc.fillColor("#64748b").fontSize(8).font("Helvetica").text("TOTAL EXPENSES", 185, kpiY);
+    doc.fillColor("#64748b").fontSize(8).font("Helvetica").text("CONSUMER EXPENSES", 185, kpiY);
     doc.fillColor("#dc2626").fontSize(13).font("Helvetica-Bold").text(`₹${report.summary.totalExpense.toLocaleString("en-IN")}`, 185, kpiY + 14);
 
     // 3. Net Savings
@@ -268,7 +230,8 @@ router.get("/financial/pdf", requireAuth, async (req, res, next) => {
 
     // 4. Savings Rate
     doc.fillColor("#64748b").fontSize(8).font("Helvetica").text("SAVINGS RATE", 445, kpiY);
-    doc.fillColor("#0f172a").fontSize(13).font("Helvetica-Bold").text(`${report.summary.savingsRate}%`, 445, kpiY + 14);
+    const savingsRate = report.summary.savingsRate === null ? "N/A" : `${report.summary.savingsRate}%`;
+    doc.fillColor("#0f172a").fontSize(13).font("Helvetica-Bold").text(savingsRate, 445, kpiY + 14);
 
     // Category Breakdown Table
     doc.fillColor("#0f172a").fontSize(11).font("Helvetica-Bold").text("Category Breakdown", 40, 235);
@@ -305,10 +268,10 @@ router.get("/financial/pdf", requireAuth, async (req, res, next) => {
     doc.rect(40, tableY, 515, 20).fill("#f1f5f9");
     doc.fillColor("#475569").fontSize(8).font("Helvetica-Bold");
     doc.text("Date", 50, tableY + 6);
-    doc.text("Description", 130, tableY + 6);
-    doc.text("Category", 310, tableY + 6);
-    doc.text("Type", 400, tableY + 6);
-    doc.text("Amount (INR)", 470, tableY + 6);
+    doc.text("Description", 125, tableY + 6);
+    doc.text("Category", 270, tableY + 6);
+    doc.text("Type / classification", 360, tableY + 6, { width: 100 });
+    doc.text("Amount (INR)", 470, tableY + 6, { width: 85 });
 
     tableY += 20;
     doc.font("Helvetica").fontSize(8);
@@ -319,17 +282,17 @@ router.get("/financial/pdf", requireAuth, async (req, res, next) => {
     } else {
       displayTxs.forEach((tx) => {
         const dStr = new Date(tx.date || tx.createdAt).toISOString().slice(0, 10);
-        const isInc = tx.type === "income";
+        const isInc = ["income", "credit"].includes(String(tx.type || "").toLowerCase());
         doc.fillColor("#1e293b").text(dStr, 50, tableY + 5);
-        doc.text((tx.title || "Transaction").slice(0, 32), 130, tableY + 5);
-        doc.text(tx.category || "General", 310, tableY + 5);
-        doc.text(tx.type || "expense", 400, tableY + 5);
+        doc.text((tx.title || "Transaction").slice(0, 25), 125, tableY + 5);
+        doc.text(tx.category || "General", 270, tableY + 5);
+        doc.text(getFinancialTransactionTypeLabel(tx), 360, tableY + 3, { width: 100, height: 18 });
         doc.fillColor(isInc ? "#16a34a" : "#dc2626").text(
           `${isInc ? "+" : "-"}₹${Number(tx.amount).toLocaleString("en-IN")}`,
           470,
           tableY + 5
         );
-        tableY += 16;
+        tableY += 20;
       });
     }
 

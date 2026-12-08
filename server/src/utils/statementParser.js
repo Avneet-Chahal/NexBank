@@ -145,14 +145,19 @@ export function parseCsvText(rawText) {
     cleanText = cleanText.slice(1);
   }
 
-  // Split on CRLF or LF
-  const lines = cleanText.split(/\r?\n/).map((l) => l.trim());
+  // Split on CRLF or LF while retaining source line numbers for row validation errors.
+  const lines = cleanText.split(/\r?\n/);
   const rows = [];
 
-  for (const line of lines) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const line = lines[lineIndex].trim();
     if (!line || line.startsWith("#")) continue; // Skip blanks and comments
     const cols = parseCsvLine(line);
     if (cols.some((c) => c.length > 0)) {
+      Object.defineProperty(cols, "sourceLineNumber", {
+        value: lineIndex + 1,
+        enumerable: false
+      });
       rows.push(cols);
     }
   }
@@ -165,25 +170,21 @@ export function parseCsvText(rawText) {
  * Examples: "1,25,000.50", "Rs. 450.00", "₹1,200", "(500.00)"
  */
 export function parseIndianAmount(amountStr) {
-  if (amountStr === null || amountStr === undefined) return 0;
-  if (typeof amountStr === "number") return Math.abs(amountStr);
+  if (amountStr === null || amountStr === undefined) return null;
+  if (typeof amountStr === "number") return Number.isFinite(amountStr) ? amountStr : null;
 
   let clean = String(amountStr).trim();
-  if (!clean || clean === "-" || clean === "--" || clean === "NA") return 0;
+  if (!clean || clean === "-" || clean === "--" || ["NA", "N/A"].includes(clean.toUpperCase())) return null;
 
-  // Check for parenthetical negative (500.00)
-  const isNegative = clean.startsWith("(") && clean.endsWith(")");
+  const isParentheticalNegative = clean.startsWith("(") && clean.endsWith(")");
+  if (isParentheticalNegative) clean = clean.slice(1, -1).trim();
 
-  // Strip currency symbols (₹, Rs, INR), quotes, commas, and whitespace - preserve decimal point
-  clean = clean.replace(/[₹\s,INR"']/gi, "");
-  clean = clean.replace(/rs\.?/gi, "");
-  if (isNegative) {
-    clean = clean.replace(/[()]/g, "");
-  }
+  clean = clean.replace(/₹|INR|Rs\.?/gi, "").replace(/[,\s"']/g, "");
+  if (!/^[+-]?\d+(?:\.\d+)?$/.test(clean)) return null;
 
-  const num = parseFloat(clean);
-  if (isNaN(num)) return 0;
-  return Math.abs(num);
+  const amount = Number(clean);
+  if (!Number.isFinite(amount)) return null;
+  return isParentheticalNegative ? -Math.abs(amount) : amount;
 }
 
 /**
@@ -191,16 +192,39 @@ export function parseIndianAmount(amountStr) {
  * Supports: DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, DD-MMM-YYYY
  */
 export function parseFlexibleDate(dateStr) {
-  if (!dateStr) return null;
-  const str = String(dateStr).trim();
-
-  // 1. ISO format: YYYY-MM-DD
-  if (/^\d{4}-\d{1,2}-\d{1,2}/.test(str)) {
-    const d = new Date(str);
-    if (!isNaN(d.getTime())) return d;
+  if (dateStr === null || dateStr === undefined || dateStr === "") return null;
+  if (typeof dateStr === "number" || /^\d+(?:\.\d+)?$/.test(String(dateStr).trim())) {
+    const serial = Number(dateStr);
+    if (Number.isFinite(serial) && serial >= 1 && serial <= 2958465) {
+      const excelEpoch = Date.UTC(1899, 11, 30);
+      const excelDate = new Date(excelEpoch + serial * 24 * 60 * 60 * 1000);
+      return Number.isNaN(excelDate.getTime()) ? null : excelDate;
+    }
   }
 
-  // 2. Indian standard DD/MM/YYYY or DD-MM-YYYY
+  const str = String(dateStr).trim();
+
+  // ISO calendar dates are validated before constructing a Date to reject rollover dates.
+  const isoDate = /^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/.exec(str);
+  if (isoDate) {
+    const year = Number(isoDate[1]);
+    const month = Number(isoDate[2]);
+    const day = Number(isoDate[3]);
+    const calendarDate = new Date(Date.UTC(year, month - 1, day));
+    if (
+      month < 1 ||
+      month > 12 ||
+      calendarDate.getUTCFullYear() !== year ||
+      calendarDate.getUTCMonth() !== month - 1 ||
+      calendarDate.getUTCDate() !== day
+    ) return null;
+
+    if (str.length === 10) return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+    const timestamp = new Date(str);
+    return Number.isNaN(timestamp.getTime()) ? null : timestamp;
+  }
+
+  // Indian standard DD/MM/YYYY or DD-MM-YYYY
   const parts = str.split(/[/.-]/);
   if (parts.length === 3) {
     let day = parseInt(parts[0], 10);
@@ -223,22 +247,27 @@ export function parseFlexibleDate(dateStr) {
 
     if (!isNaN(day) && !isNaN(month) && !isNaN(year) && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
       const d = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
-      if (!isNaN(d.getTime())) return d;
+      if (
+        !isNaN(d.getTime()) &&
+        d.getUTCFullYear() === year &&
+        d.getUTCMonth() === month - 1 &&
+        d.getUTCDate() === day
+      ) return d;
     }
   }
 
-  // 3. Fallback to Date.parse
+  // Textual month formats such as 15-Aug-2026.
   const fallback = new Date(str);
-  if (!isNaN(fallback.getTime())) return fallback;
+  if (!Number.isNaN(fallback.getTime()) && !/^\d+$/.test(str)) return fallback;
 
   return null;
 }
 
 /**
- * Auto-detect column headers based on common Indian bank CSV exports
+ * Auto-detect column headers based on common Indian bank CSV exports.
  */
 export function autoDetectColumnMapping(headers) {
-  const normalized = headers.map((h) => String(h).trim().toLowerCase());
+  const normalized = headers.map((h) => String(h).replace(/\s+/g, " ").trim().toLowerCase());
 
   const mapping = {
     date: -1,
@@ -248,18 +277,22 @@ export function autoDetectColumnMapping(headers) {
     amount: -1,
     type: -1,
     balance: -1,
-    refNumber: -1
+    refNumber: -1,
+    category: -1,
+    paymentMethod: -1
   };
 
   const patterns = {
-    date: [/date/i, /txn.*date/i, /tran.*date/i, /value.*date/i],
-    description: [/narration/i, /description/i, /particulars/i, /remarks/i, /details/i, /title/i],
-    debit: [/withdrawal.*amt/i, /withdrawal/i, /debit.*amt/i, /debit/i, /\bdr\b/i, /dr.*amt/i],
-    credit: [/deposit.*amt/i, /deposit/i, /credit.*amt/i, /credit/i, /\bcr\b/i, /cr.*amt/i],
-    amount: [/^amount$/i, /txn.*amount/i, /trans.*amount/i],
-    type: [/^type$/i, /cr.*dr/i, /dr.*cr/i],
-    balance: [/closing.*bal/i, /balance/i, /\bbal\b/i],
-    refNumber: [/chq.*ref/i, /ref.*no/i, /reference/i, /cheque.*no/i, /chqno/i, /utr/i]
+    date: [/^(?:txn|transaction|trans|tran|value)?\s*date$/, /value\s*date/],
+    description: [/narration/, /description/, /particulars/, /remarks/, /details/, /title/, /merchant/],
+    debit: [/withdrawal.*amt/, /withdrawal/, /debit.*amt/, /^debit$/, /\bdr\b/, /dr.*amt/],
+    credit: [/deposit.*amt/, /deposit/, /credit.*amt/, /^credit$/, /\bcr\b/, /cr.*amt/],
+    amount: [/^(?:(?:txn|transaction|trans)\s*)?amount(?:\s*\([^)]*\)|\s+in\s+\w+)?$/],
+    type: [/^(?:transaction\s*)?type$/, /cr\s*\/\s*dr/, /dr\s*\/\s*cr/],
+    balance: [/closing.*bal/, /^balance$/, /\bbal\b/],
+    refNumber: [/chq.*ref/, /ref(?:erence)?\s*(?:no|number)?/, /cheque.*no/, /chqno/, /\butr\b/, /transaction\s*id/],
+    category: [/^category$/, /transaction\s*category/],
+    paymentMethod: [/payment\s*method/, /transaction\s*mode/, /^mode$/, /^channel$/]
   };
 
   for (let colIdx = 0; colIdx < normalized.length; colIdx++) {
@@ -274,6 +307,26 @@ export function autoDetectColumnMapping(headers) {
   }
 
   return mapping;
+}
+
+export function findStatementTable(rows) {
+  for (let headerIndex = 0; headerIndex < rows.length; headerIndex++) {
+    const headers = rows[headerIndex];
+    const mapping = autoDetectColumnMapping(headers);
+    const hasAmount = mapping.amount !== -1 || mapping.debit !== -1 || mapping.credit !== -1;
+    if (mapping.date !== -1 && (mapping.description !== -1 || hasAmount)) {
+      return {
+        headerIndex,
+        headers,
+        dataRows: rows.slice(headerIndex + 1),
+        firstDataLineNumber: Number.isInteger(headers.sourceLineNumber)
+          ? headers.sourceLineNumber + 1
+          : headerIndex + 2,
+        mapping
+      };
+    }
+  }
+  return null;
 }
 
 /**
@@ -373,7 +426,14 @@ export function generateTransactionFingerprint({ accountNumber, date, amount, ty
 /**
  * Parse rows with resolved column mapping, validate rows, and prepare preview
  */
-export function parseAndNormalizeTransactions({ rows, mapping, accountNumber, existingFingerprints = new Set() }) {
+export function parseAndNormalizeTransactions({
+  rows,
+  mapping,
+  accountNumber,
+  existingFingerprints = new Set(),
+  existingReferences = new Set(),
+  firstRowNumber = 2
+}) {
   const validTransactions = [];
   const invalidRows = [];
   let duplicateCount = 0;
@@ -381,23 +441,37 @@ export function parseAndNormalizeTransactions({ rows, mapping, accountNumber, ex
   let totalCredit = 0;
 
   const seenFingerprintsInBatch = new Set();
+  const seenReferencesInBatch = new Set();
+  const columnIndex = (key) => Number.isInteger(mapping[key]) ? mapping[key] : -1;
+  const cell = (row, key) => {
+    const index = columnIndex(key);
+    return index >= 0 ? row[index] : null;
+  };
+  const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== "";
+  const hasAmountValue = (value) =>
+    hasValue(value) && !["-", "--", "NA", "N/A"].includes(String(value).trim().toUpperCase());
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const rowIndex = i + 1; // 1-indexed
+    const rowIndex = Number.isInteger(row?.sourceLineNumber)
+      ? row.sourceLineNumber
+      : firstRowNumber + i;
 
     // Skip empty lines
     if (!row || row.length === 0 || row.every((c) => !c || c.trim().length === 0)) {
       continue;
     }
 
-    const rawDate = mapping.date !== -1 ? row[mapping.date] : null;
-    const rawDesc = mapping.description !== -1 ? row[mapping.description] : `Transaction #${rowIndex}`;
-    const rawDebit = mapping.debit !== -1 ? row[mapping.debit] : null;
-    const rawCredit = mapping.credit !== -1 ? row[mapping.credit] : null;
-    const rawAmount = mapping.amount !== -1 ? row[mapping.amount] : null;
-    const rawType = mapping.type !== -1 ? row[mapping.type] : null;
-    const rawBalance = mapping.balance !== -1 ? row[mapping.balance] : null;
+    const rawDate = cell(row, "date");
+    const rawDesc = cell(row, "description");
+    const rawDebit = cell(row, "debit");
+    const rawCredit = cell(row, "credit");
+    const rawAmount = cell(row, "amount");
+    const rawType = cell(row, "type");
+    const rawBalance = cell(row, "balance");
+    const rawReference = cell(row, "refNumber");
+    const rawCategory = cell(row, "category");
+    const rawPaymentMethod = cell(row, "paymentMethod");
 
     // Date validation
     const parsedDate = parseFlexibleDate(rawDate);
@@ -410,34 +484,74 @@ export function parseAndNormalizeTransactions({ rows, mapping, accountNumber, ex
       continue;
     }
 
-    // Determine type and amount
-    let type = "debit";
-    let amount = 0;
+    if (!hasValue(rawDesc)) {
+      invalidRows.push({
+        rowIndex,
+        rawRow: row,
+        reason: "Description or title is blank"
+      });
+      continue;
+    }
 
-    const debitAmt = parseIndianAmount(rawDebit);
-    const creditAmt = parseIndianAmount(rawCredit);
+    let type;
+    let amount;
+    const hasDebitColumn = columnIndex("debit") >= 0;
+    const hasCreditColumn = columnIndex("credit") >= 0;
+    const debitAmount = hasAmountValue(rawDebit) ? parseIndianAmount(rawDebit) : null;
+    const creditAmount = hasAmountValue(rawCredit) ? parseIndianAmount(rawCredit) : null;
 
-    if (debitAmt > 0 && creditAmt === 0) {
-      type = "debit";
-      amount = debitAmt;
-    } else if (creditAmt > 0 && debitAmt === 0) {
-      type = "credit";
-      amount = creditAmt;
-    } else if (rawAmount !== null) {
-      amount = parseIndianAmount(rawAmount);
-      if (rawType) {
-        const typeStr = String(rawType).toLowerCase();
-        if (typeStr.includes("cr") || typeStr.includes("credit") || typeStr.includes("dep")) {
-          type = "credit";
-        } else {
-          type = "debit";
-        }
+    if ((hasAmountValue(rawDebit) && debitAmount === null) || (hasAmountValue(rawCredit) && creditAmount === null)) {
+      invalidRows.push({
+        rowIndex,
+        rawRow: row,
+        reason: "Debit or credit amount is not a valid number"
+      });
+      continue;
+    }
+
+    if (debitAmount !== null && creditAmount !== null && debitAmount !== 0 && creditAmount !== 0) {
+      invalidRows.push({
+        rowIndex,
+        rawRow: row,
+        reason: "Both debit and credit amounts are present"
+      });
+      continue;
+    }
+
+    if ((debitAmount !== null && debitAmount !== 0) || (creditAmount !== null && creditAmount !== 0)) {
+      if (debitAmount !== null && debitAmount !== 0) {
+        type = "debit";
+        amount = Math.abs(debitAmount);
+      } else {
+        type = "credit";
+        amount = Math.abs(creditAmount);
       }
+    } else if (columnIndex("amount") >= 0) {
+      const signedAmount = hasValue(rawAmount) ? parseIndianAmount(rawAmount) : null;
+      if (signedAmount === null) {
+        invalidRows.push({
+          rowIndex,
+          rawRow: row,
+          reason: hasValue(rawAmount)
+            ? `Invalid amount value: "${rawAmount}"`
+            : "Amount is blank"
+        });
+        continue;
+      }
+      type = signedAmount < 0 ? "debit" : "credit";
+      amount = Math.abs(signedAmount);
+    } else if (hasDebitColumn || hasCreditColumn) {
+      invalidRows.push({
+        rowIndex,
+        rawRow: row,
+        reason: "Debit and credit amount cells are blank"
+      });
+      continue;
     } else {
       invalidRows.push({
         rowIndex,
         rawRow: row,
-        reason: "Unable to determine debit/credit amount from row"
+        reason: "No debit, credit, or signed amount is mapped"
       });
       continue;
     }
@@ -451,10 +565,29 @@ export function parseAndNormalizeTransactions({ rows, mapping, accountNumber, ex
       continue;
     }
 
-    const description = String(rawDesc || "").trim() || "Imported Transaction";
-    const { category, subcategory } = categorizeTransaction(description, type);
+    const description = String(rawDesc).trim();
+    const rawTypeLabel = String(rawType || "").trim();
+    const classificationText = `${rawTypeLabel} ${rawCategory || ""}`.toLowerCase();
+    const allocationType = /savings?\s*(?:goal)?\s*allocation|goal\s*(?:allocation|contribution)|savings\s*goal\s*allocation/.test(classificationText)
+      ? "savings_goal"
+      : undefined;
+    const channel = /transfer/.test(classificationText) ? "Transfer" : "Online";
+    const generatedCategory = categorizeTransaction(description, type);
+    const category = hasValue(rawCategory)
+      ? String(rawCategory).trim().slice(0, 50)
+      : generatedCategory.category;
+    const subcategory = generatedCategory.subcategory;
     const merchant = extractMerchant(description);
-    const balanceAfter = rawBalance !== null ? parseIndianAmount(rawBalance) : null;
+    const balanceAfter = hasValue(rawBalance) ? parseIndianAmount(rawBalance) : null;
+    if (hasValue(rawBalance) && balanceAfter === null) {
+      invalidRows.push({
+        rowIndex,
+        rawRow: row,
+        reason: `Invalid balance value: "${rawBalance}"`
+      });
+      continue;
+    }
+    const reference = hasValue(rawReference) ? String(rawReference).trim() : "";
 
     // Duplicate check
     const fingerprint = generateTransactionFingerprint({
@@ -465,17 +598,25 @@ export function parseAndNormalizeTransactions({ rows, mapping, accountNumber, ex
       description
     });
 
-    const isDuplicate = existingFingerprints.has(fingerprint) || seenFingerprintsInBatch.has(fingerprint);
+    const referenceKey = reference.toLowerCase();
+    const duplicateReference = referenceKey &&
+      (existingReferences.has(referenceKey) || seenReferencesInBatch.has(referenceKey));
+    const isDuplicate = existingFingerprints.has(fingerprint) ||
+      seenFingerprintsInBatch.has(fingerprint) ||
+      duplicateReference;
     if (isDuplicate) {
       duplicateCount++;
     } else {
       seenFingerprintsInBatch.add(fingerprint);
     }
+    if (referenceKey) seenReferencesInBatch.add(referenceKey);
 
-    if (type === "debit" || type === "expense") {
-      totalDebit += amount;
-    } else {
-      totalCredit += amount;
+    if (!isDuplicate) {
+      if (type === "debit") {
+        totalDebit += amount;
+      } else {
+        totalCredit += amount;
+      }
     }
 
     validTransactions.push({
@@ -489,6 +630,11 @@ export function parseAndNormalizeTransactions({ rows, mapping, accountNumber, ex
       type,
       category,
       subcategory,
+      reference: reference || null,
+      paymentMethod: hasValue(rawPaymentMethod) ? String(rawPaymentMethod).trim() : "",
+      transactionClassification: rawTypeLabel,
+      channel,
+      allocationType,
       balanceAfter,
       fingerprint,
       isDuplicate,
@@ -512,6 +658,7 @@ export default {
   parseIndianAmount,
   parseFlexibleDate,
   autoDetectColumnMapping,
+  findStatementTable,
   categorizeTransaction,
   extractMerchant,
   generateTransactionFingerprint,

@@ -2,6 +2,7 @@ import { getStorageItem, setStorageItem } from "../utils/storage.js";
 import { getAuthToken } from "./authService.js";
 import { API_BASE_URL } from "./apiConfig.js";
 import {
+  isEligibleFinancialTransaction,
   isConsumerExpense,
   isConsumerIncome,
   isInternalTransferTransaction,
@@ -170,11 +171,11 @@ export function calculateFinancialMetrics(transactions = [], baseBalance = 84250
   }
 
   const totalIncome = transactions
-    .filter((tx) => tx.type === "income")
+    .filter((tx) => isEligibleFinancialTransaction(tx) && tx.type === "income")
     .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
 
   const totalExpenses = transactions
-    .filter((tx) => tx.type === "expense")
+    .filter((tx) => isEligibleFinancialTransaction(tx) && tx.type === "expense")
     .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
 
   const netSavings = Math.max(0, totalIncome - totalExpenses);
@@ -200,6 +201,7 @@ function calculateSpendingMetrics(transactions = [], selectedDate) {
   }
 
   const eligibleTransactions = transactions.filter((transaction) => {
+    if (!isEligibleFinancialTransaction(transaction)) return false;
     if (!selectedDate) return true;
     if (!transaction.date) return false;
 
@@ -271,7 +273,9 @@ const CATEGORY_COLORS = [
 export function calculateCategoryBreakdown(transactions = []) {
   if (!Array.isArray(transactions) || transactions.length === 0) return [];
 
-  const expenseTx = transactions.filter(isConsumerExpense);
+  const expenseTx = transactions.filter((transaction) =>
+    isEligibleFinancialTransaction(transaction) && isConsumerExpense(transaction)
+  );
   const totalExpense = expenseTx.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
 
   if (totalExpense === 0) return [];
@@ -333,6 +337,7 @@ export function calculateMonthlyTrends(transactions = []) {
   const monthlyGroups = {};
 
   transactions.forEach((tx) => {
+    if (!isEligibleFinancialTransaction(tx)) return;
     if (!tx.date) return;
     const dateObj = new Date(tx.date);
     if (isNaN(dateObj.getTime())) return;

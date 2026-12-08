@@ -5,6 +5,10 @@ import {
   fetchFinancialTransactions
 } from "../../services/importService";
 import { formatCurrency } from "../../services/dashboardService";
+import {
+  isCreditTransaction,
+  isReversedTransaction
+} from "../../../shared/financialTransactionRules.js";
 import "./UnifiedFinances.css";
 
 const CATEGORIES = [
@@ -472,7 +476,8 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
                 </thead>
                 <tbody>
                   {transactions.map((tx) => {
-                    const isIncome = tx.type === "income" || tx.type === "credit";
+                    const isIncome = isCreditTransaction(tx);
+                    const isReversed = isReversedTransaction(tx);
                     const displayAmt = `${isIncome ? "+" : "-"}${formatCurrency(tx.amount)}`;
 
                     return (
@@ -487,6 +492,7 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
                         <td className="nex-cell-title">
                           <span className="tx-title-main">{tx.title || tx.description}</span>
                           {tx.merchant && <span className="tx-merchant-tag">{tx.merchant}</span>}
+                          {isReversed && <span className="nex-ledger-reversed">Reversed</span>}
                         </td>
                         <td>
                           <span className="nex-cat-tag">{tx.category || "Other"}</span>

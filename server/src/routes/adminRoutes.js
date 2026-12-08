@@ -16,6 +16,7 @@ import SecurityLog from "../models/SecurityLog.js";
 import Session from "../models/Session.js";
 import { AccountApplication } from "../models/AccountApplication.js";
 import { AccountClosureRequest } from "../models/AccountClosureRequest.js";
+import { getActiveTransactionQuery } from "../utils/activeTransactionQuery.js";
 
 // Utilities & Services
 import { recordSecurityEvent } from "../utils/securityUtils.js";
@@ -106,15 +107,15 @@ router.get("/dashboard", async (req, res, next) => {
       monthlyTrendsAgg
     ] = await Promise.all([
       Transaction.countDocuments(txFilter),
-      Transaction.countDocuments({ ...txFilter, status: "Completed" }),
-      Transaction.countDocuments({ ...txFilter, status: { $in: ["Failed", "Cancelled", "Reversed"] } }),
+      Transaction.countDocuments({ ...txFilter, status: "Completed", isReversed: { $ne: true } }),
+      Transaction.countDocuments({ ...txFilter, status: { $in: ["Failed", "Cancelled", "Reversed", "Reverted"] } }),
       Transaction.aggregate([
-        { $match: Object.keys(txFilter).length > 0 ? txFilter : {} },
+        { $match: { ...txFilter, ...getActiveTransactionQuery() } },
         { $group: { _id: null, total: { $sum: "$amount" } } }
       ]),
       // Past 6 months transaction volume trends
       Transaction.aggregate([
-        { $match: Object.keys(txFilter).length > 0 ? txFilter : {} },
+        { $match: { ...txFilter, ...getActiveTransactionQuery() } },
         {
           $group: {
             _id: { $dateToString: { format: "%Y-%m", date: "$date" } },

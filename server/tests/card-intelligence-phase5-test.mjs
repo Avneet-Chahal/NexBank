@@ -101,6 +101,7 @@ function makeToken(user) {
 }
 
 async function runTests() {
+  const testStartedAt = new Date();
   console.log("=================================================");
   console.log(" Running NexBank Phase 5 Card & Intelligence Tests");
   console.log("=================================================");
@@ -146,6 +147,8 @@ async function runTests() {
 
   let createdVirtualCardId = null;
   let testSubscriptionId = null;
+  let testPaymentAccountId = null;
+  const createdTransactionIds = [];
 
   try {
     // -------------------------------------------------------------------------
@@ -285,6 +288,7 @@ async function runTests() {
     );
     assert.strictEqual(approvedTxRes.status, 200, "Valid transaction must return 200 OK");
     assert(approvedTxRes.body.data.transaction, "Should create ledger transaction record");
+    createdTransactionIds.push(approvedTxRes.body.data.transaction._id);
     console.log(" [PASS] Backend rejection of disabled channels & limit enforcement verified.");
 
     // -------------------------------------------------------------------------
@@ -325,6 +329,7 @@ async function runTests() {
       { Authorization: `Bearer ${token1}` }
     );
     assert.strictEqual(directTxRes.status, 201, "Transaction created with 201");
+    createdTransactionIds.push(directTxRes.body.data._id);
 
     const updatedAnalyticsRes = await request(
       "GET",
@@ -340,6 +345,17 @@ async function runTests() {
     // TEST 7: Create and Manage Recurring Expense Records
     // -------------------------------------------------------------------------
     console.log("\n[TEST 7] Create and manage recurring subscription records...");
+    const testPaymentAccount = await Account.create({
+      user: user1._id,
+      accountNumber: `NBTEST${Date.now()}`,
+      accountType: "Savings Account",
+      nickname: "Recurring payment regression test account",
+      balance: 2000,
+      openingBalance: 2000,
+      accountStatus: "Active",
+      isPrimary: false
+    });
+    testPaymentAccountId = testPaymentAccount._id;
     const nextWeek = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
     const subRes = await request(
       "POST",
@@ -350,7 +366,8 @@ async function runTests() {
         frequency: "Monthly",
         category: "Entertainment",
         nextDueDate: nextWeek.toISOString(),
-        paymentMethod: "Debit Card"
+        paymentMethod: "Debit Card",
+        accountId: testPaymentAccountId.toString()
       },
       { Authorization: `Bearer ${token1}` }
     );
@@ -377,11 +394,12 @@ async function runTests() {
     const logPayRes = await request(
       "POST",
       `/api/recurring/${testSubscriptionId}/log-payment`,
-      {},
+      { expectedNextDueDate: oldDueDate.toISOString() },
       { Authorization: `Bearer ${token1}` }
     );
 
     assert.strictEqual(logPayRes.status, 200, "Log payment must return 200");
+    createdTransactionIds.push(logPayRes.body.transaction._id);
     const updatedSub = logPayRes.body.data;
     assert(updatedSub.history.length >= 1, "Must append payment to history");
     const advancedDueDate = new Date(updatedSub.nextDueDate);
@@ -481,6 +499,35 @@ async function runTests() {
     }
     if (testSubscriptionId) {
       await RecurringPayment.findByIdAndDelete(testSubscriptionId).catch(() => {});
+    }
+    if (createdTransactionIds.length) {
+      const generatedTransactions = await Transaction.find({
+        _id: { $in: createdTransactionIds }
+      }).select("account reference");
+      await Transaction.deleteMany({ _id: { $in: createdTransactionIds } });
+      const paymentRevisionsByAccount = generatedTransactions
+        .filter((transaction) => transaction.reference?.startsWith("SUBPAY-"))
+        .reduce((counts, transaction) => {
+          const accountId = String(transaction.account);
+          counts.set(accountId, (counts.get(accountId) || 0) + 1);
+          return counts;
+        }, new Map());
+      for (const [accountId, revisionCount] of paymentRevisionsByAccount) {
+        await Account.updateOne(
+          { _id: accountId, ledgerRevision: { $gte: revisionCount } },
+          { $inc: { ledgerRevision: -revisionCount } }
+        );
+      }
+    }
+    if (user1) {
+      await Notification.deleteMany({
+        user: user1._id,
+        title: "Recurring Payment Recorded: Netflix 4K Ultra",
+        createdAt: { $gte: testStartedAt }
+      });
+    }
+    if (testPaymentAccountId) {
+      await Account.findByIdAndDelete(testPaymentAccountId).catch(() => {});
     }
     server.close();
     await disconnectDB();

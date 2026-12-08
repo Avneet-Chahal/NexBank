@@ -10,10 +10,15 @@ import ImportBatch from "../models/ImportBatch.js";
 import {
   parseCsvText,
   autoDetectColumnMapping,
-  parseAndNormalizeTransactions,
-  generateTransactionFingerprint,
-  FINANCIAL_CATEGORIES
+  findStatementTable,
+  parseAndNormalizeTransactions
 } from "../utils/statementParser.js";
+import {
+  confirmStatementImport,
+  revertStatementImportBatch
+} from "../services/statementImportService.js";
+import { getActiveTransactionQuery } from "../utils/activeTransactionQuery.js";
+import { isEligibleFinancialTransaction } from "../../../shared/financialTransactionRules.js";
 
 const router = Router();
 
@@ -89,36 +94,49 @@ router.post("/preview", requireAuth, handleCsvUpload, async (req, res, next) => 
       });
     }
 
-    const headers = allRows[0];
-    const dataRows = allRows.slice(1);
+    const statementTable = findStatementTable(allRows);
+    if (!statementTable) {
+      return res.status(422).json({
+        success: false,
+        error: {
+          message: "Could not find a statement table with a recognized Date header and Description/Title or Amount/Debit/Credit column.",
+          statusCode: 422,
+          detectedHeaders: allRows[0] || [],
+          detectedMapping: autoDetectColumnMapping(allRows[0] || [])
+        }
+      });
+    }
 
-    // Resolve column mappings
-    let resolvedMapping = autoDetectColumnMapping(headers);
+    const { headers } = statementTable;
+    const dataRows = statementTable.dataRows;
+    let resolvedMapping = statementTable.mapping;
 
     if (customMapping && typeof customMapping === "object") {
       for (const [key, val] of Object.entries(customMapping)) {
-        if (typeof val === "number") {
-          resolvedMapping[key] = val;
+        const mappingKey = key === "reference" ? "refNumber" : key;
+        if (!Object.prototype.hasOwnProperty.call(resolvedMapping, mappingKey)) continue;
+        if (val === "" || val === null) {
+          resolvedMapping[mappingKey] = -1;
+        } else if (Number.isInteger(val) && val >= 0 && val < headers.length) {
+          resolvedMapping[mappingKey] = val;
         } else if (typeof val === "string") {
-          const idx = headers.findIndex((h) => h.trim().toLowerCase() === val.trim().toLowerCase());
-          if (idx !== -1) resolvedMapping[key] = idx;
+          const normalizeHeader = (header) =>
+            String(header).replace(/\s+/g, " ").trim().toLowerCase();
+          const idx = headers.findIndex((header) => normalizeHeader(header) === normalizeHeader(val));
+          if (idx !== -1) resolvedMapping[mappingKey] = idx;
         }
       }
     }
 
     // Ensure we can identify date and at least one amount field
-    const hasDate = resolvedMapping.date !== -1;
-    const hasAmount =
-      resolvedMapping.debit !== -1 ||
-      resolvedMapping.credit !== -1 ||
-      resolvedMapping.amount !== -1;
+    const hasDate = resolvedMapping.date >= 0;
 
-    if (!hasDate || !hasAmount) {
+    if (!hasDate) {
       return res.status(422).json({
         success: false,
         error: {
           message:
-            "Unable to automatically detect required statement columns. Please provide manual column mappings for Date and Debit/Credit amounts.",
+            "Unable to detect the statement Date column. Please provide a statement with a Date header or select a recognized date column.",
           statusCode: 422,
           detectedHeaders: headers,
           detectedMapping: resolvedMapping
@@ -132,18 +150,28 @@ router.post("/preview", requireAuth, handleCsvUpload, async (req, res, next) => 
       description: resolvedMapping.description !== -1 ? headers[resolvedMapping.description] : null,
       debit: resolvedMapping.debit !== -1 ? headers[resolvedMapping.debit] : null,
       credit: resolvedMapping.credit !== -1 ? headers[resolvedMapping.credit] : null,
+      amount: resolvedMapping.amount !== -1 ? headers[resolvedMapping.amount] : null,
+      type: resolvedMapping.type !== -1 ? headers[resolvedMapping.type] : null,
+      category: resolvedMapping.category !== -1 ? headers[resolvedMapping.category] : null,
+      paymentMethod: resolvedMapping.paymentMethod !== -1 ? headers[resolvedMapping.paymentMethod] : null,
       balance: resolvedMapping.balance !== -1 ? headers[resolvedMapping.balance] : null,
       reference: resolvedMapping.refNumber !== -1 ? headers[resolvedMapping.refNumber] : null
     };
 
-    // Retrieve existing transaction fingerprints for duplicate detection
+    // Match references across the authenticated user's entire ledger. Exported
+    // NexBank reports can contain records that were originally saved without an account link.
     const existingTxs = await Transaction.find({
-      user: userId,
-      account: targetAccount._id
-    }).select("hashFingerprint");
+      user: userId
+    }).select("hashFingerprint transactionId reference sourceReference");
 
     const existingFingerprints = new Set(
       existingTxs.map((t) => t.hashFingerprint).filter(Boolean)
+    );
+    const existingReferences = new Set(
+      existingTxs
+        .flatMap((t) => [t.transactionId, t.reference, t.sourceReference])
+        .map((reference) => String(reference || "").trim().toLowerCase())
+        .filter(Boolean)
     );
 
     // Parse and normalize
@@ -157,7 +185,9 @@ router.post("/preview", requireAuth, handleCsvUpload, async (req, res, next) => 
       rows: dataRows,
       mapping: resolvedMapping,
       accountNumber: targetAccount.accountNumber,
-      existingFingerprints
+      existingFingerprints,
+      existingReferences,
+      firstRowNumber: statementTable.firstDataLineNumber
     });
 
     const responsePayload = {
@@ -212,8 +242,7 @@ router.post("/confirm", requireAuth, async (req, res, next) => {
       fileSize = 0,
       transactions = [],
       columnMapping = {},
-      rawHeaders = [],
-      skipDuplicates = true
+      rawHeaders = []
     } = req.body;
 
     if (!accountId) {
@@ -235,146 +264,19 @@ router.post("/confirm", requireAuth, async (req, res, next) => {
       });
     }
 
-    // Locate target account & verify ownership
-    let targetAccount = null;
-    if (mongoose.isValidObjectId(accountId)) {
-      targetAccount = await Account.findOne({ _id: accountId, user: userId });
-    }
-    if (!targetAccount) {
-      targetAccount = await Account.findOne({ accountNumber: accountId, user: userId });
-    }
-
-    if (!targetAccount) {
-      return res.status(404).json({
-        success: false,
-        error: { message: "Associated account not found or access denied.", statusCode: 404 }
-      });
-    }
-
-    // Filter duplicates if requested
-    const transactionsToInsert = transactions.filter((t) => {
-      if (skipDuplicates && t.isDuplicate) return false;
-      return true;
-    });
-
-    let totalDebit = 0;
-    let totalCredit = 0;
-    let minDate = new Date();
-    let maxDate = new Date(0);
-
-    // Compute totals and date bounds
-    transactionsToInsert.forEach((t) => {
-      const amt = Number(t.amount) || 0;
-      if (t.type === "credit" || t.type === "income") {
-        totalCredit += amt;
-      } else {
-        totalDebit += amt;
-      }
-
-      const txDate = new Date(t.date || t.displayDate);
-      if (!isNaN(txDate.getTime())) {
-        if (txDate < minDate) minDate = txDate;
-        if (txDate > maxDate) maxDate = txDate;
-      }
-    });
-
-    // 1. Create ImportBatch document
-    const batch = await ImportBatch.create({
-      user: userId,
-      account: targetAccount._id,
-      accountNumber: targetAccount.accountNumber,
-      institutionName: targetAccount.institutionName || "External Bank",
+    const responsePayload = await confirmStatementImport({
+      userId,
+      accountId,
       filename,
-      fileSize: Number(fileSize) || 0,
-      totalRowsParsed: transactions.length,
-      successfulRecordsCount: transactionsToInsert.length,
-      duplicateRecordsCount: transactions.length - transactionsToInsert.length,
-      failedRecordsCount: 0,
-      totalDebitAmount: Math.round(totalDebit * 100) / 100,
-      totalCreditAmount: Math.round(totalCredit * 100) / 100,
+      fileSize,
+      transactions,
       columnMapping,
-      rawHeaders,
-      status: "completed",
-      dateRange: {
-        start: minDate.getTime() === 0 ? new Date() : minDate,
-        end: maxDate.getTime() === 0 ? new Date() : maxDate
-      }
+      rawHeaders
     });
-
-    // 2. Prepare normalized Transaction documents
-    if (transactionsToInsert.length > 0) {
-      const transactionDocs = transactionsToInsert.map((t, idx) => {
-        const txDate = t.date ? new Date(t.date) : new Date();
-        const txType = t.type === "credit" || t.type === "income" ? "credit" : "debit";
-        const txAmount = Math.max(0.01, Number(t.amount) || 1);
-        const desc = String(t.description || t.title || "Imported Transaction").trim();
-
-        const fingerprint =
-          t.fingerprint ||
-          generateTransactionFingerprint({
-            accountNumber: targetAccount.accountNumber,
-            date: txDate,
-            amount: txAmount,
-            type: txType,
-            description: desc
-          });
-
-        return {
-          user: userId,
-          account: targetAccount._id,
-          accountNumber: targetAccount.accountNumber,
-          transactionId: `TXN-IMP-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}-${idx}`,
-          title: (t.title || desc).slice(0, 80),
-          description: desc,
-          merchant: t.merchant || "",
-          category: t.category && FINANCIAL_CATEGORIES.includes(t.category) ? t.category : "Other",
-          subcategory: t.subcategory || "General",
-          type: txType,
-          amount: Math.round(txAmount * 100) / 100,
-          date: txDate,
-          status: "Completed",
-          channel: "Online",
-          paymentMethod: "Bank Statement",
-          sourceType: "imported",
-          importBatch: batch._id,
-          balanceAfter: t.balanceAfter !== null && t.balanceAfter !== undefined ? Number(t.balanceAfter) : null,
-          hashFingerprint: fingerprint,
-          rawRowData: t.rawRow || null
-        };
-      });
-
-      await Transaction.insertMany(transactionDocs);
-    }
-
-    // If external account and latest row has balance, optionally sync account balance
-    const lastWithBalance = [...transactionsToInsert].reverse().find((t) => t.balanceAfter !== null && t.balanceAfter !== undefined);
-    if (lastWithBalance && targetAccount.isExternal) {
-      targetAccount.balance = Number(lastWithBalance.balanceAfter);
-      await targetAccount.save();
-    }
-
-    const batchObj = batch.toJSON();
-    const responsePayload = {
-      batchId: batch._id,
-      batch: batchObj,
-      filename: batch.filename,
-      importedCount: transactionsToInsert.length,
-      successfulRecordsCount: transactionsToInsert.length,
-      skippedDuplicates: transactions.length - transactionsToInsert.length,
-      duplicateRecordsCount: transactions.length - transactionsToInsert.length,
-      totalDebit: batch.totalDebitAmount,
-      totalCredit: batch.totalCreditAmount,
-      totalDebitAmount: batch.totalDebitAmount,
-      totalCreditAmount: batch.totalCreditAmount,
-      account: {
-        id: targetAccount._id,
-        accountNumber: targetAccount.accountNumber
-      }
-    };
 
     return res.status(201).json({
       success: true,
-      message: `Successfully imported ${transactionsToInsert.length} transaction(s) into ${targetAccount.accountNumber}.`,
+      message: `Successfully imported ${responsePayload.importedCount} transaction(s) into ${responsePayload.account.accountNumber}.`,
       ...responsePayload,
       data: responsePayload
     });
@@ -430,8 +332,7 @@ router.get("/financial-accounts", requireAuth, async (req, res, next) => {
             user: new mongoose.Types.ObjectId(userId),
             allocationType: "savings_goal",
             type: "expense",
-            status: { $nin: ["Cancelled", "Failed", "Reversed"] },
-            isReversed: { $ne: true }
+            ...getActiveTransactionQuery()
           }
         },
         { $group: { _id: null, total: { $sum: "$amount" } } }
@@ -650,7 +551,7 @@ router.get("/financial-transactions", requireAuth, async (req, res, next) => {
       const categoryBreakdown = {};
 
       allMatching.forEach((t) => {
-        if (["Cancelled", "Failed", "Reversed"].includes(t.status) || t.isReversed || t.allocationType === "savings_goal") return;
+        if (!isEligibleFinancialTransaction(t) || t.allocationType === "savings_goal") return;
         const amt = Number(t.amount) || 0;
         if (t.type === "credit" || t.type === "income") {
           totalInflow += amt;
@@ -786,6 +687,27 @@ router.get("/:id", requireAuth, async (req, res, next) => {
     res.status(404).json({
       success: false,
       error: { message: "Batch not found.", statusCode: 404 }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/:id/revert", requireAuth, async (req, res, next) => {
+  try {
+    const result = await revertStatementImportBatch({
+      batchId: req.params.id,
+      userId: req.user._id || req.user.id,
+      reason: req.body?.reason
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: result.alreadyReverted
+        ? "This import batch has already been reverted."
+        : `Import batch rollback completed; ${result.revertedTransactionsCount} transaction(s) were marked reversed.`,
+      ...result,
+      timestamp: new Date().toISOString()
     });
   } catch (error) {
     next(error);

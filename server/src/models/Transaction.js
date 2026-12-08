@@ -154,6 +154,11 @@ const TransactionSchema = new mongoose.Schema(
       unique: true,
       sparse: true
     },
+    sourceReference: {
+      type: String,
+      trim: true,
+      default: ""
+    },
     merchant: {
       type: String,
       trim: true,

@@ -7,6 +7,7 @@ import { User } from "../models/User.js";
 import { Notification } from "../models/Notification.js";
 import { Account } from "../models/Account.js";
 import { isDbConnected } from "../config/db.js";
+import { isEligibleFinancialTransaction } from "../../../shared/financialTransactionRules.js";
 
 const router = Router();
 
@@ -21,11 +22,11 @@ async function getAuthoritativeBalance(userId, baseDefault = 84250.75) {
     const userTxs = await Transaction.find({ user: userId });
 
     const totalIncome = userTxs
-      .filter((tx) => tx.type === "income")
+      .filter((tx) => isEligibleFinancialTransaction(tx) && tx.type === "income")
       .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
 
     const totalExpenses = userTxs
-      .filter((tx) => tx.type === "expense")
+      .filter((tx) => isEligibleFinancialTransaction(tx) && tx.type === "expense")
       .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
 
     return Math.max(0, initialBase + totalIncome - totalExpenses);

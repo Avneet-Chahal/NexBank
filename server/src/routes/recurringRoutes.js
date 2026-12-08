@@ -1,36 +1,13 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import RecurringPayment from "../models/RecurringPayment.js";
+import { Account } from "../models/Account.js";
 import { Notification } from "../models/Notification.js";
 import { isDbConnected } from "../config/db.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
+import { logRecurringPayment } from "../services/recurringPaymentService.js";
 
 const router = Router();
-
-/**
- * Calculate next due date advancement
- */
-function advanceDueDate(currentDate, frequency) {
-  const d = new Date(currentDate);
-  switch (frequency) {
-    case "Daily":
-      d.setDate(d.getDate() + 1);
-      break;
-    case "Weekly":
-      d.setDate(d.getDate() + 7);
-      break;
-    case "Quarterly":
-      d.setMonth(d.getMonth() + 3);
-      break;
-    case "Yearly":
-      d.setFullYear(d.getFullYear() + 1);
-      break;
-    case "Monthly":
-    default:
-      d.setMonth(d.getMonth() + 1);
-      break;
-  }
-  return d;
-}
 
 /**
  * @route   GET /api/recurring
@@ -121,7 +98,7 @@ router.post("/", requireAuth, async (req, res, next) => {
       category = "Subscriptions",
       nextDueDate,
       paymentMethod = "Debit Card",
-      accountNumber = "",
+      accountId,
       cardId = null,
       autoReminder = true,
       reminderDaysBefore = 3
@@ -146,15 +123,29 @@ router.post("/", requireAuth, async (req, res, next) => {
       });
     }
 
+    if (typeof accountId !== "string" || !mongoose.isValidObjectId(accountId)) {
+      return res.status(400).json({ success: false, message: "Select an active NexBank account for this subscription." });
+    }
+    const linkedAccount = await Account.findOne({
+      _id: accountId,
+      user: userId,
+      isExternal: false,
+      accountStatus: "Active"
+    });
+    if (!linkedAccount) {
+      return res.status(400).json({ success: false, message: "Select an active NexBank account for this subscription." });
+    }
+
     const sub = await RecurringPayment.create({
       user: userId,
+      account: linkedAccount._id,
       name: String(name).trim(),
       amount: parsedAmount,
       frequency,
       category,
       nextDueDate: new Date(nextDueDate),
       paymentMethod,
-      accountNumber,
+      accountNumber: linkedAccount.accountNumber,
       card: cardId || null,
       autoReminder: Boolean(autoReminder),
       reminderDaysBefore: Number(reminderDaysBefore) || 3,
@@ -207,7 +198,28 @@ router.patch("/:id", requireAuth, async (req, res, next) => {
       return res.status(404).json({ success: false, message: "Subscription not found or access denied." });
     }
 
-    const { name, amount, frequency, category, nextDueDate, status, autoReminder } = req.body;
+    const { name, amount, frequency, category, nextDueDate, status, autoReminder, accountId } = req.body;
+    if (accountId !== undefined) {
+      if (typeof accountId !== "string" || !mongoose.isValidObjectId(accountId)) {
+        return res.status(400).json({ success: false, message: "A valid account selection is required." });
+      }
+
+      const linkedAccount = await Account.findOne({
+        _id: accountId,
+        user: userId,
+        isExternal: false,
+        accountStatus: "Active"
+      });
+      if (!linkedAccount) {
+        return res.status(404).json({
+          success: false,
+          message: "Select an active NexBank account that belongs to you."
+        });
+      }
+
+      sub.account = linkedAccount._id;
+      sub.accountNumber = linkedAccount.accountNumber;
+    }
     if (name) sub.name = String(name).trim();
     if (amount !== undefined && Number(amount) > 0) sub.amount = Number(amount);
     if (frequency) sub.frequency = frequency;
@@ -263,49 +275,48 @@ router.delete("/:id", requireAuth, async (req, res, next) => {
 
 /**
  * @route   POST /api/recurring/:id/log-payment
- * @desc    Simulate and log recurring payment occurrence, advancing nextDueDate
+ * @desc    Record an internal ledger debit and advance the renewal date
  * @access  Private
  */
 router.post("/:id/log-payment", requireAuth, async (req, res, next) => {
   try {
     const { id } = req.params;
     const userId = req.user._id;
-
-    if (!isDbConnected() || !userId) {
-      return res.status(200).json({
-        success: true,
-        message: "Payment logged successfully (Demo mode)."
+    const expectedNextDueDate = req.body?.expectedNextDueDate;
+    if (!expectedNextDueDate || Number.isNaN(new Date(expectedNextDueDate).getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid expected renewal date is required to safely identify this payment."
       });
     }
 
-    const sub = await RecurringPayment.findOne({ _id: id, user: userId });
-    if (!sub) {
-      return res.status(404).json({ success: false, message: "Subscription not found or access denied." });
-    }
-
-    const ref = `REC-${Date.now()}`;
-    sub.history.unshift({
-      date: new Date(),
-      amount: sub.amount,
-      status: "Paid",
-      reference: ref
+    const result = await logRecurringPayment({
+      user: req.user,
+      subscriptionId: id,
+      expectedNextDueDate
     });
+    const { subscription, transaction, duplicate } = result;
 
-    // Advance next due date
-    sub.nextDueDate = advanceDueDate(sub.nextDueDate, sub.frequency);
-    await sub.save();
-
-    await Notification.create({
-      user: userId,
-      title: `Recurring Payment Recorded: ${sub.name}`,
-      message: `Simulated payment of ₹${sub.amount} logged for ${sub.name}. Next due date advanced to ${sub.nextDueDate.toISOString().slice(0, 10)}.`,
-      type: "bill_reminder"
-    }).catch(() => {});
+    if (!duplicate) {
+      await Notification.create({
+        user: userId,
+        title: `Recurring Payment Recorded: ${subscription.name}`,
+        message: `Simulated payment of ₹${transaction.amount} logged for ${subscription.name}. Next due date advanced to ${subscription.nextDueDate.toISOString().slice(0, 10)}.`,
+        type: "bill_reminder"
+      }).catch((error) => {
+        console.error("[RECURRING] Payment notification failed:", error.message);
+      });
+    }
 
     return res.status(200).json({
       success: true,
-      message: `Simulated payment recorded for ${sub.name}.`,
-      data: sub,
+      message: duplicate
+        ? `Payment for ${subscription.name} was already recorded.`
+        : `Payment recorded for ${subscription.name}.`,
+      idempotent: duplicate,
+      transaction,
+      availableBalance: result.availableBalance,
+      data: subscription,
       timestamp: new Date().toISOString()
     });
   } catch (error) {

@@ -4,7 +4,8 @@ function normalizeTransactionLabel(value) {
 
 export function isTransferTransaction(transaction = {}) {
   return normalizeTransactionLabel(transaction.type).includes("transfer") ||
-    normalizeTransactionLabel(transaction.category).includes("transfer");
+    normalizeTransactionLabel(transaction.category).includes("transfer") ||
+    normalizeTransactionLabel(transaction.channel).includes("transfer");
 }
 
 export function isInternalTransferTransaction(transaction = {}) {
@@ -13,7 +14,8 @@ export function isInternalTransferTransaction(transaction = {}) {
   const details = normalizeTransactionLabel([
     transaction.title,
     transaction.description,
-    transaction.paymentMethod
+    transaction.paymentMethod,
+    transaction.channel
   ].join(" "));
   return normalizeTransactionLabel(transaction.category).includes("internal transfer") ||
     details.includes("nexbank instant transfer") ||
@@ -30,6 +32,13 @@ export function isSavingsGoalAllocation(transaction = {}) {
     category.includes("goal contribution");
 }
 
+export function getFinancialTransactionTypeLabel(transaction = {}) {
+  const type = String(transaction.type || "unknown");
+  if (isTransferTransaction(transaction)) return `${type} (transfer)`;
+  if (isSavingsGoalAllocation(transaction)) return `${type} (savings goal allocation)`;
+  return type;
+}
+
 export function isConsumerExpense(transaction = {}) {
   const type = normalizeTransactionLabel(transaction.type);
   return (type === "expense" || type === "debit") &&
@@ -42,10 +51,24 @@ export function isConsumerIncome(transaction = {}) {
   return (type === "income" || type === "credit") && !isTransferTransaction(transaction);
 }
 
+export function isCreditTransaction(transaction = {}) {
+  const type = normalizeTransactionLabel(transaction.type);
+  return type === "income" || type === "credit";
+}
+
+export function isDebitTransaction(transaction = {}) {
+  const type = normalizeTransactionLabel(transaction.type);
+  return type === "expense" || type === "debit";
+}
+
+export function isReversedTransaction(transaction = {}) {
+  return transaction.isReversed === true ||
+    ["reversed", "reverted"].includes(String(transaction.status || "").toLowerCase());
+}
+
 export function isEligibleFinancialTransaction(transaction = {}) {
-  return !["cancelled", "failed", "reversed"].includes(
-    String(transaction.status || "").toLowerCase()
-  ) && transaction.isReversed !== true;
+  return !["cancelled", "failed"].includes(String(transaction.status || "").toLowerCase()) &&
+    !isReversedTransaction(transaction);
 }
 
 export function getTransactionMonthKey(dateValue) {

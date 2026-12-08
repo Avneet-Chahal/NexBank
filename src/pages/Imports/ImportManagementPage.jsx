@@ -12,6 +12,7 @@ import "./ImportManagement.css";
 const STANDARD_CATEGORIES = [
   "Food",
   "Shopping",
+  "Bills & Utilities",
   "Transport",
   "Education",
   "Healthcare",
@@ -154,21 +155,54 @@ export function ImportManagementPage({ user, onNavigate, onLogout }) {
       setWizardStep(2); // Move to Column Mapping
     } catch (err) {
       console.error("Statement parse error:", err);
-      setErrorMessage(err.response?.data?.message || err.message || "Failed to parse CSV statement.");
+      setErrorMessage(
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to parse CSV statement."
+      );
     } finally {
       setIsParsing(false);
     }
   };
 
   // Step 2 -> Step 3: Column Mapping Confirmation
-  const handleConfirmMapping = () => {
+  const handleConfirmMapping = async () => {
     // Basic verification that required columns are mapped
-    if (!columnMapping.date || !columnMapping.description) {
-      setErrorMessage("Please ensure Date and Description columns are mapped.");
+    if (
+      !columnMapping.date ||
+      !columnMapping.description ||
+      (!columnMapping.amount && !columnMapping.debit && !columnMapping.credit)
+    ) {
+      setErrorMessage("Please map Date, Description/Title, and a signed Amount or Debit/Credit column.");
       return;
     }
+
+    setIsParsing(true);
     setErrorMessage("");
-    setWizardStep(3); // Move to Preview & Edit
+    try {
+      const csvData = await selectedFile.text();
+      const result = await previewStatement({
+        accountId: selectedAccountId,
+        csvData,
+        filename: selectedFile.name,
+        columnMapping
+      })
+      setPreviewResult(result);
+      setRawHeaders(result.rawHeaders || []);
+      setColumnMapping(result.columnMapping || {});
+      setEditedTransactions(result.previewTransactions || []);
+      setWizardStep(3);
+    } catch (err) {
+      setErrorMessage(
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to apply statement column mappings."
+      );
+    } finally {
+      setIsParsing(false);
+    }
   };
 
   // Step 3: Update Category inline
@@ -546,6 +580,24 @@ export function ImportManagementPage({ user, onNavigate, onLogout }) {
                     </select>
                   </div>
 
+                  {/* Signed Amount Column */}
+                  <div className="mapping-field-card">
+                    <div className="mapping-label-row">
+                      <span className="mapping-label">Signed Amount</span>
+                      <span className="mapping-badge optional">Amount</span>
+                    </div>
+                    <select
+                      className="form-select"
+                      value={columnMapping.amount || ""}
+                      onChange={(e) => setColumnMapping({ ...columnMapping, amount: e.target.value })}
+                    >
+                      <option value="">-- Select Column --</option>
+                      {rawHeaders.map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   {/* Balance Column */}
                   <div className="mapping-field-card">
                     <div className="mapping-label-row">
@@ -581,14 +633,68 @@ export function ImportManagementPage({ user, onNavigate, onLogout }) {
                       ))}
                     </select>
                   </div>
+
+                  {/* Category Column */}
+                  <div className="mapping-field-card">
+                    <div className="mapping-label-row">
+                      <span className="mapping-label">Category</span>
+                      <span className="mapping-badge optional">Optional</span>
+                    </div>
+                    <select
+                      className="form-select"
+                      value={columnMapping.category || ""}
+                      onChange={(e) => setColumnMapping({ ...columnMapping, category: e.target.value })}
+                    >
+                      <option value="">-- None / Select Column --</option>
+                      {rawHeaders.map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Type Column */}
+                  <div className="mapping-field-card">
+                    <div className="mapping-label-row">
+                      <span className="mapping-label">Transaction Type</span>
+                      <span className="mapping-badge optional">Optional</span>
+                    </div>
+                    <select
+                      className="form-select"
+                      value={columnMapping.type || ""}
+                      onChange={(e) => setColumnMapping({ ...columnMapping, type: e.target.value })}
+                    >
+                      <option value="">-- None / Select Column --</option>
+                      {rawHeaders.map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Payment Method Column */}
+                  <div className="mapping-field-card">
+                    <div className="mapping-label-row">
+                      <span className="mapping-label">Payment Method</span>
+                      <span className="mapping-badge optional">Optional</span>
+                    </div>
+                    <select
+                      className="form-select"
+                      value={columnMapping.paymentMethod || ""}
+                      onChange={(e) => setColumnMapping({ ...columnMapping, paymentMethod: e.target.value })}
+                    >
+                      <option value="">-- None / Select Column --</option>
+                      {rawHeaders.map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="wizard-actions">
                   <button type="button" className="btn-secondary" onClick={() => setWizardStep(1)}>
                     ← Back to Upload
                   </button>
-                  <button type="button" className="btn-primary" onClick={handleConfirmMapping}>
-                    Preview Transactions ({previewResult.totalRowsParsed} Rows) →
+                  <button type="button" className="btn-primary" onClick={handleConfirmMapping} disabled={isParsing}>
+                    {isParsing ? "Applying mappings..." : `Preview Transactions (${previewResult.totalRowsParsed} Rows) →`}
                   </button>
                 </div>
               </div>
@@ -646,6 +752,34 @@ export function ImportManagementPage({ user, onNavigate, onLogout }) {
                   </div>
                 </div>
 
+                {previewResult?.invalidRows?.length > 0 && (
+                  <div
+                    role="alert"
+                    style={{
+                      background: "rgba(239, 68, 68, 0.12)",
+                      border: "1px solid rgba(239, 68, 68, 0.3)",
+                      borderRadius: "10px",
+                      color: "#fecaca",
+                      margin: "1rem 0",
+                      padding: "1rem"
+                    }}
+                  >
+                    <strong>{previewResult.invalidRows.length} row(s) need attention and will not be imported.</strong>
+                    <ul style={{ margin: "0.5rem 0 0", paddingLeft: "1.25rem" }}>
+                      {previewResult.invalidRows.slice(0, 20).map((invalidRow) => (
+                        <li key={`${invalidRow.rowIndex}-${invalidRow.reason}`}>
+                          CSV row {invalidRow.rowIndex}: {invalidRow.reason}
+                        </li>
+                      ))}
+                    </ul>
+                    {previewResult.invalidRows.length > 20 && (
+                      <div style={{ marginTop: "0.5rem" }}>
+                        And {previewResult.invalidRows.length - 20} more invalid row(s).
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Table */}
                 <div className="preview-table-container">
                   <table className="preview-table">
@@ -674,7 +808,7 @@ export function ImportManagementPage({ user, onNavigate, onLogout }) {
                           </td>
                           <td>
                             <span className={`type-badge ${tx.type}`}>
-                              {tx.type === "debit" ? "Debit" : "Credit"}
+                              {tx.transactionClassification || (tx.type === "debit" ? "Debit" : "Credit")}
                             </span>
                           </td>
                           <td style={{ textAlign: "right", fontWeight: 600, color: tx.type === "debit" ? "#f87171" : "#34d399" }}>
@@ -686,7 +820,7 @@ export function ImportManagementPage({ user, onNavigate, onLogout }) {
                               value={tx.category || "Other"}
                               onChange={(e) => handleCategoryChange(idx, e.target.value)}
                             >
-                              {STANDARD_CATEGORIES.map((cat) => (
+                              {[...new Set([...STANDARD_CATEGORIES, tx.category || "Other"])].map((cat) => (
                                 <option key={cat} value={cat}>{cat}</option>
                               ))}
                             </select>
@@ -947,6 +1081,72 @@ export function ImportManagementPage({ user, onNavigate, onLogout }) {
             <div style={{ background: "rgba(15, 23, 42, 0.4)", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.82rem", fontFamily: "monospace", color: "#38bdf8" }}>
               {JSON.stringify(selectedBatchDetails.batch?.columnMapping, null, 2)}
             </div>
+
+            {selectedBatchDetails.batch?.metadata?.rollback && (
+              <div style={{ marginTop: "1.25rem", padding: "0.85rem 1rem", borderRadius: "8px", background: "rgba(239, 68, 68, 0.1)", color: "#fecaca" }}>
+                <strong>Rollback audit</strong>
+                <div style={{ marginTop: "0.35rem" }}>
+                  {selectedBatchDetails.batch.metadata.rollback.reason}
+                </div>
+                <div style={{ marginTop: "0.35rem", fontSize: "0.8rem" }}>
+                  {selectedBatchDetails.batch.metadata.rollback.revertedTransactionsCount} transaction(s) reversed on{" "}
+                  {new Date(selectedBatchDetails.batch.metadata.rollback.revertedAt).toLocaleString("en-IN")}
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(selectedBatchDetails.transactions) && selectedBatchDetails.transactions.length > 0 && (
+              <>
+                <h4 style={{ margin: "1.25rem 0 0.5rem", color: "#cbd5e1", fontSize: "0.95rem" }}>
+                  Imported transaction history
+                </h4>
+                <div style={{ maxHeight: "280px", overflow: "auto", border: "1px solid rgba(148, 163, 184, 0.18)", borderRadius: "8px" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+                    <thead>
+                      <tr>
+                        {["Date", "Description", "Category", "Type", "Amount", "Status"].map((heading) => (
+                          <th key={heading} style={{ position: "sticky", top: 0, textAlign: "left", padding: "0.65rem", background: "#0f172a", color: "#94a3b8" }}>
+                            {heading}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedBatchDetails.transactions.map((transaction) => {
+                        const isReversed = transaction.isReversed ||
+                          ["reversed", "reverted"].includes(String(transaction.status || "").toLowerCase());
+                        return (
+                          <tr key={transaction._id || transaction.transactionId}>
+                            <td style={{ padding: "0.65rem", whiteSpace: "nowrap", color: "#cbd5e1" }}>
+                              {new Date(transaction.date).toLocaleDateString("en-IN")}
+                            </td>
+                            <td style={{ padding: "0.65rem", color: "#f8fafc" }}>
+                              {transaction.title || transaction.description}
+                            </td>
+                            <td style={{ padding: "0.65rem", color: "#cbd5e1" }}>{transaction.category}</td>
+                            <td style={{ padding: "0.65rem", color: "#cbd5e1" }}>{transaction.type}</td>
+                            <td style={{ padding: "0.65rem", whiteSpace: "nowrap", color: "#cbd5e1" }}>
+                              ₹{Number(transaction.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td style={{ padding: "0.65rem" }}>
+                              <span style={{
+                                color: isReversed ? "#fca5a5" : "#86efac",
+                                background: isReversed ? "rgba(239, 68, 68, 0.12)" : "rgba(34, 197, 94, 0.12)",
+                                padding: "0.2rem 0.5rem",
+                                borderRadius: "999px",
+                                whiteSpace: "nowrap"
+                              }}>
+                                {isReversed ? "Reversed" : transaction.status || "Completed"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
 
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.5rem" }}>
               <button

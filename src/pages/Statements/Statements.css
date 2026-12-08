@@ -502,6 +502,14 @@
   background: #ef4444;
 }
 
+.statement-status-pill--reversed {
+  color: #b91c1c;
+}
+
+.statement-status-pill--reversed .statement-status-dot {
+  background: #ef4444;
+}
+
 .receipt-btn {
   display: inline-flex;
   align-items: center;

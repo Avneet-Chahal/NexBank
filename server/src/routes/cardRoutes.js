@@ -6,6 +6,7 @@ import { Transaction } from "../models/Transaction.js";
 import { Notification } from "../models/Notification.js";
 import User from "../models/User.js";
 import { isDbConnected } from "../config/db.js";
+import { getActiveTransactionQuery } from "../utils/activeTransactionQuery.js";
 import { requireAuth, optionalAuth, ensureActiveAccount } from "../middleware/authMiddleware.js";
 import {
   getUserCard,
@@ -776,7 +777,8 @@ router.post("/:cardId/simulate-transaction", requireAuth, async (req, res, next)
         $match: {
           cardId: card._id,
           type: "expense",
-          date: { $gte: todayStart }
+          date: { $gte: todayStart },
+          ...getActiveTransactionQuery()
         }
       },
       {

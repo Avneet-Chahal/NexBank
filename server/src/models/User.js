@@ -65,6 +65,11 @@ const UserSchema = new mongoose.Schema(
       default: 84250.75,
       min: [0, "Account balance cannot be negative"]
     },
+    importLedgerRevision: {
+      type: Number,
+      default: 0,
+      select: false
+    },
     currency: {
       type: String,
       default: "INR"

@@ -87,18 +87,24 @@ export async function deleteRecurringPayment(id) {
 }
 
 /**
- * Simulate payment logging occurrence & advance next due date
+ * Record a simulated ledger payment and advance the next due date
  */
-export async function logRecurringPayment(id) {
+export async function logRecurringPayment(id, expectedNextDueDate) {
   const token = getAuthToken();
-  const headers = { Accept: "application/json" };
+  const headers = {
+    "Content-Type": "application/json",
+    Accept: "application/json"
+  };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const res = await fetch(`http://localhost:5000/api/recurring/${id}/log-payment`, {
     method: "POST",
-    headers
+    headers,
+    body: JSON.stringify({ expectedNextDueDate })
   });
   const json = await res.json();
-  if (!res.ok) throw new Error(json.message || "Failed to log subscription payment.");
-  return json.data;
+  if (!res.ok) {
+    throw new Error(json.message || json.error?.message || "Failed to log subscription payment.");
+  }
+  return json;
 }
