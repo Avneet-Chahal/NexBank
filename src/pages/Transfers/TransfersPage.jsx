@@ -7,14 +7,17 @@ import {
   executeTransfer,
   fetchTransferHistory
 } from "../../services/transferService";
-import { fetchDashboardData, formatCurrency } from "../../services/dashboardService";
+import { fetchAccounts } from "../../services/accountService";
+import { formatCurrency } from "../../services/dashboardService";
 import "./Transfers.css";
 
-export function TransfersPage({ user, onNavigate, onLogout }) {
+export function TransfersPage({ onNavigate, onLogout }) {
   const [activeTab, setActiveTab] = useState("send"); // 'send' | 'beneficiaries' | 'history'
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [transfers, setTransfers] = useState([]);
-  const [availableBalance, setAvailableBalance] = useState(user?.balance || 84250.75);
+  const [sourceAccounts, setSourceAccounts] = useState([]);
+  const [selectedSourceAccountId, setSelectedSourceAccountId] = useState("");
+  const [sourceAccountError, setSourceAccountError] = useState("");
   const [dataSource, setDataSource] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState("");
@@ -64,26 +67,56 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
     loadAllData();
   }, []);
 
+  const selectedSourceAccount = sourceAccounts.find((account) =>
+    String(account._id || account.id) === String(selectedSourceAccountId)
+  );
+  const availableBalance = Number(selectedSourceAccount?.availableBalance ?? 0);
+
+  const updateSourceAccounts = (accounts) => {
+    const activeAccounts = (accounts || []).filter(
+      (account) =>
+        account.accountStatus === "Active" &&
+        account.availableBalance !== undefined &&
+        account.availableBalance !== null &&
+        Number.isFinite(Number(account.availableBalance))
+    );
+    setSourceAccounts(activeAccounts);
+    setSelectedSourceAccountId((currentId) => {
+      if (activeAccounts.some((account) =>
+        String(account._id || account.id) === String(currentId)
+      )) {
+        return currentId;
+      }
+      const primaryAccount = activeAccounts.find((account) => account.isPrimary);
+      return String(primaryAccount?._id || primaryAccount?.id || activeAccounts[0]?._id || activeAccounts[0]?.id || "");
+    });
+  };
+
   const loadAllData = async () => {
     setIsLoading(true);
     try {
-      const [bensRes, trfsRes, dashRes] = await Promise.all([
+      const [bensRes, trfsRes] = await Promise.all([
         fetchBeneficiaries(),
-        fetchTransferHistory(),
-        fetchDashboardData()
+        fetchTransferHistory()
       ]);
 
       setBeneficiaries(bensRes.beneficiaries || []);
       setTransfers(trfsRes.transfers || []);
       setDataSource(bensRes.source || "Database");
-
-      if (dashRes?.metrics?.availableBalance !== undefined) {
-        setAvailableBalance(dashRes.metrics.availableBalance);
-      }
     } catch (err) {
       console.error("Transfers page data loading error:", err);
     } finally {
       setIsLoading(false);
+    }
+
+    try {
+      const accountsRes = await fetchAccounts({ requireBackend: true });
+      updateSourceAccounts(accountsRes.accounts);
+      setSourceAccountError("");
+    } catch (err) {
+      updateSourceAccounts([]);
+      setSourceAccountError(err.message || "Unable to load authoritative account balances.");
+      console.error("Transfers account loading error:", err);
     }
   };
 
@@ -114,6 +147,11 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
     const numAmount = Number(amount);
     if (!numAmount || numAmount <= 0) {
       setSendError("Please enter a valid transfer amount.");
+      return;
+    }
+
+    if (!selectedSourceAccount) {
+      setSendError("Select an active source account before initiating a transfer.");
       return;
     }
 
@@ -180,6 +218,11 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
       return;
     }
 
+    if (!selectedSourceAccount || Number(amount) > availableBalance) {
+      setOtpError("The selected account's available balance is not sufficient for this transfer.");
+      return;
+    }
+
     setIsExecuting(true);
     setOtpError("");
 
@@ -203,7 +246,8 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
 
     try {
       const payload = {
-        sourceAccount: user?.accountNumber || "NB8577145",
+        sourceAccountId: selectedSourceAccount._id || selectedSourceAccount.id,
+        sourceAccount: selectedSourceAccount.accountNumber,
         destinationAccount: destAccount,
         recipientName: destName,
         bankName: destBank,
@@ -218,13 +262,32 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
       const result = await executeTransfer(payload);
       setIsOtpModalOpen(false);
       setCompletedTransfer(result.data);
-      setAvailableBalance((prev) => Math.max(0, prev - Number(amount)));
       setAmount("");
       setRemarks("");
+      setSourceAccounts((accounts) => accounts.map((account) =>
+        String(account._id || account.id) === String(payload.sourceAccountId)
+          ? {
+            ...account,
+            availableBalance: Number(result.data.newBalance),
+            ledgerBalance: Number(result.data.newBalance)
+          }
+          : account
+      ));
 
-      // Refresh list
-      const trfsRes = await fetchTransferHistory();
-      setTransfers(trfsRes.transfers || []);
+      try {
+        const accountsRes = await fetchAccounts({ requireBackend: true });
+        updateSourceAccounts(accountsRes.accounts);
+        setSourceAccountError("");
+      } catch (refreshError) {
+        setSourceAccountError("Transfer succeeded, but the latest account balance could not be refreshed.");
+        console.error("Transfers account refresh error:", refreshError);
+      }
+      try {
+        const transfersRes = await fetchTransferHistory();
+        setTransfers(transfersRes.transfers || []);
+      } catch (historyError) {
+        console.error("Transfers history refresh error:", historyError);
+      }
       showToast("Transfer completed successfully! Funds dispatched.");
     } catch (err) {
       setOtpError(err.message || "Failed to process transfer. Please verify OTP.");
@@ -327,6 +390,11 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
           <div className="transfers-header__balance-badge">
             <span className="balance-label">Available Balance</span>
             <span className="balance-value">{formatCurrency(availableBalance)}</span>
+            {selectedSourceAccount && (
+              <span className="balance-account-label">
+                {selectedSourceAccount.nickname || selectedSourceAccount.accountType} ···· {String(selectedSourceAccount.accountNumber || "").slice(-4)}
+              </span>
+            )}
           </div>
         </section>
 
@@ -411,8 +479,42 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
                   <span>{sendError}</span>
                 </div>
               )}
+              {sourceAccountError && (
+                <div className="transfers-error-banner" role="alert">
+                  <span>{sourceAccountError}</span>
+                </div>
+              )}
 
               <form onSubmit={handleInitiateTransfer} className="transfers-form">
+                {sourceAccounts.length > 1 && (
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="source-account-select">
+                      Transfer From *
+                    </label>
+                    <select
+                      id="source-account-select"
+                      className="form-select"
+                      value={selectedSourceAccountId}
+                      onChange={(event) => setSelectedSourceAccountId(event.target.value)}
+                      required
+                    >
+                      {sourceAccounts.map((account) => {
+                        const accountId = account._id || account.id;
+                        const accountBalance = Number(account.availableBalance);
+                        return (
+                          <option key={accountId} value={accountId}>
+                            {account.nickname || account.accountType} ···· {String(account.accountNumber || "").slice(-4)} ({formatCurrency(accountBalance)})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
+                {sourceAccounts.length === 0 && !isLoading && (
+                  <div className="transfers-error-banner" role="alert">
+                    No active account is available for transfers.
+                  </div>
+                )}
                 {/* Mode A: Select Beneficiary */}
                 {transferMode === "beneficiary" ? (
                   <div className="form-group">
@@ -537,6 +639,7 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
                       placeholder="0.00"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
+                      disabled={!selectedSourceAccount || isLoading}
                       required
                     />
                   </div>
@@ -622,7 +725,7 @@ export function TransfersPage({ user, onNavigate, onLogout }) {
                 <button
                   type="submit"
                   className="submit-transfer-btn"
-                  disabled={!amount || Number(amount) <= 0}
+                  disabled={!amount || Number(amount) <= 0 || Number(amount) > availableBalance || !selectedSourceAccount || isLoading}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="18" height="18">
                     <polyline points="20 6 9 17 4 12" />

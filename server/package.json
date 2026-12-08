@@ -14,6 +14,8 @@
     "test:streams": "node tests/stream-test.mjs",
     "test:http": "node tests/native-http-test.mjs",
     "test:db": "node tests/db-connection-test.mjs",
+    "test:transfers": "node --test tests/transfer-source-account-test.mjs",
+    "test:utilities": "node --test tests/utility-payment-account-test.mjs",
     "test:savings": "node tests/savings-contributions-test.mjs",
     "test:subscriptions": "node tests/subscription-ledger-payments-test.mjs",
     "test:insights": "node tests/financial-insights-calculations-test.mjs",

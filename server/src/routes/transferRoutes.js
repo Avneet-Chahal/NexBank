@@ -7,32 +7,28 @@ import { User } from "../models/User.js";
 import { Notification } from "../models/Notification.js";
 import { Account } from "../models/Account.js";
 import { isDbConnected } from "../config/db.js";
-import { isEligibleFinancialTransaction } from "../../../shared/financialTransactionRules.js";
+import { computeAccountBalance } from "../services/accountBalanceService.js";
 
 const router = Router();
 
 // Cache for simulated OTPs: sessionKey -> { otp, expiresAt }
 const simulatedOtpStore = new Map();
 
-// Helper to determine authoritative balance for a customer
-async function getAuthoritativeBalance(userId, baseDefault = 84250.75) {
-  if (isDbConnected()) {
-    const userDoc = await User.findById(userId);
-    const initialBase = userDoc && userDoc.balance !== undefined ? userDoc.balance : baseDefault;
-    const userTxs = await Transaction.find({ user: userId });
+function createTransferError(statusCode, message) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+}
 
-    const totalIncome = userTxs
-      .filter((tx) => isEligibleFinancialTransaction(tx) && tx.type === "income")
-      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+function isTransactionUnavailableError(error) {
+  return /transaction numbers are only allowed|transactions are not supported|replica set|transaction support/i
+    .test(error?.message || "");
+}
 
-    const totalExpenses = userTxs
-      .filter((tx) => isEligibleFinancialTransaction(tx) && tx.type === "expense")
-      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
-
-    return Math.max(0, initialBase + totalIncome - totalExpenses);
-  }
-
-  return baseDefault;
+function matchesTransferRequest(transfer, { sourceAccount, destinationAccount, amount }) {
+  return transfer.sourceAccount === sourceAccount &&
+    transfer.destinationAccount === destinationAccount &&
+    Number(transfer.amount) === amount;
 }
 
 /**
@@ -141,8 +137,19 @@ router.post("/simulate-otp", requireAuth, (req, res) => {
  */
 router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
   try {
+    if (!isDbConnected()) {
+      return res.status(503).json({
+        success: false,
+        error: {
+          message: "Transfers require an active owned account and an authoritative database balance.",
+          statusCode: 503
+        }
+      });
+    }
+
     const senderId = req.user._id ? req.user._id : req.user.id;
     const {
+      sourceAccountId,
       sourceAccount,
       destinationAccount,
       recipientName,
@@ -179,7 +186,55 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
     }
 
     const cleanDestAcc = destinationAccount.trim().toUpperCase();
-    const cleanSrcAcc = sourceAccount ? sourceAccount.trim().toUpperCase() : (req.user.accountNumber || "NB8577145");
+    let sourceAccountDoc = null;
+    let cleanSrcAcc = sourceAccount ? sourceAccount.trim().toUpperCase() : "";
+
+    if (isDbConnected()) {
+      const sourceAccountQuery = {
+        user: senderId,
+        accountStatus: "Active"
+      };
+      if (sourceAccountId) {
+        if (!mongoose.isValidObjectId(sourceAccountId)) {
+          return res.status(400).json({
+            success: false,
+            error: { message: "A valid source account is required.", statusCode: 400, field: "sourceAccountId" }
+          });
+        }
+        sourceAccountQuery._id = sourceAccountId;
+      } else if (cleanSrcAcc) {
+        sourceAccountQuery.accountNumber = cleanSrcAcc;
+      } else {
+        return res.status(400).json({
+          success: false,
+          error: { message: "A source account is required.", statusCode: 400, field: "sourceAccountId" }
+        });
+      }
+
+      sourceAccountDoc = await Account.findOne(sourceAccountQuery);
+      if (!sourceAccountDoc) {
+        return res.status(404).json({
+          success: false,
+          error: { message: "Active source account not found or access denied.", statusCode: 404, field: "sourceAccountId" }
+        });
+      }
+      if (cleanSrcAcc && cleanSrcAcc !== sourceAccountDoc.accountNumber.toUpperCase()) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "Source account details do not match the selected account.", statusCode: 400, field: "sourceAccountId" }
+        });
+      }
+      cleanSrcAcc = sourceAccountDoc.accountNumber.toUpperCase();
+    } else if (!cleanSrcAcc) {
+      cleanSrcAcc = req.user.accountNumber || "";
+    }
+
+    if (!cleanSrcAcc) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "A source account is required.", statusCode: 400, field: "sourceAccountId" }
+      });
+    }
 
     if (cleanDestAcc === cleanSrcAcc) {
       return res.status(400).json({
@@ -188,8 +243,43 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
       });
     }
 
+    if (idempotencyKey && isDbConnected()) {
+      const existingTransfer = await Transfer.findOne({
+        idempotencyKey: idempotencyKey.trim(),
+        sender: senderId
+      });
+
+      if (existingTransfer) {
+        if (!matchesTransferRequest(existingTransfer, {
+          sourceAccount: cleanSrcAcc,
+          destinationAccount: cleanDestAcc,
+          amount: numericAmount
+        })) {
+          return res.status(409).json({
+            success: false,
+            error: {
+              message: "This idempotency key was already used for a different transfer.",
+              statusCode: 409
+            }
+          });
+        }
+        return res.status(200).json({
+          success: true,
+          message: "Transfer already completed (Idempotent response).",
+          data: existingTransfer,
+          isDuplicatePrevented: true,
+          timestamp: new Date().toISOString()
+        });
+      }
+    }
+
     // 2. Authoritative Balance Verification
-    const currentBalance = await getAuthoritativeBalance(senderId);
+    const currentBalance = await computeAccountBalance(
+      { ...req.user, _id: senderId },
+      sourceAccountDoc,
+      undefined,
+      { requireDatabase: true }
+    );
     if (currentBalance < numericAmount) {
       return res.status(400).json({
         success: false,
@@ -210,12 +300,11 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
     };
 
     if (isDbConnected()) {
-      const srcAccountDoc = await Account.findOne({ accountNumber: cleanSrcAcc });
-      if (srcAccountDoc && srcAccountDoc.limits) {
+      if (sourceAccountDoc?.limits) {
         accountLimits = {
-          perTransactionLimit: srcAccountDoc.limits.perTransactionLimit || 50000,
-          dailyTransferLimit: srcAccountDoc.limits.dailyTransferLimit || 100000,
-          dailyTransactionCount: srcAccountDoc.limits.dailyTransactionCount || 20
+          perTransactionLimit: sourceAccountDoc.limits.perTransactionLimit || 50000,
+          dailyTransferLimit: sourceAccountDoc.limits.dailyTransferLimit || 100000,
+          dailyTransactionCount: sourceAccountDoc.limits.dailyTransactionCount || 20
         };
       }
     }
@@ -291,24 +380,6 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
     // Clear used OTP
     simulatedOtpStore.delete(senderId.toString());
 
-    // 3. Idempotency Check (Prevent duplicate submissions)
-    if (idempotencyKey && isDbConnected()) {
-      const existingTransfer = await Transfer.findOne({
-        idempotencyKey: idempotencyKey.trim(),
-        sender: senderId
-      });
-
-      if (existingTransfer) {
-        return res.status(200).json({
-          success: true,
-          message: "Transfer already completed (Idempotent response).",
-          data: existingTransfer,
-          isDuplicatePrevented: true,
-          timestamp: new Date().toISOString()
-        });
-      }
-    }
-
     // 5. Generate unique financial identifiers
     const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const randomSuffix = Math.floor(10000 + Math.random() * 90000);
@@ -320,50 +391,205 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
       ifsc.startsWith("NXBK") ||
       bankName.trim().toLowerCase().includes("nexbank");
 
-    // 6. Execute atomic double-entry operations
+    // 6. Execute the ledger entries and transfer record atomically.
     let recipientUser = null;
+    let recipientAccount = null;
+    let debitTx = null;
     let creditTx = null;
+    let transferRecord = null;
+    let updatedBalance = currentBalance;
+    let duplicateTransfer = null;
 
     if (isDbConnected()) {
-      // Find recipient user if internal transfer
-      if (isInternal) {
-        recipientUser = await User.findOne({ accountNumber: cleanDestAcc });
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(async () => {
+          if (idempotencyKey) {
+            duplicateTransfer = await Transfer.findOne({
+              idempotencyKey: idempotencyKey.trim(),
+              sender: senderId
+            }).session(session);
+            if (duplicateTransfer) {
+              if (!matchesTransferRequest(duplicateTransfer, {
+                sourceAccount: cleanSrcAcc,
+                destinationAccount: cleanDestAcc,
+                amount: numericAmount
+              })) {
+                throw createTransferError(409, "This idempotency key was already used for a different transfer.");
+              }
+              return;
+            }
+          }
+
+          const lockedSourceAccount = await Account.findOne({
+            _id: sourceAccountDoc._id,
+            user: senderId,
+            accountStatus: "Active"
+          }).session(session);
+          if (!lockedSourceAccount) {
+            throw createTransferError(404, "Active source account not found or access denied.");
+          }
+
+          const lockedBalance = await computeAccountBalance(
+            { ...req.user, _id: senderId },
+            lockedSourceAccount,
+            session,
+            { requireDatabase: true }
+          );
+          if (lockedBalance < numericAmount) {
+            throw createTransferError(
+              400,
+              `Insufficient funds. Transfer amount ₹${numericAmount.toLocaleString("en-IN")} exceeds current available balance of ₹${lockedBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}.`
+            );
+          }
+
+          const sourceLock = await Account.updateOne(
+            { _id: lockedSourceAccount._id, user: senderId, accountStatus: "Active" },
+            { $inc: { ledgerRevision: 1 } },
+            { session }
+          );
+          if (sourceLock.matchedCount !== 1) {
+            throw createTransferError(409, "The selected source account changed before the transfer could be completed.");
+          }
+
+          const transactionDate = new Date();
+          const startOfDay = new Date(transactionDate);
+          startOfDay.setHours(0, 0, 0, 0);
+          const todayTransfers = await Transfer.find({
+            sender: senderId,
+            sourceAccount: cleanSrcAcc,
+            status: "Completed",
+            createdAt: { $gte: startOfDay }
+          }).session(session);
+          const todayAmountSum = todayTransfers.reduce((sum, transfer) => sum + (transfer.amount || 0), 0);
+          if (todayAmountSum + numericAmount > accountLimits.dailyTransferLimit) {
+            throw createTransferError(
+              400,
+              `Transfer would exceed your daily transfer limit of ₹${accountLimits.dailyTransferLimit.toLocaleString("en-IN")}. You have already transferred ₹${todayAmountSum.toLocaleString("en-IN")} today.`
+            );
+          }
+          if (todayTransfers.length >= accountLimits.dailyTransactionCount) {
+            throw createTransferError(
+              400,
+              `Daily transaction count limit reached (Maximum ${accountLimits.dailyTransactionCount} transfers allowed per day).`
+            );
+          }
+
+          if (isInternal) {
+            recipientUser = await User.findOne({ accountNumber: cleanDestAcc }).session(session);
+            if (recipientUser) {
+              recipientAccount = await Account.findOne({
+                user: recipientUser._id,
+                accountNumber: cleanDestAcc
+              }).session(session);
+              if (recipientAccount && recipientAccount.accountStatus !== "Active") {
+                throw createTransferError(409, "The recipient's NexBank account is not active.");
+              }
+              if (recipientAccount) {
+                const recipientLock = await Account.updateOne(
+                  { _id: recipientAccount._id, user: recipientUser._id, accountStatus: "Active" },
+                  { $inc: { ledgerRevision: 1 } },
+                  { session }
+                );
+                if (recipientLock.matchedCount !== 1) {
+                  throw createTransferError(409, "The recipient account changed before the transfer could be completed.");
+                }
+              }
+            }
+          }
+
+          const debitDocuments = await Transaction.create([{
+            user: senderId,
+            account: lockedSourceAccount._id,
+            accountNumber: cleanSrcAcc,
+            transactionId: `TX-DR-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
+            title: isInternal ? `Transfer to ${recipientName.trim()}` : `Outward IMPS: ${recipientName.trim()}`,
+            category: "Transfer",
+            type: "expense",
+            amount: numericAmount,
+            paymentMethod: isInternal ? "NexBank Instant Transfer" : "IMPS / NEFT Sandbox",
+            description: remarks.trim()
+              ? `${remarks.trim()} [Ref: ${transferRef}]`
+              : `Fund transfer to ${recipientName.trim()} [Ref: ${transferRef}]`,
+            date: transactionDate,
+            status: "Completed"
+          }], { session });
+          debitTx = debitDocuments[0];
+
+          if (recipientUser) {
+            const creditDocuments = await Transaction.create([{
+              user: recipientUser._id,
+              account: recipientAccount?._id || null,
+              accountNumber: cleanDestAcc,
+              transactionId: `TX-CR-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
+              title: `Transfer from ${req.user.name}`,
+              category: "Transfer",
+              type: "income",
+              amount: numericAmount,
+              paymentMethod: "NexBank Instant Transfer",
+              description: remarks.trim()
+                ? `${remarks.trim()} [Ref: ${transferRef}]`
+                : `Inward transfer from ${req.user.name} [Ref: ${transferRef}]`,
+              date: transactionDate,
+              status: "Completed"
+            }], { session });
+            creditTx = creditDocuments[0];
+          }
+
+          const transferDocuments = await Transfer.create([{
+            sender: senderId,
+            recipient: recipientUser ? recipientUser._id : null,
+            transferId: transferRef,
+            type: isInternal ? "Internal" : "External Simulation",
+            sourceAccount: cleanSrcAcc,
+            destinationAccount: cleanDestAcc,
+            recipientName: recipientName.trim(),
+            bankName: isInternal ? "NexBank" : bankName.trim(),
+            ifsc: ifsc.trim().toUpperCase(),
+            amount: numericAmount,
+            fee: 0,
+            totalDebited: numericAmount,
+            remarks: remarks.trim(),
+            utr: utrNumber,
+            status: "Completed",
+            idempotencyKey: idempotencyKey ? idempotencyKey.trim() : null,
+            debitTransaction: debitTx._id,
+            creditTransaction: creditTx ? creditTx._id : null
+          }], { session });
+          transferRecord = transferDocuments[0];
+          updatedBalance = await computeAccountBalance(
+            { ...req.user, _id: senderId },
+            lockedSourceAccount,
+            session,
+            { requireDatabase: true }
+          );
+        });
+      } catch (error) {
+        if (isTransactionUnavailableError(error)) {
+          return res.status(503).json({
+            success: false,
+            error: {
+              message: "Transfers require transaction-capable MongoDB; no ledger entries were committed.",
+              statusCode: 503
+            }
+          });
+        }
+        return next(error);
+      } finally {
+        await session.endSession();
       }
 
-      // Create DEBIT transaction for Sender
-      const debitTx = await Transaction.create({
-        user: senderId,
-        transactionId: `TX-DR-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
-        title: isInternal ? `Transfer to ${recipientName.trim()}` : `Outward IMPS: ${recipientName.trim()}`,
-        category: "Transfer",
-        type: "expense",
-        amount: numericAmount,
-        paymentMethod: isInternal ? "NexBank Instant Transfer" : "IMPS / NEFT Sandbox",
-        description: remarks.trim()
-          ? `${remarks.trim()} [Ref: ${transferRef}]`
-          : `Fund transfer to ${recipientName.trim()} [Ref: ${transferRef}]`,
-        date: new Date(),
-        status: "Completed"
-      });
-
-      // If internal recipient exists, create CREDIT transaction
-      if (recipientUser) {
-        creditTx = await Transaction.create({
-          user: recipientUser._id,
-          transactionId: `TX-CR-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
-          title: `Transfer from ${req.user.name}`,
-          category: "Transfer",
-          type: "income",
-          amount: numericAmount,
-          paymentMethod: "NexBank Instant Transfer",
-          description: remarks.trim()
-            ? `${remarks.trim()} [Ref: ${transferRef}]`
-            : `Inward transfer from ${req.user.name} [Ref: ${transferRef}]`,
-          date: new Date(),
-          status: "Completed"
+      if (duplicateTransfer) {
+        return res.status(200).json({
+          success: true,
+          message: "Transfer already completed (Idempotent response).",
+          data: duplicateTransfer,
+          isDuplicatePrevented: true,
+          timestamp: new Date().toISOString()
         });
+      }
 
-        // In-app Notification for Recipient
+      if (recipientUser) {
         try {
           await Notification.create({
             user: recipientUser._id,
@@ -377,29 +603,6 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
         }
       }
 
-      // Record Transfer Document
-      const transferRecord = await Transfer.create({
-        sender: senderId,
-        recipient: recipientUser ? recipientUser._id : null,
-        transferId: transferRef,
-        type: isInternal ? "Internal" : "External Simulation",
-        sourceAccount: cleanSrcAcc,
-        destinationAccount: cleanDestAcc,
-        recipientName: recipientName.trim(),
-        bankName: isInternal ? "NexBank" : bankName.trim(),
-        ifsc: ifsc.trim().toUpperCase(),
-        amount: numericAmount,
-        fee: 0,
-        totalDebited: numericAmount,
-        remarks: remarks.trim(),
-        utr: utrNumber,
-        status: "Completed",
-        idempotencyKey: idempotencyKey ? idempotencyKey.trim() : null,
-        debitTransaction: debitTx._id,
-        creditTransaction: creditTx ? creditTx._id : null
-      });
-
-      // In-app Notification for Sender
       try {
         const maskedDest = `•••• ${cleanDestAcc.slice(-4)}`;
         await Notification.create({
@@ -413,8 +616,6 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
         console.error("[TRANSFER] Sender notification error:", notifErr.message);
       }
 
-      const updatedBalance = await getAuthoritativeBalance(senderId);
-
       return res.status(201).json({
         success: true,
         message: "Fund transfer completed successfully.",
@@ -424,6 +625,7 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
           amount: numericAmount,
           recipientName: recipientName.trim(),
           sourceAccount: cleanSrcAcc,
+          sourceAccountId: sourceAccountDoc._id,
           destinationAccount: cleanDestAcc,
           maskedDestinationAccount: `•••• ${cleanDestAcc.slice(-4)}`,
           bankName: isInternal ? "NexBank" : bankName.trim(),

@@ -695,6 +695,12 @@ input[type="date"] {
   align-items: center;
 }
 
+.register-layout .form-date-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .register-layout .form-input,
 .register-layout .form-select {
   width: 100%;
@@ -704,6 +710,53 @@ input[type="date"] {
   color: #172033;
   background: #fbfcfd;
   border-color: #d9dee7;
+}
+
+.register-layout .form-date-input {
+  padding-right: 48px;
+  color-scheme: light;
+  accent-color: var(--primary-500);
+}
+
+.register-layout .form-date-input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
+.date-picker-trigger {
+  position: absolute;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--primary-600);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.date-picker-trigger svg {
+  width: 19px;
+  height: 19px;
+}
+
+.date-picker-trigger:hover:not(:disabled) {
+  color: var(--primary-700);
+  background: var(--primary-50);
+}
+
+.date-picker-trigger:focus-visible {
+  outline: 2px solid var(--primary-500);
+  outline-offset: 1px;
+}
+
+.date-picker-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .register-layout .form-input--has-trailing {
@@ -778,26 +831,57 @@ input[type="date"] {
 }
 
 .register-layout .terms-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   color: #596579;
 }
 
+.register-layout .terms-label > span {
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.register-layout .terms-label label {
+  cursor: pointer;
+}
+
 .register-layout .terms-link {
-  color: #c75e22;
+  color: var(--primary-600);
 }
 
 .register-layout .terms-link:hover {
-  color: #984217;
+  color: var(--primary-700);
 }
 
 .register-submit-btn,
 .success-continue-btn {
-  background: linear-gradient(115deg, #ed873f, #d96627);
-  box-shadow: 0 10px 22px rgba(213, 100, 38, 0.22);
+  background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
+  color: var(--white);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.24);
 }
 
 .register-submit-btn:hover:not(:disabled),
 .success-continue-btn:hover {
-  box-shadow: 0 14px 28px rgba(213, 100, 38, 0.3);
+  background: linear-gradient(135deg, var(--primary-600), var(--primary-700));
+  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.32);
+}
+
+.success-continue-btn:focus-visible {
+  outline: 2px solid var(--primary-500);
+  outline-offset: 3px;
+}
+
+.register-submit-btn:active:not(:disabled),
+.success-continue-btn:active {
+  background: var(--primary-700);
+  transform: translateY(0);
+}
+
+.register-submit-btn:disabled {
+  background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
+  color: var(--white);
+  opacity: 0.62;
 }
 
 .register-footer {
@@ -807,7 +891,11 @@ input[type="date"] {
 }
 
 .register-layout .register-footer__link {
-  color: #c75e22;
+  color: var(--primary-600);
+}
+
+.register-layout .register-footer__link:hover {
+  color: var(--primary-700);
 }
 
 .registration-success-card {

@@ -4,8 +4,13 @@ import Account from "../models/Account.js";
 import Budget from "../models/Budget.js";
 import SavingsGoal from "../models/SavingsGoal.js";
 import RecurringPayment from "../models/RecurringPayment.js";
-import { isDbConnected } from "../config/db.js";
 import { getActiveTransactionQuery } from "../utils/activeTransactionQuery.js";
+import { calculateFinancialInsights } from "./financialInsightsCalculations.js";
+import {
+  isConsumerExpense,
+  isConsumerIncome,
+  isEligibleFinancialTransaction
+} from "../../../shared/financialTransactionRules.js";
 
 /**
  * NexBank Phase 8 – Financial Query Engine
@@ -34,7 +39,7 @@ export const QUERY_TYPES = {
  * Natural language intent parser
  * Maps customer prompt to a recognized query type and extracts query parameters
  */
-export function classifyFinancialIntent(userInput = "") {
+export function classifyFinancialIntent(userInput = "", now = new Date()) {
   const text = String(userInput).toLowerCase().trim();
 
   // 1. Top Spending Categories
@@ -42,11 +47,13 @@ export function classifyFinancialIntent(userInput = "") {
     /top\s+(spending|categories|expenses|five|5|three|3)/i.test(text) ||
     /where\s+(did\s+i|do\s+i)\s+spend\s+(the\s+)?most/i.test(text) ||
     /biggest\s+expense/i.test(text) ||
-    /highest\s+(spending|category)/i.test(text)
+    /highest\s+(spending|category)/i.test(text) ||
+    /\b(how\s+much|what\s+(were|was)|total|show)\b.*\b(spend(?:ing)?|expenses?|outflows?)\b/i.test(text) ||
+    /\bexpenses?\s+(in|for|during)\b/i.test(text)
   ) {
     return {
       queryType: QUERY_TYPES.TOP_SPENDING_CATEGORIES,
-      dateRange: parseNaturalDateRange(text),
+      dateRange: parseNaturalDateRange(text, now),
       limit: /top\s+([3-9]|10)/i.exec(text) ? parseInt(/top\s+([3-9]|10)/i.exec(text)[1], 10) : 5
     };
   }
@@ -80,11 +87,14 @@ export function classifyFinancialIntent(userInput = "") {
   if (
     /how\s+much\s+(income|money\s+did\s+i\s+(make|earn|receive)|salary|deposit)/i.test(text) ||
     /total\s+(income|earnings|inflows|credits)/i.test(text) ||
-    /income\s+received/i.test(text)
+    /income\s+received/i.test(text) ||
+    /\b(annual|annually|yearly|monthly)\b.*\b(income|earnings|salary|inflows?)\b/i.test(text) ||
+    /\b(income|earnings|salary|inflows?)\b.*\b(received|receive|earned|earn|made|make)\b/i.test(text) ||
+    /\b(income|earnings|salary|inflows?)\b.*\b(this|last|previous|current)\s+(month|year)\b/i.test(text)
   ) {
     return {
       queryType: QUERY_TYPES.INCOME_SUMMARY,
-      dateRange: parseNaturalDateRange(text)
+      dateRange: parseNaturalDateRange(text, now)
     };
   }
 
@@ -96,7 +106,7 @@ export function classifyFinancialIntent(userInput = "") {
   ) {
     return {
       queryType: QUERY_TYPES.SAVINGS_RATE,
-      dateRange: parseNaturalDateRange(text)
+      dateRange: parseNaturalDateRange(text, now)
     };
   }
 
@@ -131,7 +141,7 @@ export function classifyFinancialIntent(userInput = "") {
   ) {
     return {
       queryType: QUERY_TYPES.BUDGET_UTILIZATION,
-      month: parseMonthString(text)
+      month: parseMonthString(text, now)
     };
   }
 
@@ -175,8 +185,7 @@ export function classifyFinancialIntent(userInput = "") {
 /**
  * Natural language date range interpreter
  */
-export function parseNaturalDateRange(text = "") {
-  const now = new Date();
+export function parseNaturalDateRange(text = "", now = new Date()) {
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth(); // 0-indexed
 
@@ -219,6 +228,27 @@ export function parseNaturalDateRange(text = "") {
     return { label: "Past 90 Days", start, end: now };
   }
 
+  const explicitYear = /\b((?:19|20)\d{2})\b/.exec(text);
+  const previousYear = /\b(last|previous)\s+year\b/i.test(text);
+  const yearToDate = /\b(year[\s-]+to[\s-]+date|ytd)\b/i.test(text);
+  const annualRange = /\b(annual(?:ly)?|yearly|this year|current year|calendar year)\b/i.test(text);
+  if (previousYear || yearToDate || annualRange || explicitYear) {
+    const year = explicitYear
+      ? Number(explicitYear[1])
+      : previousYear
+      ? currentYear - 1
+      : currentYear;
+    const start = new Date(year, 0, 1);
+    const end = yearToDate && year === currentYear
+      ? new Date(now)
+      : new Date(year, 11, 31, 23, 59, 59, 999);
+    return {
+      label: yearToDate && year === currentYear ? `${year} Year to Date` : String(year),
+      start,
+      end
+    };
+  }
+
   // Default: Current Month
   const start = new Date(currentYear, currentMonth, 1);
   const end = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59, 999);
@@ -229,8 +259,8 @@ export function parseNaturalDateRange(text = "") {
   };
 }
 
-function parseMonthString(text = "") {
-  const range = parseNaturalDateRange(text);
+function parseMonthString(text = "", now = new Date()) {
+  const range = parseNaturalDateRange(text, now);
   const y = range.start.getFullYear();
   const m = String(range.start.getMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
@@ -282,55 +312,51 @@ function extractWhatIfParams(text = "") {
 }
 
 // =============================================================================
-// AUTHORITATIVE CALCULATION ENGINES (MongoDB Aggregations)
+// AUTHORITATIVE CALCULATION ENGINES (MongoDB-backed shared calculations)
 // =============================================================================
 
 /**
- * 1. Top Spending Categories Aggregation
+ * 1. Top Consumer Spending Categories
  */
 export async function calculateCategorySpending(userId, dateRange = null, limit = 5) {
   const range = dateRange || parseNaturalDateRange();
-  const matchStage = {
-    user: new mongoose.Types.ObjectId(userId),
-    type: { $in: ["debit", "expense"] },
-    date: { $gte: range.start, $lte: range.end },
-    ...getActiveTransactionQuery()
-  };
-
-  const results = await Transaction.aggregate([
-    { $match: matchStage },
-    {
-      $group: {
-        _id: "$category",
-        totalAmount: { $sum: "$amount" },
-        count: { $sum: 1 },
-        sources: { $addToSet: "$sourceType" }
-      }
-    },
-    { $sort: { totalAmount: -1 } }
-  ]);
-
-  const totalExpense = results.reduce((acc, r) => acc + r.totalAmount, 0);
-
-  const categories = results.map((r) => {
-    const amount = Math.round(r.totalAmount * 100) / 100;
-    const percentage = totalExpense > 0 ? Math.round((amount / totalExpense) * 10000) / 100 : 0;
-    return {
-      category: r._id || "Other",
-      amount,
-      percentage,
-      transactionCount: r.count,
-      sources: mapSourceTypes(r.sources)
-    };
+  const transactions = await getTransactionsForRange(userId, range);
+  const insights = calculateFinancialInsights({ transactions });
+  const eligibleExpenses = transactions.filter((transaction) =>
+    isEligibleFinancialTransaction(transaction) && isConsumerExpense(transaction)
+  );
+  const sourcesByCategory = new Map();
+  eligibleExpenses.forEach((transaction) => {
+    const category = transaction.category || "Uncategorized";
+    if (!sourcesByCategory.has(category)) sourcesByCategory.set(category, new Set());
+    if (transaction.sourceType) sourcesByCategory.get(category).add(transaction.sourceType);
   });
+  const categories = insights.categoryBreakdown.map((category) => ({
+    category: category.category,
+    amount: category.total,
+    percentage: category.percentage,
+    transactionCount: category.count,
+    sources: mapSourceTypes(Array.from(sourcesByCategory.get(category.category) || []))
+  }));
+  const totalExpense = insights.summary.totalExpense;
 
   return {
     period: range.label,
-    totalExpenditure: Math.round(totalExpense * 100) / 100,
+    totalExpenditure: totalExpense,
     topCategories: categories.slice(0, limit),
     allCategories: categories,
     primarySpendingCategory: categories[0]?.category || "None"
   };
+}
+
+async function getTransactionsForRange(userId, range) {
+  return Transaction.find({
+    user: new mongoose.Types.ObjectId(userId),
+    date: { $gte: range.start, $lte: range.end },
+    ...getActiveTransactionQuery()
+  }).select(
+    "type amount category date title description paymentMethod channel allocationType status isReversed sourceType"
+  ).lean();
 }
 
 /**
@@ -338,50 +364,25 @@ export async function calculateCategorySpending(userId, dateRange = null, limit 
  */
 export async function calculateMonthlyCashflow(userId, dateRange = null) {
   const range = dateRange || parseNaturalDateRange();
-  const matchStage = {
-    user: new mongoose.Types.ObjectId(userId),
-    date: { $gte: range.start, $lte: range.end },
-    ...getActiveTransactionQuery()
-  };
-
-  const results = await Transaction.aggregate([
-    { $match: matchStage },
-    {
-      $group: {
-        _id: "$type",
-        total: { $sum: "$amount" },
-        count: { $sum: 1 },
-        sources: { $addToSet: "$sourceType" }
-      }
-    }
-  ]);
-
-  let totalIncome = 0;
-  let totalExpenses = 0;
-  const sourcesSet = new Set();
-
-  results.forEach((r) => {
-    const typeStr = String(r._id).toLowerCase();
-    if (typeStr === "credit" || typeStr === "income") {
-      totalIncome += r.total;
-    } else {
-      totalExpenses += r.total;
-    }
-    r.sources?.forEach((s) => sourcesSet.add(s));
-  });
-
-  totalIncome = Math.round(totalIncome * 100) / 100;
-  totalExpenses = Math.round(totalExpenses * 100) / 100;
-  const netSavings = Math.round((totalIncome - totalExpenses) * 100) / 100;
-  const savingsRate = totalIncome > 0 ? Math.max(0, Math.round((netSavings / totalIncome) * 10000) / 100) : 0;
+  const transactions = await getTransactionsForRange(userId, range);
+  const insights = calculateFinancialInsights({ transactions });
+  const sources = new Set(
+    transactions
+      .filter((transaction) =>
+        isEligibleFinancialTransaction(transaction) &&
+        (isConsumerIncome(transaction) || isConsumerExpense(transaction))
+      )
+      .map((transaction) => transaction.sourceType)
+      .filter(Boolean)
+  );
 
   return {
     period: range.label,
-    totalIncome,
-    totalExpenses,
-    netSavings,
-    savingsRate,
-    sources: mapSourceTypes(Array.from(sourcesSet))
+    totalIncome: insights.summary.totalIncome,
+    totalExpenses: insights.summary.totalExpense,
+    netSavings: insights.summary.netSavings,
+    savingsRate: insights.summary.savingsRate,
+    sources: mapSourceTypes(Array.from(sources))
   };
 }
 
@@ -680,21 +681,22 @@ export async function calculateFinancialHealthSummary(userId) {
 /**
  * 8. What-If Budget Scenario Simulation
  */
-export async function calculateWhatIfScenario(userId, category = "Food", reductionPercent = 20) {
-  const catSpending = await calculateCategorySpending(userId, null, 20);
-  const targetCategory = catSpending.allCategories.find((c) => c.category.toLowerCase() === category.toLowerCase()) || {
-    category,
-    amount: 0
-  };
+export async function calculateWhatIfScenario(userId, category = "Food", reductionPercent = 20, dateRange = null) {
+  const catSpending = await calculateCategorySpending(userId, dateRange, 20);
+  const targetCategory = catSpending.allCategories.find((c) =>
+    c.category.toLowerCase() === category.toLowerCase()
+  );
 
-  const currentSpending = targetCategory.amount;
+  const currentSpending = targetCategory?.amount || 0;
   const projectedSavings = Math.round(((currentSpending * reductionPercent) / 100) * 100) / 100;
   const newMonthlySpending = Math.round((currentSpending - projectedSavings) * 100) / 100;
   const annualProjectedSavings = Math.round(projectedSavings * 12 * 100) / 100;
 
   return {
-    scenarioCategory: targetCategory.category,
+    scenarioCategory: targetCategory?.category || category,
     currentMonthlySpending: currentSpending,
+    hasRecordedSpending: Boolean(targetCategory),
+    period: catSpending.period,
     reductionPercent,
     projectedMonthlySavings: projectedSavings,
     newProjectedMonthlySpending: newMonthlySpending,

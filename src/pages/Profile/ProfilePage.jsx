@@ -8,6 +8,7 @@ import {
   saveUserPreferences,
   getAuthToken
 } from "../../services/authService";
+import { fetchAccounts } from "../../services/accountService";
 import { formatCurrency } from "../../services/dashboardService";
 import "./Profile.css";
 
@@ -43,7 +44,9 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
   const [copiedAcc, setCopiedAcc] = useState(false);
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [securityEvents, setSecurityEvents] = useState([]);
+  const [profileAccount, setProfileAccount] = useState(null);
+  const [accountBalanceError, setAccountBalanceError] = useState("");
+  const [isLoadingAccount, setIsLoadingAccount] = useState(true);
 
   // Preferences State with LocalStorage Persistence 
   const [preferences, setPreferences] = useState(() => getUserPreferences());
@@ -58,56 +61,28 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
     }
   }, [user]);
 
-  // Load security audit events
   useEffect(() => {
-    async function loadSecurityEvents() {
+    async function loadProfileAccount() {
       try {
-        const token = getAuthToken();
-        const res = await fetch("http://localhost:5000/api/users/security-events", {
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            const list = Array.isArray(json.data) ? json.data : (json.data.events || []);
-            if (list.length > 0) {
-              setSecurityEvents(list);
-              return;
-            }
-          }
-        }
+        const { accounts } = await fetchAccounts({ requireBackend: true });
+        const activeAccounts = (accounts || []).filter((account) =>
+          account.accountStatus === "Active" &&
+          account.availableBalance !== undefined &&
+          account.availableBalance !== null &&
+          Number.isFinite(Number(account.availableBalance))
+        );
+        const primaryAccount = activeAccounts.find((account) => account.isPrimary);
+        setProfileAccount(primaryAccount || activeAccounts[0] || null);
+        setAccountBalanceError(activeAccounts.length ? "" : "No active account balance is available.");
       } catch (err) {
-        console.warn("Using offline security events fallback:", err);
+        setProfileAccount(null);
+        setAccountBalanceError(err.message || "Unable to load your authoritative account balance.");
+        console.error("Profile account loading error:", err);
+      } finally {
+        setIsLoadingAccount(false);
       }
-      // Demo security events fallback
-      setSecurityEvents([
-        {
-          id: "sec-1",
-          type: "Session Authenticated",
-          ip: "192.168.1.104",
-          userAgent: "Chrome 122 on Windows 11 (Current Device)",
-          status: "Success",
-          createdAt: new Date().toISOString()
-        },
-        {
-          id: "sec-2",
-          type: "2FA Handshake Passed",
-          ip: "192.168.1.104",
-          userAgent: "NexShield Hardware Cryptography",
-          status: "Verified",
-          createdAt: new Date(Date.now() - 3600000 * 4).toISOString()
-        },
-        {
-          id: "sec-3",
-          type: "Device Fingerprint Matched",
-          ip: "192.168.1.104",
-          userAgent: "Trusted Device Certificate (SHA-256)",
-          status: "Success",
-          createdAt: new Date(Date.now() - 86400000).toISOString()
-        }
-      ]);
     }
-    loadSecurityEvents();
+    loadProfileAccount();
   }, []);
 
   // Fallback / Logged-in Customer Fields
@@ -115,21 +90,24 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
     name = "Customer",
     email = "customer@nexbank.com",
     mobile = "9876543210",
-    accountNumber = "NB8577145",
+    accountNumber = "",
     accountType = "Savings Account",
     accountStatus = "Active",
     id: customerId = "NX-8801",
-    balance = 84250.75,
     avatar,
-    registrationDate,
     createdAt
   } = user || {};
 
-  // Formatted Member Since Date
-  const memberSinceDate = new Date(registrationDate || createdAt || "2024-01-15").toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric"
-  });
+  const profileAccountNumber = profileAccount?.accountNumber || accountNumber || "Unavailable";
+  const profileAccountType = profileAccount?.accountType || accountType;
+  const accountCreatedAt = profileAccount?.createdAt || createdAt;
+  const accountCreatedDate = accountCreatedAt && !Number.isNaN(new Date(accountCreatedAt).getTime())
+    ? new Date(accountCreatedAt).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    })
+    : "Unavailable";
 
   // Avatar Initials (e.g. "A" or "AC")
   const displayAvatar = avatar || name.charAt(0).toUpperCase() || "N";
@@ -513,7 +491,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
           </div>
 
           <div className="profile-hero__right">
-            <span className="profile-hero__member-since">Member Since {memberSinceDate}</span>
+            <span className="profile-hero__member-since">Member Since {accountCreatedDate}</span>
             <button
               type="button"
               className="profile-hero__account-pill"
@@ -521,7 +499,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
               title="Click to copy account number"
               aria-label="Copy account number"
             >
-              <span>{accountNumber}</span>
+              <span>{profileAccountNumber}</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14" aria-hidden="true">
                 {copiedAcc ? (
                   <polyline points="20 6 9 17 4 12" />
@@ -707,12 +685,12 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
               <div className="account-details-grid">
                 <div className="account-stat-box">
                   <div className="account-stat-box__label">Account Number</div>
-                  <div className="account-stat-box__val">{accountNumber}</div>
+                  <div className="account-stat-box__val">{profileAccountNumber}</div>
                 </div>
 
                 <div className="account-stat-box">
                   <div className="account-stat-box__label">Account Type</div>
-                  <div className="account-stat-box__val" style={{ fontFamily: "var(--font-sans)" }}>{accountType}</div>
+                  <div className="account-stat-box__val" style={{ fontFamily: "var(--font-sans)" }}>{profileAccountType}</div>
                 </div>
 
                 <div className="account-stat-box">
@@ -725,11 +703,16 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
                   <div className="account-stat-box__val" style={{ color: "var(--primary-600)", fontFamily: "var(--font-sans)" }}>Premier Tier</div>
                 </div>
 
-                <div className="account-stat-box" style={{ gridColumn: "1 / -1" }}>
+                <div className="account-stat-box account-stat-box--balance">
                   <div className="account-stat-box__label">Available Ledger Balance</div>
-                  <div className="account-stat-box__val" style={{ fontSize: "1.25rem", color: "#10B981" }}>
-                    {formatCurrency(balance)}
+                  <div className="account-stat-box__val account-stat-box__val--balance">
+                    {isLoadingAccount
+                      ? "Loading..."
+                      : profileAccount
+                      ? formatCurrency(Number(profileAccount.availableBalance))
+                      : "Unavailable"}
                   </div>
+                  {accountBalanceError && <div className="account-balance-error" role="status">{accountBalanceError}</div>}
                 </div>
               </div>
             </div>
@@ -814,23 +797,6 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
                   <span className="security-status-tag">Protected</span>
                 </div>
 
-                {/* Biometric Login */}
-                <div className="security-row">
-                  <div className="security-row__left">
-                    <div className="security-row__icon">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="18" height="18">
-                        <path d="M12 2a10 10 0 00-6.88 17.23M12 22a10 10 0 006.88-2.77" />
-                        <path d="M12 6a6 6 0 00-4.13 10.34" />
-                        <circle cx="12" cy="12" r="2" />
-                      </svg>
-                    </div>
-                    <div>
-                      <div className="security-row__label">Biometric Verification</div>
-                      <div className="security-row__desc">Device Keyring Ready</div>
-                    </div>
-                  </div>
-                  <span className="security-status-tag">Available</span>
-                </div>
               </div>
 
               {/* Expandable Password Change Form */}
@@ -955,37 +921,6 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
                     </label>
                   </div>
 
-                  {/* Transaction Alerts */}
-                  <div className="preference-item">
-                    <div className="preference-item__details">
-                      <span className="preference-item__title">Transaction Alerts</span>
-                      <span className="preference-item__desc">Real-time alerts for debits and credits</span>
-                    </div>
-                    <label className="switch-toggle" aria-label="Toggle transaction alerts">
-                      <input
-                        type="checkbox"
-                        checked={preferences.transactionAlerts}
-                        onChange={() => handleTogglePreference("transactionAlerts")}
-                      />
-                      <span className="switch-slider" />
-                    </label>
-                  </div>
-
-                  {/* Marketing Communications */}
-                  <div className="preference-item">
-                    <div className="preference-item__details">
-                      <span className="preference-item__title">Marketing Updates</span>
-                      <span className="preference-item__desc">Offers and new product announcements</span>
-                    </div>
-                    <label className="switch-toggle" aria-label="Toggle marketing communications">
-                      <input
-                        type="checkbox"
-                        checked={preferences.marketingCommunications}
-                        onChange={() => handleTogglePreference("marketingCommunications")}
-                      />
-                      <span className="switch-slider" />
-                    </label>
-                  </div>
                 </div>
               </div>
             </div>
@@ -1010,7 +945,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
 
                 <div className="activity-summary-row">
                   <span className="activity-summary-label">Account Created:</span>
-                  <span className="activity-summary-val">{registrationDate ? new Date(registrationDate).toLocaleDateString() : "Jan 15, 2024"}</span>
+                  <span className="activity-summary-val">{accountCreatedDate}</span>
                 </div>
 
                 <div className="activity-summary-row">
@@ -1022,65 +957,6 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
                   <span className="activity-summary-label">Security Verification:</span>
                   <span className="activity-summary-val" style={{ color: "#10B981" }}>Passed (256-Bit SSL)</span>
                 </div>
-              </div>
-            </div>
-
-            {/* 3. Recent Security & Device Audit Log */}
-            <div className="profile-card">
-              <div className="profile-card__header">
-                <h2 className="profile-card__title">
-                  <svg className="profile-card__title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="22" height="22">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  </svg>
-                  Security &amp; Device Audit Log
-                </h2>
-                <span className="hero-role-badge" style={{ fontSize: "0.75rem", background: "var(--primary-50)", color: "var(--primary-700)" }}>
-                  Live Telemetry
-                </span>
-              </div>
-
-              <div className="security-events-list" style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "12px" }}>
-                {securityEvents.map((evt) => (
-                  <div
-                    key={evt.id || evt._id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: "10px 14px",
-                      borderRadius: "8px",
-                      background: "var(--navy-50)",
-                      border: "1px solid var(--navy-200)",
-                      gap: "12px"
-                    }}
-                  >
-                    <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                      <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--navy-900)" }}>
-                        {evt.type}
-                      </div>
-                      <div style={{ fontSize: "0.76rem", color: "var(--navy-500)" }}>
-                        {evt.userAgent} &bull; {evt.ip}
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "2px" }}>
-                      <span
-                        style={{
-                          fontSize: "0.7rem",
-                          fontWeight: 700,
-                          padding: "2px 8px",
-                          borderRadius: "10px",
-                          background: evt.status === "Success" || evt.status === "Verified" ? "rgba(16, 185, 129, 0.12)" : "rgba(239, 68, 68, 0.12)",
-                          color: evt.status === "Success" || evt.status === "Verified" ? "#10B981" : "#EF4444"
-                        }}
-                      >
-                        {evt.status}
-                      </span>
-                      <span style={{ fontSize: "0.72rem", color: "var(--navy-400)" }}>
-                        {new Date(evt.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                      </span>
-                    </div>
-                  </div>
-                ))}
               </div>
             </div>
 

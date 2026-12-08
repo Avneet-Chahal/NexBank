@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import BrandLogo from "../../../components/common/BrandLogo";
 
 /**
@@ -114,7 +115,7 @@ export function LandingFooter() {
                   <span className="landing-footer__text-link">Privacy Policy</span>
                 </li>
                 <li>
-                  <span className="landing-footer__text-link">Terms & Conditions</span>
+                  <Link to="/terms" className="landing-footer__text-link">Terms &amp; Conditions</Link>
                 </li>
                 <li>
                   <span className="landing-footer__text-link">Security Disclosures</span>

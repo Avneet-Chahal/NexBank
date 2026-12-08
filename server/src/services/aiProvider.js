@@ -333,14 +333,28 @@ export function generateDeterministicRuleExplanation({ user, userPrompt, queryTy
     }
 
     case "WHAT_IF_SCENARIO": {
-      const { scenarioCategory, currentMonthlySpending, reductionPercent, projectedMonthlySavings, newProjectedMonthlySpending, annualProjectedSavings } = financialData;
-      explanation = `### 🔮 What-If Budget Simulation\n\n` +
-        `**Scenario:** What if you reduce **${scenarioCategory}** spending by **${reductionPercent}%**?\n\n` +
-        `- **Current Monthly Spending:** ₹${formatInr(currentMonthlySpending)}\n` +
-        `- **Projected Monthly Savings:** **+₹${formatInr(projectedMonthlySavings)}**\n` +
-        `- **New Monthly Spending Target:** ₹${formatInr(newProjectedMonthlySpending)}\n` +
-        `- **Annual Cumulative Savings:** **₹${formatInr(annualProjectedSavings)}**\n\n` +
-        `💡 *Impact:* Redirecting this amount into your primary savings goal would accelerate your completion timeline significantly.`;
+      const {
+        scenarioCategory,
+        currentMonthlySpending,
+        reductionPercent,
+        projectedMonthlySavings,
+        newProjectedMonthlySpending,
+        annualProjectedSavings,
+        hasRecordedSpending,
+        period
+      } = financialData;
+      if (hasRecordedSpending === false) {
+        explanation = `### 🔮 What-If Budget Simulation\n\n` +
+          `There is no recorded consumer spending in **${scenarioCategory}** for **${period}**, so there is no actual spending amount to reduce. No savings estimate can be calculated.`;
+      } else {
+        explanation = `### 🔮 What-If Budget Simulation\n\n` +
+          `**Scenario:** What if you reduce **${scenarioCategory}** spending by **${reductionPercent}%**?\n\n` +
+          `- **Current Monthly Spending:** ₹${formatInr(currentMonthlySpending)}\n` +
+          `- **Projected Monthly Savings:** **+₹${formatInr(projectedMonthlySavings)}**\n` +
+          `- **New Monthly Spending Target:** ₹${formatInr(newProjectedMonthlySpending)}\n` +
+          `- **Annual Cumulative Savings:** **₹${formatInr(annualProjectedSavings)}**\n\n` +
+          `💡 *Impact:* Redirecting this amount into your primary savings goal would accelerate your completion timeline significantly.`;
+      }
       break;
     }
 

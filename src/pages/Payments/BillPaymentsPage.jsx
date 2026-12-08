@@ -4,7 +4,8 @@ import {
   payUtilityBill,
   fetchBillHistory
 } from "../../services/billPaymentService";
-import { fetchDashboardData, formatCurrency } from "../../services/dashboardService";
+import { fetchAccounts } from "../../services/accountService";
+import { formatCurrency } from "../../services/dashboardService";
 import "./BillPayments.css";
 
 const UTILITY_CATEGORIES = [
@@ -75,14 +76,16 @@ const UTILITY_CATEGORIES = [
   }
 ];
 
-export function BillPaymentsPage({ user, onNavigate, onLogout }) {
+export function BillPaymentsPage({ onNavigate, onLogout }) {
   const [categories, setCategories] = useState({});
   const [selectedCategory, setSelectedCategory] = useState("Electricity");
   const [selectedBiller, setSelectedBiller] = useState("");
   const [consumerNumber, setConsumerNumber] = useState("");
   const [billNumber, setBillNumber] = useState("");
   const [amount, setAmount] = useState("");
-  const [availableBalance, setAvailableBalance] = useState(user?.balance || 84250.75);
+  const [sourceAccounts, setSourceAccounts] = useState([]);
+  const [selectedSourceAccountId, setSelectedSourceAccountId] = useState("");
+  const [accountLoadError, setAccountLoadError] = useState("");
   const [billHistory, setBillHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -94,13 +97,36 @@ export function BillPaymentsPage({ user, onNavigate, onLogout }) {
     loadData();
   }, []);
 
+  const selectedSourceAccount = sourceAccounts.find((account) =>
+    String(account._id || account.id) === String(selectedSourceAccountId)
+  );
+  const availableBalance = Number(selectedSourceAccount?.availableBalance ?? 0);
+
+  const updateSourceAccounts = (accounts) => {
+    const activeAccounts = (accounts || []).filter((account) =>
+      account.accountStatus === "Active" &&
+      account.availableBalance !== undefined &&
+      account.availableBalance !== null &&
+      Number.isFinite(Number(account.availableBalance))
+    );
+    setSourceAccounts(activeAccounts);
+    setSelectedSourceAccountId((currentId) => {
+      if (activeAccounts.some((account) =>
+        String(account._id || account.id) === String(currentId)
+      )) {
+        return currentId;
+      }
+      const primaryAccount = activeAccounts.find((account) => account.isPrimary);
+      return String(primaryAccount?._id || primaryAccount?.id || activeAccounts[0]?._id || activeAccounts[0]?.id || "");
+    });
+  };
+
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [billersData, historyData, dashData] = await Promise.all([
+      const [billersData, historyData] = await Promise.all([
         fetchBillers(),
-        fetchBillHistory(),
-        fetchDashboardData()
+        fetchBillHistory()
       ]);
 
       setCategories(billersData || {});
@@ -109,15 +135,20 @@ export function BillPaymentsPage({ user, onNavigate, onLogout }) {
       if (billersData?.Electricity?.length > 0) {
         setSelectedBiller(billersData.Electricity[0].name);
       }
-
-      if (dashData?.metrics?.availableBalance !== undefined) {
-        setAvailableBalance(dashData.metrics.availableBalance);
-      }
     } catch (err) {
       console.error("Bill payments loading error:", err);
-    } finally {
-      setIsLoading(false);
     }
+
+    try {
+      const accountsData = await fetchAccounts({ requireBackend: true });
+      updateSourceAccounts(accountsData.accounts);
+      setAccountLoadError("");
+    } catch (err) {
+      updateSourceAccounts([]);
+      setAccountLoadError(err.message || "Unable to load authoritative account balances.");
+      console.error("Bill payment accounts loading error:", err);
+    }
+    setIsLoading(false);
   };
 
   const handleCategorySelect = (catId) => {
@@ -146,6 +177,11 @@ export function BillPaymentsPage({ user, onNavigate, onLogout }) {
       return;
     }
 
+    if (!selectedSourceAccount) {
+      setFormError("Select an active payment source account.");
+      return;
+    }
+
     if (numAmount > availableBalance) {
       setFormError(`Insufficient funds. Your available balance is ${formatCurrency(availableBalance)}.`);
       return;
@@ -164,20 +200,40 @@ export function BillPaymentsPage({ user, onNavigate, onLogout }) {
         consumerNumber: consumerNumber.trim(),
         billNumber: billNumber.trim() || `BILL-${Date.now().toString().slice(-6)}`,
         amount: numAmount,
-        paymentAccount: user?.accountNumber || "NB8577145",
+        paymentAccountId: selectedSourceAccount._id || selectedSourceAccount.id,
+        paymentAccount: selectedSourceAccount.accountNumber,
         otp: "123456"
       };
 
       const res = await payUtilityBill(payload);
       setPaidReceipt(res.data);
-      setAvailableBalance((prev) => Math.max(0, prev - numAmount));
+      setSourceAccounts((accounts) => accounts.map((account) =>
+        String(account._id || account.id) === String(payload.paymentAccountId)
+          ? {
+            ...account,
+            availableBalance: Number(res.data.newBalance),
+            ledgerBalance: Number(res.data.newBalance)
+          }
+          : account
+      ));
       setAmount("");
       setConsumerNumber("");
       setBillNumber("");
 
-      // Refresh history
-      const historyRes = await fetchBillHistory();
-      setBillHistory(historyRes.bills || []);
+      try {
+        const accountsData = await fetchAccounts({ requireBackend: true });
+        updateSourceAccounts(accountsData.accounts);
+        setAccountLoadError("");
+      } catch (refreshError) {
+        setAccountLoadError("Payment succeeded, but the latest account balance could not be refreshed.");
+        console.error("Bill payment account refresh error:", refreshError);
+      }
+      try {
+        const historyRes = await fetchBillHistory();
+        setBillHistory(historyRes.bills || []);
+      } catch (historyError) {
+        console.error("Bill payment history refresh error:", historyError);
+      }
       showToast("Utility bill paid successfully! Reference recorded.");
     } catch (err) {
       setFormError(err.message || "Failed to process bill payment.");
@@ -212,6 +268,11 @@ export function BillPaymentsPage({ user, onNavigate, onLogout }) {
           <div className="bills-header__balance-badge">
             <span className="balance-label">Available Balance</span>
             <span className="balance-value">{formatCurrency(availableBalance)}</span>
+            {selectedSourceAccount && (
+              <span className="balance-account-label">
+                {selectedSourceAccount.nickname || selectedSourceAccount.accountType} ···· {String(selectedSourceAccount.accountNumber || "").slice(-4)}
+              </span>
+            )}
           </div>
         </section>
 
@@ -254,8 +315,41 @@ export function BillPaymentsPage({ user, onNavigate, onLogout }) {
                 <span>{formError}</span>
               </div>
             )}
+            {accountLoadError && (
+              <div className="bills-error-banner" role="alert">
+                <span>{accountLoadError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleSubmitPayment} className="bills-form">
+              {sourceAccounts.length > 1 && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="bill-source-account-select">
+                    Pay From *
+                  </label>
+                  <select
+                    id="bill-source-account-select"
+                    className="form-select"
+                    value={selectedSourceAccountId}
+                    onChange={(event) => setSelectedSourceAccountId(event.target.value)}
+                    required
+                  >
+                    {sourceAccounts.map((account) => {
+                      const accountId = account._id || account.id;
+                      return (
+                        <option key={accountId} value={accountId}>
+                          {account.nickname || account.accountType} ···· {String(account.accountNumber || "").slice(-4)} ({formatCurrency(Number(account.availableBalance))})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
+              {sourceAccounts.length === 0 && !isLoading && (
+                <div className="bills-error-banner" role="alert">
+                  No active account with an authoritative balance is available for bill payments.
+                </div>
+              )}
               {/* Biller Select */}
               <div className="form-group">
                 <label className="form-label" htmlFor="biller-select">
@@ -352,7 +446,9 @@ export function BillPaymentsPage({ user, onNavigate, onLogout }) {
                   <line x1="2" y1="10" x2="22" y2="10" />
                 </svg>
                 <span>
-                  Payment will be debited directly from your NexBank Premier Account ({user?.accountNumber || "NB8577145"}). Zero convenience fees.
+                  Payment will be debited from {selectedSourceAccount
+                    ? `${selectedSourceAccount.nickname || selectedSourceAccount.accountType} (•••• ${String(selectedSourceAccount.accountNumber || "").slice(-4)})`
+                    : "your selected NexBank account"}. Zero convenience fees.
                 </span>
               </div>
 
@@ -360,7 +456,7 @@ export function BillPaymentsPage({ user, onNavigate, onLogout }) {
               <button
                 type="submit"
                 className="pay-bill-btn"
-                disabled={isSubmitting || !amount || Number(amount) <= 0 || !consumerNumber.trim()}
+                disabled={isSubmitting || isLoading || !selectedSourceAccount || !amount || Number(amount) <= 0 || Number(amount) > availableBalance || !consumerNumber.trim()}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="18" height="18">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />

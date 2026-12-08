@@ -207,6 +207,7 @@ export async function requestTransferOtp() {
  * @returns {Promise<{ success: boolean, data: object, message: string }>}
  */
 export async function executeTransfer(payload) {
+  const requiresAuthoritativeAccount = Boolean(payload?.sourceAccountId);
   const token = getAuthToken();
   if (token) {
     try {
@@ -221,12 +222,19 @@ export async function executeTransfer(payload) {
 
         return response.data;
       }
+      if (requiresAuthoritativeAccount) {
+        throw new Error("NexBank did not confirm the transfer.");
+      }
     } catch (err) {
-      if (!err.isNetworkError && err.status) {
+      if ((!err.isNetworkError && err.status) || requiresAuthoritativeAccount) {
         throw err;
       }
       console.warn("[TRANSFER_SERVICE] Offline transfer execution active");
     }
+  }
+
+  if (requiresAuthoritativeAccount) {
+    throw new Error("Unable to reach NexBank to validate and process this account transfer.");
   }
 
   // Local fallback execution

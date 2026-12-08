@@ -124,6 +124,7 @@ export async function fetchBillers() {
  * @returns {Promise<{ success: boolean, data: object, message: string }>}
  */
 export async function payUtilityBill(payload) {
+  const requiresAuthoritativeAccount = Boolean(payload?.paymentAccountId);
   const token = getAuthToken();
   if (token) {
     try {
@@ -138,12 +139,19 @@ export async function payUtilityBill(payload) {
 
         return response.data;
       }
+      if (requiresAuthoritativeAccount) {
+        throw new Error("NexBank did not confirm the utility payment.");
+      }
     } catch (err) {
-      if (!err.isNetworkError && err.status) {
+      if ((!err.isNetworkError && err.status) || requiresAuthoritativeAccount) {
         throw err;
       }
       console.warn("[BILL_SERVICE] Offline pay utility bill fallback active");
     }
+  }
+
+  if (requiresAuthoritativeAccount) {
+    throw new Error("Unable to reach NexBank to validate and process this account payment.");
   }
 
   // Local fallback

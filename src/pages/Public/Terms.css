@@ -1,0 +1,128 @@
+.nex-terms-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #f1f3f6;
+}
+
+.nex-terms-main {
+  flex: 1;
+  padding: 3rem 1.5rem 4rem;
+}
+
+.nex-terms-container {
+  width: min(100%, 940px);
+  margin: 0 auto;
+}
+
+.nex-terms-notice {
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  color: #1e3a8a;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid var(--primary-500);
+  border-radius: var(--radius-md);
+  line-height: 1.6;
+}
+
+.nex-terms-card {
+  padding: clamp(1.25rem, 4vw, 2.75rem);
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.07);
+}
+
+.nex-terms-section {
+  padding: 1.4rem 0;
+  border-bottom: 1px solid #e8edf4;
+}
+
+.nex-terms-section:first-child {
+  padding-top: 0;
+}
+
+.nex-terms-section h2 {
+  margin-bottom: 0.65rem;
+  color: #172554;
+  font-size: 1.08rem;
+  line-height: 1.4;
+}
+
+.nex-terms-section p {
+  margin: 0;
+  color: #475569;
+  font-size: 0.96rem;
+  line-height: 1.75;
+}
+
+.nex-terms-section a {
+  color: var(--primary-600);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.nex-terms-section a:hover {
+  color: var(--primary-700);
+}
+
+.nex-terms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 1.75rem;
+}
+
+.nex-terms-button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.nex-terms-button:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.35);
+  outline-offset: 2px;
+}
+
+.nex-terms-button--primary {
+  color: #fff;
+  background: var(--primary-600);
+}
+
+.nex-terms-button--primary:hover {
+  background: var(--primary-700);
+}
+
+.nex-terms-button--secondary {
+  color: var(--primary-700);
+  background: var(--primary-50);
+  border-color: var(--primary-100);
+}
+
+.nex-terms-button--secondary:hover {
+  background: var(--primary-100);
+  border-color: var(--primary-200);
+}
+
+@media (max-width: 600px) {
+  .nex-terms-main {
+    padding: 1.5rem 1rem 2.5rem;
+  }
+
+  .nex-terms-actions {
+    flex-direction: column;
+  }
+
+  .nex-terms-button {
+    width: 100%;
+  }
+}

@@ -54,21 +54,33 @@ function saveLocalAccounts(accs) {
  * Fetch all accounts belonging to the authenticated customer
  * @returns {Promise<{ accounts: Array<object>, source: string }>}
  */
-export async function fetchAccounts() {
+export async function fetchAccounts({ requireBackend = false } = {}) {
   const token = getAuthToken();
   if (token) {
     try {
       const res = await apiClient.get("/accounts");
-      if (res.data?.success && Array.isArray(res.data.data)) {
+      if (
+        res.data?.success &&
+        Array.isArray(res.data.data) &&
+        (!requireBackend || res.data.source === "MongoDB Atlas")
+      ) {
         saveLocalAccounts(res.data.data);
         return {
           accounts: res.data.data,
           source: res.data.source || "MongoDB Atlas"
         };
       }
+      if (requireBackend) {
+        throw new Error("The Accounts API did not return authoritative account data.");
+      }
     } catch (err) {
+      if (requireBackend) throw err;
       console.warn("[ACCOUNT_SERVICE] Backend fetch accounts error, falling back to local storage:", err.message);
     }
+  }
+
+  if (requireBackend) {
+    throw new Error("Sign in and connect to NexBank to load authoritative account balances.");
   }
 
   return {
