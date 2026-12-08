@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from "react";
-import TopNavbar from "../../components/common/TopNavbar";
 import DataSourceBadge from "../Dashboard/components/DataSourceBadge";
 import {
   fetchBudgets,
@@ -225,13 +224,6 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
 
   return (
     <div className="budgets-layout">
-      <TopNavbar
-        user={user}
-        activePage="budgets"
-        onNavigate={onNavigate}
-        onLogout={onLogout}
-      />
-
       <main className="budgets-main">
         {/* Header */}
         <div className="budgets-header">

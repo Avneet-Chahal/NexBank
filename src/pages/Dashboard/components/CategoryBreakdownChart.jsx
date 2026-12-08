@@ -15,8 +15,8 @@ export function CategoryBreakdownChart({ categories = [] }) {
   if (!categories || categories.length === 0) {
     return (
       <div className="analytics-card">
-        <h3 className="analytics-card__title">Category Spending</h3>
-        <p className="analytics-card__subtitle">Expense breakdown by sector</p>
+        <h3 className="analytics-card__title">Spending Overview</h3>
+        <p className="analytics-card__subtitle">Your expenses by category</p>
         <div className="chart-empty-state">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="32" height="32">
             <circle cx="12" cy="12" r="10" />
@@ -39,8 +39,8 @@ export function CategoryBreakdownChart({ categories = [] }) {
     <div className="analytics-card">
       <div className="analytics-card__header">
         <div>
-          <h3 className="analytics-card__title">Category Breakdown</h3>
-          <p className="analytics-card__subtitle">Expenses by spending category</p>
+          <h3 className="analytics-card__title">Spending Overview</h3>
+          <p className="analytics-card__subtitle">Your expenses by category</p>
         </div>
         <span className="analytics-card__total-tag">
           {formatCurrency(totalExpense)}
@@ -103,8 +103,8 @@ export function CategoryBreakdownChart({ categories = [] }) {
 
           {/* Center info */}
           <div className="donut-center-info">
-            <span className="donut-center-count">{categories.length}</span>
-            <span className="donut-center-label">Sectors</span>
+            <span className="donut-center-count">{formatCurrency(totalExpense)}</span>
+            <span className="donut-center-label">Total Spent</span>
           </div>
         </div>
 

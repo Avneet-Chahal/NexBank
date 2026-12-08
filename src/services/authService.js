@@ -1,5 +1,6 @@
 import { INITIAL_DEMO_USERS, STORAGE_KEYS } from "../data/mockUsers.js";
 import { getStorageItem, setStorageItem, removeStorageItem } from "../utils/storage.js";
+import { API_BASE_URL, IS_DEVELOPMENT } from "./apiConfig.js";
 
 const AUTH_TOKEN_KEY = "nexbank_auth_token";
 let inMemoryAuthToken = null;
@@ -114,7 +115,7 @@ export async function registerUser(formData) {
 
   // 1. Attempt secure registration via Express backend API
   try {
-    const response = await fetch("http://localhost:5000/api/auth/register", {
+    const response = await fetch(`${API_BASE_URL}/auth/register`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -204,22 +205,6 @@ export async function registerUser(formData) {
  * @param {string} password - Entered password
  * @returns {object|null} Matched user object or null if not found
  */
-export function findUserByCredentials(email, password) {
-  const users = getStoredUsers();
-  const normalizedEmail = email.trim().toLowerCase();
-
-  // Standard for-loop to iterate and match account records
-  for (let i = 0; i < users.length; i = i + 1) {
-    const user = users[i];
-    // Strict comparisons
-    if (user.email.toLowerCase() === normalizedEmail && user.password === password) {
-      return user;
-    }
-  }
-
-  return null;
-}
-
 /**
  * Authenticates a user login attempt
  * 
@@ -230,87 +215,86 @@ export function findUserByCredentials(email, password) {
  */
 export async function loginUser(email, password, rememberMe = false) {
   // 1. Attempt secure authentication via Express backend API
+  const loginUrl = `${API_BASE_URL}/auth/login`;
+  let response;
   try {
-    const response = await fetch("http://localhost:5000/api/auth/login", {
+    if (IS_DEVELOPMENT) {
+      console.info("[AUTH FLOW] Login POST started", {
+        url: loginUrl,
+        method: "POST",
+        payloadKeys: ["email", "password"]
+      });
+    }
+
+    response = await fetch(loginUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({ email, password })
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      return {
-        success: false,
-        user: null,
-        message: data.error?.message || "Invalid email or password. Please verify your credentials."
-      };
-    }
-
-    // Securely retain JWT in runtime memory only (NEVER in localStorage)
-    setAuthToken(data.token);
-
-    const sessionUser = data.user;
-
-    // Persist only non-sensitive session profile in localStorage (NO token, NO password)
-    setStorageItem(STORAGE_KEYS.SESSION, {
-      user: sessionUser,
-      expiresAt: Date.now() + 24 * 60 * 60 * 1000
-    });
-    setStorageItem("currentUser", sessionUser);
-
-    if (rememberMe) {
-      setStorageItem(STORAGE_KEYS.REMEMBERED_EMAIL, email.trim());
-    } else {
-      removeStorageItem(STORAGE_KEYS.REMEMBERED_EMAIL);
-    }
-
-    return {
-      success: true,
-      user: sessionUser,
-      message: data.message || `Welcome back, ${sessionUser.name}! Sign in successful.`
-    };
   } catch (error) {
-    // 2. Offline fallback if backend server is not running
-    console.warn("Backend API unreachable, using local authentication fallback:", error.message);
-  }
-
-  // Find user by credentials (local fallback)
-  const matchedUser = findUserByCredentials(email, password);
-
-  if (!matchedUser) {
+    if (IS_DEVELOPMENT) {
+      console.warn("[AUTH FLOW] Login request failed before receiving a response.", {
+        errorType: error?.name || "UnknownError"
+      });
+    }
     return {
       success: false,
       user: null,
-      message: "Invalid email or password. Please verify your credentials."
+      message: "Unable to reach the NexBank login API. Check the backend connection and try again."
     };
   }
 
-  if (matchedUser.accountStatus === "Deactivated" || matchedUser.isActive === false) {
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    if (IS_DEVELOPMENT) {
+      console.warn("[AUTH FLOW] Login response was not valid JSON", { status: response.status });
+    }
     return {
       success: false,
       user: null,
-      message: "Your NexBank account is temporarily deactivated. Please contact support."
+      message: "The login service returned an unreadable response. Please try again."
     };
   }
 
-  // Create sanitized session object (do not keep plaintext password in active session state)
-  const sessionUser = {
-    id: matchedUser.id,
-    name: matchedUser.name,
-    email: matchedUser.email,
-    mobile: matchedUser.mobile || "",
-    accountNumber: matchedUser.accountNumber,
-    accountType: matchedUser.accountType,
-    balance: matchedUser.balance,
-    currency: matchedUser.currency,
-    avatar: matchedUser.avatar,
-    lastLoginAt: new Date().toISOString()
-  };
+  if (IS_DEVELOPMENT) {
+    console.info("[AUTH FLOW] Login response received", {
+      status: response.status,
+      success: data?.success === true,
+      bodyKeys: data && typeof data === "object" ? Object.keys(data) : [],
+      hasToken: typeof data?.token === "string" && Boolean(data.token),
+      hasUser: Boolean(data?.user)
+    });
+  }
 
-  // Persist session and currentUser to localStorage without tokens or passwords
+  const backendMessage =
+    data?.error?.message ||
+    (typeof data?.error === "string" ? data.error : "") ||
+    data?.message;
+  if (!response.ok || data?.success !== true) {
+    return {
+      success: false,
+      user: null,
+      message: backendMessage || "Invalid email or password. Please verify your credentials."
+    };
+  }
+
+  if (typeof data.token !== "string" || !data.token || !data.user || typeof data.user !== "object" || Array.isArray(data.user)) {
+    return {
+      success: false,
+      user: null,
+      message: "The login service returned an incomplete response. Please try again."
+    };
+  }
+
+  // Securely retain the backend-issued JWT using the existing auth-token store.
+  setAuthToken(data.token);
+
+  const sessionUser = data.user;
+
   setStorageItem(STORAGE_KEYS.SESSION, {
     user: sessionUser,
     expiresAt: Date.now() + 24 * 60 * 60 * 1000
@@ -327,7 +311,7 @@ export async function loginUser(email, password, rememberMe = false) {
   return {
     success: true,
     user: sessionUser,
-    message: `Welcome back, ${sessionUser.name}! Sign in successful.`
+    message: data.message || `Welcome back, ${sessionUser.name}! Sign in successful.`
   };
 }
 

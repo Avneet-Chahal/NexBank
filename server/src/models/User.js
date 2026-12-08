@@ -72,6 +72,24 @@ const UserSchema = new mongoose.Schema(
     avatar: {
       type: String,
       default: "NX"
+    },
+    role: {
+      type: String,
+      enum: ["customer", "admin"],
+      default: "customer",
+      index: true
+    },
+    failedLoginAttempts: {
+      type: Number,
+      default: 0
+    },
+    lockUntil: {
+      type: Date,
+      default: null
+    },
+    lastPasswordChange: {
+      type: Date,
+      default: Date.now
     }
   },
   {
@@ -96,11 +114,41 @@ UserSchema.pre("save", async function () {
   this.password = await bcrypt.hash(this.password, salt);
 });
 
-
 // Instance Method: Compare candidate password with stored bcrypt hash
 UserSchema.methods.comparePassword = async function (candidatePassword) {
   if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
+};
+
+// Instance Method: Check if account is temporarily locked
+UserSchema.methods.isLocked = function () {
+  return Boolean(this.lockUntil && this.lockUntil > Date.now());
+};
+
+// Instance Method: Increment failed login attempts & lock account if >= 5
+UserSchema.methods.incrementLoginAttempts = async function () {
+  // If a previous lock has expired, restart attempt counter at 1
+  if (this.lockUntil && this.lockUntil < Date.now()) {
+    return this.updateOne({
+      $set: { failedLoginAttempts: 1 },
+      $unset: { lockUntil: 1 }
+    });
+  }
+
+  const updates = { $inc: { failedLoginAttempts: 1 } };
+  // Lock account after 5 consecutive failed attempts for 15 minutes
+  if (this.failedLoginAttempts + 1 >= 5) {
+    updates.$set = { lockUntil: new Date(Date.now() + 15 * 60 * 1000) };
+  }
+  return this.updateOne(updates);
+};
+
+// Instance Method: Reset failed login attempts upon successful login
+UserSchema.methods.resetLoginAttempts = async function () {
+  return this.updateOne({
+    $set: { failedLoginAttempts: 0 },
+    $unset: { lockUntil: 1 }
+  });
 };
 
 export const User = mongoose.models.User || mongoose.model("User", UserSchema);

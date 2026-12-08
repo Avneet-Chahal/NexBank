@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { findUserById, sanitizeUser } from "../data/userStore.js";
 import User from "../models/User.js";
+import Session from "../models/Session.js";
 import { isDbConnected } from "../config/db.js";
 
 /**
@@ -80,6 +81,33 @@ export async function requireAuth(req, res, next) {
       });
     }
 
+    // 5. If token includes a sessionId, enforce persistent session validity in MongoDB
+    if (decoded.sessionId && isDbConnected()) {
+      const session = await Session.findOne({
+        sessionIdentifier: decoded.sessionId,
+        user: user.id || user._id
+      });
+
+      if (!session || session.status !== "active" || (session.expiresAt && session.expiresAt < Date.now())) {
+        return res.status(401).json({
+          success: false,
+          error: {
+            message: "Unauthorized: Session has been revoked or has expired. Please log in again.",
+            statusCode: 401
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      // Safe throttled lastActiveAt update (at most once every 60 seconds)
+      const lastActive = session.lastActiveAt ? new Date(session.lastActiveAt).getTime() : 0;
+      if (Date.now() - lastActive > 60000) {
+        Session.updateOne({ _id: session._id }, { $set: { lastActiveAt: new Date() } }).catch(() => {});
+      }
+
+      req.sessionId = decoded.sessionId;
+    }
+
     // Attach sanitized user to request (never exposes password or passwordHash)
     req.user = user;
     next();
@@ -135,4 +163,39 @@ export async function optionalAuth(req, res, next) {
   } catch {
     next();
   }
+}
+
+/**
+ * Role-Based Authorization Guard: Requires admin role
+ */
+export function requireAdmin(req, res, next) {
+  if (!req.user || req.user.role !== "admin") {
+    return res.status(403).json({
+      success: false,
+      error: {
+        message: "Forbidden: Administrative privileges are required for this endpoint.",
+        statusCode: 403
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+  next();
+}
+
+/**
+ * Account Status Guard: Prevents suspended accounts from executing protected financial operations
+ */
+export function ensureActiveAccount(req, res, next) {
+  if (req.user && req.user.accountStatus === "Suspended") {
+    return res.status(403).json({
+      success: false,
+      error: {
+        message: "Account Suspended: Your access to banking operations has been suspended by an administrator. Please contact customer support.",
+        statusCode: 403,
+        code: "ACCOUNT_SUSPENDED"
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+  next();
 }

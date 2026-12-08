@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from "react";
-import TopNavbar from "../../components/common/TopNavbar";
 import {
   fetchDashboardData,
   createTransaction,
   updateTransaction,
   deleteTransaction,
-  calculateFinancialMetrics,
+  calculateAllTimeSpendingMetrics,
+  calculateMonthlyFinancialMetrics,
+  isInternalTransferTransaction,
   calculateCategoryBreakdown,
   calculateMonthlyTrends,
   filterAndSortTransactions,
@@ -18,6 +19,9 @@ import DataSourceBadge from "./components/DataSourceBadge";
 import MonthlyTrendChart from "./components/MonthlyTrendChart";
 import CategoryBreakdownChart from "./components/CategoryBreakdownChart";
 import MonthOverMonthCard from "./components/MonthOverMonthCard";
+import { fetchGoals } from "../../services/savingsService";
+import { fetchCards } from "../../services/cardService";
+import { fetchAccounts } from "../../services/accountService";
 import "./Dashboard.css";
 
 /**
@@ -28,11 +32,23 @@ import "./Dashboard.css";
  * @param {function} props.onNavigate - Page navigation callback
  * @param {function} props.onLogout - Logout action callback
  */
-export function DashboardPage({ user, onNavigate, onLogout }) {
+export function DashboardPage({
+  user,
+  onNavigate,
+  onLogout,
+  dashboardSearchQuery = "",
+  onDashboardSearchChange
+}) {
   // State for asynchronous data loading
   const [data, setData] = useState({ transactions: [], recentActivities: [], source: "Local Demo Fallback" });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [goals, setGoals] = useState([]);
+  const [cards, setCards] = useState([]);
+  const [goalsSource, setGoalsSource] = useState("");
+  const [cardsSource, setCardsSource] = useState("");
+  const [isGoalsLoading, setIsGoalsLoading] = useState(true);
+  const [isCardsLoading, setIsCardsLoading] = useState(true);
 
   // Feature 1: Expense Tracking Modal & Feedback State
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
@@ -52,12 +68,20 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
 
   // Initialize non-sensitive filter & sort preferences from Local Storage
   const [initialPrefs] = useState(() => getSavedFilterPreferences());
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(dashboardSearchQuery);
+  const updateSearchQuery = (query) => {
+    setSearchQuery(query);
+    onDashboardSearchChange?.(query);
+  };
   const [typeFilter, setTypeFilter] = useState(initialPrefs.typeFilter);
   const [categoryFilter, setCategoryFilter] = useState(initialPrefs.categoryFilter || "all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [sortBy, setSortBy] = useState(initialPrefs.sortBy);
+
+  useEffect(() => {
+    setSearchQuery(dashboardSearchQuery);
+  }, [dashboardSearchQuery]);
 
   // Load Dashboard Data asynchronously on component mount
   useEffect(() => {
@@ -66,6 +90,63 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
 
     return () => {
       controller.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    const refreshDashboard = () => loadData();
+    const refreshGoals = () => {
+      fetchGoals()
+        .then((result) => {
+          setGoals(result.goals || []);
+          setGoalsSource(result.source || "");
+        })
+        .catch((err) => console.error("Dashboard savings goals refresh error:", err));
+    };
+
+    window.addEventListener("nexbank_transaction_updated", refreshDashboard);
+    window.addEventListener("nexbank_goal_updated", refreshGoals);
+    return () => {
+      window.removeEventListener("nexbank_transaction_updated", refreshDashboard);
+      window.removeEventListener("nexbank_goal_updated", refreshGoals);
+    };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetchGoals()
+      .then((result) => {
+        if (isMounted) {
+          setGoals(result.goals || []);
+          setGoalsSource(result.source || "");
+        }
+      })
+      .catch((err) => {
+        console.error("Dashboard savings goals loading error:", err);
+        if (isMounted) setGoalsSource("Unavailable");
+      })
+      .finally(() => {
+        if (isMounted) setIsGoalsLoading(false);
+      });
+
+    fetchCards()
+      .then((result) => {
+        if (isMounted) {
+          setCards(Array.isArray(result.cards) ? result.cards : result.card ? [result.card] : []);
+          setCardsSource(result.source || "");
+        }
+      })
+      .catch((err) => {
+        console.error("Dashboard card summary loading error:", err);
+        if (isMounted) setCardsSource("Unavailable");
+      })
+      .finally(() => {
+        if (isMounted) setIsCardsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
     };
   }, []);
 
@@ -83,8 +164,17 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
     setError(null);
     try {
       const abortSignal = signal instanceof AbortSignal ? signal : undefined;
-      const responseData = await fetchDashboardData({ signal: abortSignal });
-      setData(responseData);
+      const [responseData, accountData] = await Promise.all([
+        fetchDashboardData({ signal: abortSignal }),
+        fetchAccounts()
+      ]);
+      const primaryAccount = accountData.accounts.find(
+        (account) => account.accountNumber === user?.accountNumber
+      ) || accountData.accounts.find((account) => account.isPrimary) || accountData.accounts[0];
+      const authoritativeBalance = primaryAccount
+        ? Number(primaryAccount.availableBalance ?? primaryAccount.balance)
+        : undefined;
+      setData({ ...responseData, authoritativeBalance });
     } catch (err) {
       if (err.name === "AbortError") return;
       console.error("Dashboard loading error:", err);
@@ -105,7 +195,7 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
    * Reset filter form to default state and synchronize with Local Storage
    */
   const handleResetFilters = () => {
-    setSearchQuery("");
+    updateSearchQuery("");
     setTypeFilter("all");
     setCategoryFilter("all");
     setStartDate("");
@@ -269,8 +359,12 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
 
   // Dynamically calculate metrics using reduce()
   const metrics = useMemo(
-    () => calculateFinancialMetrics(data.transactions, balance),
-    [data.transactions, balance]
+    () => calculateMonthlyFinancialMetrics(data.transactions),
+    [data.transactions]
+  );
+  const allTimeMetrics = useMemo(
+    () => calculateAllTimeSpendingMetrics(data.transactions),
+    [data.transactions]
   );
 
   // Category expense breakdown calculation
@@ -290,6 +384,21 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
     () => getAvailableCategories(data.transactions),
     [data.transactions]
   );
+  const hasLiveGoalData = !/(demo|offline|unavailable)/i.test(goalsSource);
+  const hasLiveCardData = !/(demo|offline|unavailable)/i.test(cardsSource);
+  const featuredGoal = hasLiveGoalData
+    ? goals.find((goal) => !goal.isCompleted) || goals[0]
+    : null;
+  const featuredGoalTarget = Number(featuredGoal?.targetAmount || 0);
+  const featuredGoalSaved = Number(featuredGoal?.savedAmount || 0);
+  const featuredGoalProgress = featuredGoalTarget > 0
+    ? Math.min(100, Math.round((featuredGoalSaved / featuredGoalTarget) * 100))
+    : 0;
+  const activeCardCount = cards.filter((card) =>
+    String(card.status || "").toLowerCase() === "active" &&
+    !card.isFrozen &&
+    !card.security?.isBlocked
+  ).length;
 
   // Dynamically filter and sort transactions using non-mutating sort & filter
   const displayedTransactions = useMemo(
@@ -304,6 +413,26 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
       }),
     [data.transactions, searchQuery, typeFilter, categoryFilter, startDate, endDate, sortBy]
   );
+  const recentActivities = useMemo(() => {
+    const activities = Array.isArray(data.recentActivities) ? data.recentActivities : [];
+
+    return activities
+      .map((activity, index) => {
+        const timestamp = activity.timestamp ? new Date(activity.timestamp).getTime() : NaN;
+        return {
+          activity,
+          index,
+          timestamp: Number.isFinite(timestamp) ? timestamp : null
+        };
+      })
+      .sort((a, b) => {
+        if (a.timestamp === null) return b.timestamp === null ? a.index - b.index : 1;
+        if (b.timestamp === null) return -1;
+        return b.timestamp - a.timestamp || a.index - b.index;
+      })
+      .slice(0, 5)
+      .map(({ activity }) => activity);
+  }, [data.recentActivities]);
 
   /**
    * Helper function to return contextual icons for transaction categories
@@ -337,14 +466,6 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
 
   return (
     <div className="dashboard-layout">
-      {/* Top Navigation Bar */}
-      <TopNavbar
-        user={user}
-        activePage="dashboard"
-        onNavigate={onNavigate}
-        onLogout={onLogout}
-      />
-
       <main className="dashboard-main">
         {/* Loading State Skeleton */}
         {isLoading && (
@@ -378,6 +499,7 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
         {/* Main Dashboard Content */}
         {!isLoading && !error && (
           <>
+            <div className="dashboard-intro-grid">
             {/* Welcome & Status Banner */}
             <section className="dashboard-welcome">
               <div>
@@ -385,7 +507,7 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                   {timeGreeting}, {name}
                 </h1>
                 <p className="dashboard-welcome__subtitle">
-                  Here&apos;s your financial overview and real-time account performance.
+                  Here&apos;s your financial overview for today.
                 </p>
               </div>
 
@@ -395,8 +517,201 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                   <span className="status-dot" />
                   <span>Account Status: Active</span>
                 </div>
+                {onNavigate && (
+                  <>
+                    <button
+                      type="button"
+                      className="dashboard-manage-btn"
+                      onClick={() => onNavigate("accounts")}
+                      style={{
+                        background: "rgba(59, 130, 246, 0.15)",
+                        border: "1px solid rgba(59, 130, 246, 0.35)",
+                        color: "#60a5fa",
+                        padding: "6px 14px",
+                        borderRadius: "8px",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        transition: "all 0.2s ease"
+                      }}
+                      title="View and configure all your bank accounts"
+                    >
+                      <span>Manage Accounts</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="14" height="14">
+                        <polyline points="9 18 15 12 9 6" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="dashboard-insights-btn"
+                      onClick={() => onNavigate("financial-insights")}
+                      style={{
+                        background: "rgba(16, 185, 129, 0.15)",
+                        border: "1px solid rgba(16, 185, 129, 0.35)",
+                        color: "#34d399",
+                        padding: "6px 14px",
+                        borderRadius: "8px",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        transition: "all 0.2s ease"
+                      }}
+                      title="View deterministic financial insights and intelligence alerts"
+                    >
+                      <span>Insights</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                        <line x1="18" y1="20" x2="18" y2="10" />
+                        <line x1="12" y1="20" x2="12" y2="4" />
+                        <line x1="6" y1="20" x2="6" y2="14" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="dashboard-security-btn"
+                      onClick={() => onNavigate("security")}
+                      style={{
+                        background: "rgba(56, 189, 248, 0.15)",
+                        border: "1px solid rgba(56, 189, 248, 0.35)",
+                        color: "#38bdf8",
+                        padding: "6px 14px",
+                        borderRadius: "8px",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        transition: "all 0.2s ease"
+                      }}
+                      title="Access the NexBank Security & Protection Centre"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      </svg>
+                      <span>Security</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="dashboard-finances-btn"
+                      onClick={() => onNavigate("my-finances")}
+                      style={{
+                        background: "rgba(168, 85, 247, 0.15)",
+                        border: "1px solid rgba(168, 85, 247, 0.35)",
+                        color: "#c084fc",
+                        padding: "6px 14px",
+                        borderRadius: "8px",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        transition: "all 0.2s ease"
+                      }}
+                      title="View unified financial ledger & tracked net worth"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                        <rect x="2" y="3" width="20" height="14" rx="2" />
+                        <line x1="8" y1="21" x2="16" y2="21" />
+                        <line x1="12" y1="17" x2="12" y2="21" />
+                      </svg>
+                      <span>Finances</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="dashboard-import-btn"
+                      onClick={() => onNavigate("imports")}
+                      style={{
+                        background: "rgba(37, 99, 235, 0.12)",
+                        border: "1px solid rgba(37, 99, 235, 0.28)",
+                        color: "#93c5fd",
+                        padding: "6px 14px",
+                        borderRadius: "8px",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        transition: "all 0.2s ease"
+                      }}
+                      title="Upload and parse bank statement CSV"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                      </svg>
+                      <span>Import CSV</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="dashboard-nexai-btn"
+                      onClick={() => onNavigate("nexai")}
+                      style={{
+                        background: "linear-gradient(135deg, rgba(99, 102, 241, 0.25) 0%, rgba(168, 85, 247, 0.25) 100%)",
+                        border: "1px solid rgba(168, 85, 247, 0.45)",
+                        color: "#e0e7ff",
+                        padding: "6px 14px",
+                        borderRadius: "8px",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        boxShadow: "0 2px 10px rgba(168, 85, 247, 0.2)",
+                        transition: "all 0.2s ease"
+                      }}
+                      title="Open NexAI Intelligent Financial Assistant"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                        <path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10a9.96 9.96 0 0 1-4.587-1.11L3 22l1.11-4.413A9.96 9.96 0 0 1 2 12C2 6.477 6.477 2 12 2z" />
+                        <path d="M8 12h.01M12 12h.01M16 12h.01" />
+                      </svg>
+                      <span>NexAI</span>
+                    </button>
+                  </>
+                )}
               </div>
             </section>
+
+            <section className="dashboard-promo-banner" aria-label="NexBank financial features">
+              <div className="dashboard-promo-banner__content">
+                <span className="dashboard-promo-banner__eyebrow">YOUR FINANCES, IN ONE PLACE</span>
+                <h2>Take control of your finances</h2>
+                <p>Track spending, manage your cards and build savings goals with NexBank.</p>
+                <button
+                  type="button"
+                  className="dashboard-promo-banner__button"
+                  onClick={() => onNavigate && onNavigate("cards")}
+                >
+                  Explore features
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <div className="dashboard-promo-banner__art" aria-hidden="true">
+                <div className="dashboard-promo-card">
+                  <span className="dashboard-promo-card__mark">N</span>
+                  <span className="dashboard-promo-card__chip" />
+                  <span className="dashboard-promo-card__label">NexBank</span>
+                </div>
+                <span className="dashboard-promo-banner__orb dashboard-promo-banner__orb--one" />
+                <span className="dashboard-promo-banner__orb dashboard-promo-banner__orb--two" />
+              </div>
+            </section>
+            </div>
 
             {/* Overview Section: Virtual Card + 4 Metric Summary Cards */}
             <section className="dashboard-overview-grid" id="account-summary-card">
@@ -417,8 +732,10 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                 </div>
 
                 <div>
-                  <div className="virtual-card__balance-label">Total Available Balance</div>
-                  <div className="virtual-card__balance">{formatCurrency(metrics.availableBalance)}</div>
+                  <div className="virtual-card__balance-label">Total Balance</div>
+                  <div className="virtual-card__balance">
+                    {formatCurrency(data.authoritativeBalance ?? balance)}
+                  </div>
                 </div>
 
                 <div className="virtual-card__bottom">
@@ -433,44 +750,10 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
               {/* 4 Summary Stat Cards */}
               <div className="stats-grid">
                 
-                {/* 1. Available Balance */}
+                {/* 1. Total spent this month */}
                 <div className="stat-card">
                   <div className="stat-card__header">
-                    <span className="stat-card__title">Available Balance</span>
-                    <div className="stat-card__icon stat-card__icon--blue">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
-                        <rect x="2" y="5" width="20" height="14" rx="2" />
-                        <line x1="2" y1="10" x2="22" y2="10" />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="stat-card__value">{formatCurrency(metrics.availableBalance)}</div>
-                  <div className="stat-card__trend stat-card__trend--success">
-                    <span>&bull; Ready for instant transfer</span>
-                  </div>
-                </div>
-
-                {/* 2. Monthly Income */}
-                <div className="stat-card">
-                  <div className="stat-card__header">
-                    <span className="stat-card__title">Monthly Income</span>
-                    <div className="stat-card__icon stat-card__icon--green">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
-                        <line x1="12" y1="19" x2="12" y2="5" />
-                        <polyline points="5 12 12 5 19 12" />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="stat-card__value">{formatCurrency(metrics.totalIncome)}</div>
-                  <div className="stat-card__trend stat-card__trend--success">
-                    <span>&bull; {data.transactions.filter(t => t.type === "income").length} credits this month</span>
-                  </div>
-                </div>
-
-                {/* 3. Monthly Expenses */}
-                <div className="stat-card">
-                  <div className="stat-card__header">
-                    <span className="stat-card__title">Monthly Expenses</span>
+                    <span className="stat-card__title">Total Spent This Month</span>
                     <div className="stat-card__icon stat-card__icon--red">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
                         <line x1="12" y1="5" x2="12" y2="19" />
@@ -480,24 +763,78 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                   </div>
                   <div className="stat-card__value">{formatCurrency(metrics.totalExpenses)}</div>
                   <div className="stat-card__trend stat-card__trend--danger">
-                    <span>&bull; {metrics.expensePercentage}% of monthly cashflow</span>
+                    <span>{metrics.expensePercentage}% of monthly cashflow</span>
                   </div>
                 </div>
 
-                {/* 4. Net Savings */}
+                {/* 2. Savings Goal */}
                 <div className="stat-card">
                   <div className="stat-card__header">
-                    <span className="stat-card__title">Net Savings</span>
-                    <div className="stat-card__icon stat-card__icon--indigo">
+                    <span className="stat-card__title">Savings Goal</span>
+                    <div className="stat-card__icon stat-card__icon--blue">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
-                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+                        <path d="M19 5c-1.5-1.5-4-1.5-5.5 0L12 6.5 10.5 5C9 3.5 6.5 3.5 5 5s-1.5 4 0 5.5l7 7 7-7c1.5-1.5 1.5-4 0-5.5z" />
+                        <path d="M3 19h18" />
                       </svg>
                     </div>
                   </div>
-                  <div className="stat-card__value">{formatCurrency(metrics.netSavings)}</div>
-                  <div className="stat-card__trend stat-card__trend--primary">
-                    <span>&bull; {metrics.savingsPercentage}% savings retention</span>
+                  {isGoalsLoading ? (
+                    <div className="stat-card__value stat-card__value--loading">Loading...</div>
+                  ) : featuredGoal ? (
+                    <>
+                      <div className="stat-card__value">{formatCurrency(featuredGoalTarget)}</div>
+                      <div className="dashboard-goal-summary">
+                        <div className="dashboard-goal-summary__track">
+                          <span style={{ width: `${featuredGoalProgress}%` }} />
+                        </div>
+                        <span>{featuredGoalProgress}%</span>
+                      </div>
+                      <div className="stat-card__trend">{featuredGoal.name}</div>
+                    </>
+                  ) : !hasLiveGoalData ? (
+                    <>
+                      <div className="stat-card__value stat-card__value--empty">Unavailable</div>
+                      <div className="stat-card__trend">Live goal data is not connected.</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="stat-card__value stat-card__value--empty">No goal yet</div>
+                      <button
+                        type="button"
+                        className="stat-card__link"
+                        onClick={() => onNavigate && onNavigate("savings")}
+                      >
+                        Create a savings goal <span aria-hidden="true">→</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* 3. Active Cards */}
+                <div className="stat-card">
+                  <div className="stat-card__header">
+                    <span className="stat-card__title">Active Cards</span>
+                    <div className="stat-card__icon stat-card__icon--blue">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
+                        <rect x="2" y="5" width="20" height="14" rx="2" />
+                        <line x1="2" y1="10" x2="22" y2="10" />
+                      </svg>
+                    </div>
                   </div>
+                  <div className={`stat-card__value ${!isCardsLoading && !hasLiveCardData ? "stat-card__value--empty" : ""}`}>
+                    {isCardsLoading
+                      ? "Loading..."
+                      : hasLiveCardData
+                        ? `${activeCardCount} ${activeCardCount === 1 ? "Card" : "Cards"}`
+                        : "Unavailable"}
+                  </div>
+                  <button
+                    type="button"
+                    className="stat-card__link"
+                    onClick={() => onNavigate && onNavigate("cards")}
+                  >
+                    Manage cards <span aria-hidden="true">→</span>
+                  </button>
                 </div>
 
               </div>
@@ -508,19 +845,18 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
 
             <section className="dashboard-analytics-section" id="analytics-section">
               <MonthlyTrendChart data={monthlyTrends.monthlyData} />
-              <CategoryBreakdownChart categories={categoryBreakdown} />
             </section>
 
             {/* Middle Section: Transaction Explorer + Side Panels */}
             <div className="dashboard-content-layout">
-              
-              {/* Transactions Explorer Card (Left) */}
-              <section className="transactions-card" id="transactions-section">
+              <div className="dashboard-primary-column">
+                {/* Transactions Explorer Card (Left) */}
+                <section className="transactions-card" id="transactions-section">
                 <div className="transactions-card__header">
                   <div className="transactions-card__title-group">
                     <h2 className="transactions-card__title">Recent Transactions</h2>
                     <span className="transactions-card__count">
-                      {displayedTransactions.length} of {data.transactions.length}
+                      {Math.min(displayedTransactions.length, 5)} of {data.transactions.length}
                     </span>
                   </div>
                   <button
@@ -541,44 +877,9 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                 <form
                   className="transactions-controls"
                   onSubmit={handleFilterSubmit}
-                  role="search"
-                  aria-label="Transaction search and filter form"
+                  role="group"
+                  aria-label="Transaction filters"
                 >
-                  {/* Search Input */}
-                  <div className="transactions-search-wrapper">
-                    <svg
-                      className="transactions-search-icon"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      width="18"
-                      height="18"
-                      aria-hidden="true"
-                    >
-                      <circle cx="11" cy="11" r="8" />
-                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                    <input
-                      type="search"
-                      className="transactions-search-input"
-                      placeholder="Search transactions by title or category (e.g. Amazon, Salary, Shopping)..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      aria-label="Search transactions"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        className="transactions-search-clear"
-                        onClick={() => setSearchQuery("")}
-                        aria-label="Clear search input"
-                      >
-                        &times;
-                      </button>
-                    )}
-                  </div>
-
                   {/* Filter Pills, Category Select & Sort Select */}
                   <div className="transactions-filter-row">
                     <div className="transactions-type-pills" role="group" aria-label="Transaction type filter">
@@ -682,8 +983,9 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                 {/* Transaction List */}
                 <div className="transactions-list">
                   {displayedTransactions.length > 0 ? (
-                    displayedTransactions.map((tx) => {
-                      const isIncome = tx.type === "income";
+                    displayedTransactions.slice(0, 5).map((tx) => {
+                      const isIncome = tx.type === "income" || tx.type === "credit";
+                      const isInternalTransfer = isInternalTransferTransaction(tx);
                       const txKey = tx._id || tx.id || tx.transactionId;
                       return (
                         <div key={txKey} className="transaction-item">
@@ -699,7 +1001,7 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                                 )}
                               </div>
                               <div className="transaction-item__meta">
-                                <span>{tx.category}</span>
+                                <span>{isInternalTransfer ? "Internal Transfer" : tx.category}</span>
                                 <span>&bull;</span>
                                 <span>{tx.status || "Completed"}</span>
                                 {tx.description && (
@@ -768,10 +1070,57 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                     </div>
                   )}
                 </div>
-              </section>
+                </section>
+
+                <div className="dashboard-goals-card">
+                  <div className="dashboard-panel-heading">
+                    <h2>Your Goals</h2>
+                    <button type="button" onClick={() => onNavigate && onNavigate("savings")}>
+                      View all <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                  {isGoalsLoading ? (
+                    <p className="dashboard-panel-message">Loading your savings goals...</p>
+                  ) : goals.length > 0 && hasLiveGoalData ? (
+                    <div className="dashboard-goals-list">
+                      {goals.slice(0, 2).map((goal) => {
+                        const target = Number(goal.targetAmount || 0);
+                        const saved = Number(goal.savedAmount || 0);
+                        const progress = target > 0 ? Math.min(100, Math.round((saved / target) * 100)) : 0;
+                        return (
+                          <div className="dashboard-goal-item" key={goal._id || goal.id || goal.name}>
+                            <div className="dashboard-goal-item__top">
+                              <span>{goal.name}</span>
+                              <span>{formatCurrency(saved)} <span className="dashboard-goal-item__target">/ {formatCurrency(target)}</span></span>
+                            </div>
+                            <div className="dashboard-goal-summary__track">
+                              <span style={{ width: `${progress}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : !hasLiveGoalData ? (
+                    <div className="dashboard-panel-empty">
+                      <p>Live savings goal data is not connected.</p>
+                      <button type="button" onClick={() => onNavigate && onNavigate("savings")}>
+                        Open savings goals
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="dashboard-panel-empty">
+                      <p>You haven&apos;t created a savings goal yet.</p>
+                      <button type="button" onClick={() => onNavigate && onNavigate("savings")}>
+                        Create a goal
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
 
               {/* Sidebar Panels (Right) */}
               <aside className="dashboard-sidebar">
+                <CategoryBreakdownChart categories={categoryBreakdown} />
                 
                 {/* 1. Spending Overview / Progress Bars */}
                 <div className="spending-card">
@@ -781,12 +1130,12 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                     <div className="spending-bar-group">
                       <div className="spending-bar-label">
                         <span>Expenses</span>
-                        <span>{metrics.expensePercentage}% ({formatCurrency(metrics.totalExpenses)})</span>
+                        <span>{allTimeMetrics.expensePercentage}% ({formatCurrency(allTimeMetrics.totalExpenses)})</span>
                       </div>
                       <div className="spending-bar-track">
                         <div
                           className="spending-bar-fill spending-bar-fill--expense"
-                          style={{ width: `${metrics.expensePercentage}%` }}
+                          style={{ width: `${allTimeMetrics.expensePercentage}%` }}
                         />
                       </div>
                     </div>
@@ -795,12 +1144,12 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                     <div className="spending-bar-group">
                       <div className="spending-bar-label">
                         <span>Net Savings</span>
-                        <span>{metrics.savingsPercentage}% ({formatCurrency(metrics.netSavings)})</span>
+                        <span>{allTimeMetrics.savingsPercentage}% ({formatCurrency(allTimeMetrics.netSavings)})</span>
                       </div>
                       <div className="spending-bar-track">
                         <div
                           className="spending-bar-fill spending-bar-fill--savings"
-                          style={{ width: `${metrics.savingsPercentage}%` }}
+                          style={{ width: `${allTimeMetrics.savingsPercentage}%` }}
                         />
                       </div>
                     </div>
@@ -811,6 +1160,29 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                 <div className="quick-actions-card">
                   <h3 className="quick-actions-card__title">Quick Actions</h3>
                   <div className="quick-actions-grid">
+                    <button
+                      type="button"
+                      className="quick-action-btn"
+                      onClick={() => onNavigate && onNavigate("transfers")}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="18" height="18">
+                        <line x1="22" y1="2" x2="11" y2="13" />
+                        <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                      </svg>
+                      <span>Send Money</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="quick-action-btn"
+                      onClick={() => onNavigate && onNavigate("bills")}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="18" height="18">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                      <span>Pay Bills</span>
+                    </button>
+
                     <button
                       type="button"
                       className="quick-action-btn"
@@ -870,8 +1242,8 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                 <div className="activity-card">
                   <h3 className="activity-card__title">Recent Activity</h3>
                   <div className="activity-list">
-                    {data.recentActivities && data.recentActivities.map((act) => (
-                      <div key={act.id} className="activity-item">
+                    {recentActivities.map((act) => (
+                      <div key={act.id || act._id} className="activity-item">
                         <div className="activity-icon">
                           <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14">
                             <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
@@ -884,6 +1256,23 @@ export function DashboardPage({ user, onNavigate, onLogout }) {
                       </div>
                     ))}
                   </div>
+                </div>
+
+                <div className="dashboard-nexai-card">
+                  <div className="dashboard-nexai-card__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="25" height="25">
+                      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12m0-14.14-2.12 2.12m-9.9 9.9-2.12 2.12" />
+                      <circle cx="12" cy="12" r="4" />
+                    </svg>
+                  </div>
+                  <div>
+                    <span className="dashboard-nexai-card__eyebrow">NEXAI</span>
+                    <h2>Your financial assistant</h2>
+                    <p>Get insights, track your goals and plan your next move.</p>
+                  </div>
+                  <button type="button" onClick={() => onNavigate && onNavigate("nexai")}>
+                    Chat now <span aria-hidden="true">→</span>
+                  </button>
                 </div>
 
               </aside>

@@ -1,0 +1,193 @@
+/**
+ * NexBank – Corporate Public Footer Styling
+ */
+
+.nex-pub-footer {
+  background: var(--surface-dark);
+  color: var(--navy-300);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4.5rem 1.5rem 2rem;
+  font-family: var(--font-sans);
+}
+
+.nex-pub-footer__container {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.nex-pub-footer__grid {
+  display: grid;
+  grid-template-columns: 2fr 1.2fr 1.2fr 1.2fr;
+  gap: clamp(1.5rem, 3vw, 3rem);
+  margin-bottom: 3rem;
+}
+
+.nex-pub-footer__col--brand {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.nex-pub-footer__brand {
+  cursor: pointer;
+}
+
+.nex-pub-footer__desc {
+  font-size: 0.9rem;
+  color: var(--navy-400);
+  line-height: 1.6;
+  max-width: 360px;
+}
+
+.nex-pub-footer__cert-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.775rem;
+  color: #60A5FA;
+  width: fit-content;
+}
+
+.nex-pub-footer__badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 8px #10B981;
+}
+
+.nex-pub-footer__heading {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--white);
+  letter-spacing: -0.01em;
+  margin-bottom: 1.25rem;
+}
+
+.nex-pub-footer__links {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.nex-pub-footer__links a {
+  color: var(--navy-400);
+  text-decoration: none;
+  font-size: 0.875rem;
+  transition: color var(--transition-fast), transform var(--transition-fast);
+  display: inline-block;
+}
+
+.nex-pub-footer__links a:hover {
+  color: #60A5FA;
+  text-decoration: none;
+  transform: translateX(3px);
+}
+
+.nex-pub-footer__disclaimer-bar {
+  padding: 1.5rem;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+  margin-bottom: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.nex-pub-footer__helpline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--navy-300);
+}
+
+.nex-pub-footer__helpline-label {
+  font-weight: 600;
+  color: var(--white);
+}
+
+.nex-pub-footer__helpline-val {
+  color: #60A5FA;
+  font-weight: 700;
+}
+
+.nex-pub-footer__sep {
+  color: var(--navy-600);
+}
+
+.nex-pub-footer__disclaimer {
+  font-size: 0.775rem;
+  line-height: 1.5;
+  color: var(--navy-500);
+  margin: 0;
+}
+
+.nex-pub-footer__disclaimer strong {
+  color: var(--navy-300);
+}
+
+.nex-pub-footer__bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.825rem;
+  color: var(--navy-500);
+}
+
+.nex-pub-footer__legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.nex-pub-footer__legal-links a {
+  color: var(--navy-500);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.nex-pub-footer__legal-links a:hover {
+  color: var(--navy-200);
+  text-decoration: none;
+}
+
+@media (max-width: 992px) {
+  .nex-pub-footer__grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 2.5rem;
+  }
+  .nex-pub-footer__col--brand {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 600px) {
+  .nex-pub-footer {
+    padding: 3rem 1rem 1.5rem;
+  }
+
+  .nex-pub-footer__grid {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  .nex-pub-footer__col--brand {
+    grid-column: span 1;
+  }
+  .nex-pub-footer__bottom {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -1,6 +1,6 @@
 /**
  * NexBank – Register Page Stylesheet
- * Enterprise Digital Banking SaaS Aesthetic: Dark navy / charcoal with restrained violet & blue accents.
+ * Premium split-screen banking aesthetic with navy, blue, and neutral surfaces.
  */
 
 .register-layout {
@@ -8,8 +8,8 @@
   display: flex;
   background-color: #070D1B;
   background-image: 
-    radial-gradient(ellipse 70% 55% at 8% 18%, rgba(99, 102, 241, 0.14) 0%, transparent 60%),
-    radial-gradient(ellipse 65% 55% at 92% 82%, rgba(0, 82, 255, 0.16) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 55% at 8% 18%, rgba(37, 99, 235, 0.14) 0%, transparent 60%),
+    radial-gradient(ellipse 65% 55% at 92% 82%, rgba(37, 99, 235, 0.16) 0%, transparent 65%),
     radial-gradient(circle at 50% 50%, #0A1024 0%, #070D1B 100%);
   color: #FFFFFF;
   position: relative;
@@ -43,7 +43,7 @@
   position: absolute;
   width: 520px;
   height: 520px;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.22) 0%, rgba(0, 82, 255, 0.15) 40%, transparent 70%);
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.22) 0%, rgba(37, 99, 235, 0.15) 40%, transparent 70%);
   top: -120px;
   right: -120px;
   border-radius: 50%;
@@ -71,7 +71,7 @@
   gap: 8px;
   padding: 6px 14px;
   border-radius: var(--radius-full);
-  background: rgba(99, 102, 241, 0.12);
+  background: rgba(37, 99, 235, 0.12);
   border: 1px solid rgba(129, 140, 248, 0.3);
   backdrop-filter: blur(12px);
   font-size: 0.82rem;
@@ -84,8 +84,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: #818CF8;
-  box-shadow: 0 0 10px #818CF8, 0 0 4px #818CF8;
+  background-color: #60A5FA;
+  box-shadow: 0 0 10px #60A5FA, 0 0 4px #60A5FA;
 }
 
 .register-showcase__title {
@@ -151,7 +151,7 @@
   padding: 40px 36px;
   box-shadow: 
     0 24px 60px -12px rgba(0, 0, 0, 0.65), 
-    0 0 35px rgba(99, 102, 241, 0.08),
+    0 0 35px rgba(37, 99, 235, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
   animation: fadeIn 300ms ease-out forwards;
 }
@@ -234,9 +234,9 @@
 }
 
 .form-select:focus {
-  border-color: #6366F1;
+  border-color: #2563EB;
   background-color: #0D1527;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
   outline: none;
 }
 
@@ -249,7 +249,7 @@ input[type="date"] {
    4. Live Password Criteria Box
    ========================================================================== */
 .password-requirements-box {
-  background-color: rgba(99, 102, 241, 0.06);
+  background-color: rgba(37, 99, 235, 0.06);
   border: 1px solid rgba(129, 140, 248, 0.22);
   border-radius: var(--radius-md);
   padding: 14px 16px;
@@ -346,12 +346,12 @@ input[type="date"] {
   margin-top: 2px;
   width: 17px;
   height: 17px;
-  accent-color: #6366F1;
+  accent-color: #2563EB;
   cursor: pointer;
 }
 
 .terms-link {
-  color: #818CF8;
+  color: #60A5FA;
   font-weight: 600;
   text-decoration: underline;
   transition: color var(--transition-fast);
@@ -364,7 +364,7 @@ input[type="date"] {
 .register-submit-btn {
   width: 100%;
   height: 48px;
-  background: linear-gradient(135deg, #0052FF 0%, #4F46E5 50%, #6366F1 100%);
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 50%, #2563EB 100%);
   color: var(--white);
   border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -375,7 +375,7 @@ input[type="date"] {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 20px rgba(37, 99, 235, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   transition: all var(--transition-fast);
   cursor: pointer;
   outline: none;
@@ -383,13 +383,13 @@ input[type="date"] {
 }
 
 .register-submit-btn:hover:not(:disabled) {
-  box-shadow: 0 6px 28px rgba(99, 102, 241, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 28px rgba(37, 99, 235, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transform: translateY(-2px);
   filter: brightness(1.05);
 }
 
 .register-submit-btn:focus-visible {
-  outline: 2px solid #818CF8;
+  outline: 2px solid #60A5FA;
   outline-offset: 3px;
 }
 
@@ -414,7 +414,7 @@ input[type="date"] {
 
 .register-footer__link {
   font-weight: 700;
-  color: #818CF8;
+  color: #60A5FA;
 }
 
 .register-footer__link:hover {
@@ -502,7 +502,7 @@ input[type="date"] {
 .success-continue-btn {
   width: 100%;
   height: 48px;
-  background: linear-gradient(135deg, #0052FF 0%, #4F46E5 50%, #6366F1 100%);
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 50%, #2563EB 100%);
   color: var(--white);
   border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -512,13 +512,13 @@ input[type="date"] {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 4px 20px rgba(37, 99, 235, 0.4);
   cursor: pointer;
   transition: all var(--transition-fast);
 }
 
 .success-continue-btn:hover {
-  box-shadow: 0 6px 28px rgba(99, 102, 241, 0.6);
+  box-shadow: 0 6px 28px rgba(37, 99, 235, 0.6);
   transform: translateY(-2px);
   filter: brightness(1.05);
 }
@@ -558,5 +558,323 @@ input[type="date"] {
 
   .success-details-box {
     padding: 14px;
+  }
+}
+
+/* Premium split-screen surface and form refinement */
+.register-layout {
+  min-height: 100vh;
+  background: #f1f3f6;
+  color: #172033;
+}
+
+.register-showcase {
+  flex: 0 0 43%;
+  min-height: 100vh;
+  padding: clamp(36px, 5vw, 72px);
+  background:
+    radial-gradient(ellipse 58% 50% at 100% 0%, rgba(37, 99, 235, 0.2), transparent 74%),
+    linear-gradient(145deg, #111a29 0%, #0a111d 70%, #1a1717 100%);
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+
+.register-showcase__ambient {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.2), transparent 72%);
+}
+
+.register-showcase__content {
+  max-width: 500px;
+}
+
+.register-showcase__badge {
+  color: #f6b17e;
+  border-color: rgba(96, 165, 250, 0.28);
+}
+
+.register-showcase .showcase-feature {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.1);
+  border-style: solid;
+  border-width: 1px;
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(12px);
+  transition: background-color var(--transition-normal), border-color var(--transition-normal), transform var(--transition-normal);
+}
+
+.register-showcase .showcase-feature:hover {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.35);
+  transform: translateX(4px);
+}
+
+.register-showcase .showcase-feature__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  color: #60A5FA;
+  background: rgba(37, 99, 235, 0.2);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  border-radius: var(--radius-md);
+}
+
+.register-showcase .showcase-feature__title {
+  margin-bottom: 3px;
+  color: #fff;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.register-showcase .showcase-feature__subtitle {
+  color: #aab4c3;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.register-main {
+  min-width: 0;
+  padding: 44px clamp(24px, 4vw, 64px);
+  background: linear-gradient(145deg, #f8f9fb 0%, #eef1f5 100%);
+}
+
+.register-container {
+  max-width: 590px;
+  padding: 40px 42px;
+  background: #fff;
+  border: 1px solid #e1e5eb;
+  border-radius: 22px;
+  color: #172033;
+  box-shadow: 0 28px 72px rgba(15, 23, 42, 0.1), 0 4px 14px rgba(15, 23, 42, 0.04);
+  backdrop-filter: none;
+}
+
+.register-header__title,
+.success-card-title {
+  color: #172033;
+}
+
+.register-header__subtitle,
+.success-card-desc {
+  color: #687386;
+}
+
+.register-layout .auth-back-link {
+  color: #596579;
+  background: #f6f7f9;
+  border-color: #e7eaf0;
+}
+
+.register-layout .auth-back-link:hover {
+  color: #172033;
+  border-color: rgba(37, 99, 235, 0.42);
+}
+
+.register-layout .form-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.register-layout .form-label {
+  display: block;
+  color: #344054;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.register-layout .form-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.register-layout .form-input,
+.register-layout .form-select {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 16px;
+  color: #172033;
+  background: #fbfcfd;
+  border-color: #d9dee7;
+}
+
+.register-layout .form-input--has-trailing {
+  padding-right: 48px;
+}
+
+.register-layout .form-input::placeholder {
+  color: #98a2b3;
+}
+
+.register-layout .form-trailing-btn {
+  position: absolute;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  color: #667085;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.register-layout .form-error-msg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: #dc2626;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.register-layout .form-input:hover:not(:focus):not(.form-input--error),
+.register-layout .form-select:hover:not(:focus) {
+  background: #fff;
+  border-color: #b9c1ce;
+}
+
+.register-layout .form-input:focus,
+.register-layout .form-select:focus {
+  background: #fff;
+}
+
+.register-layout .form-trailing-btn {
+  color: #667085;
+}
+
+.register-layout .form-trailing-btn:hover {
+  color: #344054;
+  background: #f1f3f6;
+}
+
+.password-requirements-box {
+  background: #f8fafc;
+  border-color: #e2e7ee;
+}
+
+.password-requirements-header {
+  color: #475467;
+}
+
+.password-strength-pill {
+  background: #fff;
+  border-color: #dfe4ea;
+  color: #667085;
+}
+
+.password-rule-item {
+  color: #667085;
+}
+
+.register-layout .terms-label {
+  color: #596579;
+}
+
+.register-layout .terms-link {
+  color: #c75e22;
+}
+
+.register-layout .terms-link:hover {
+  color: #984217;
+}
+
+.register-submit-btn,
+.success-continue-btn {
+  background: linear-gradient(115deg, #ed873f, #d96627);
+  box-shadow: 0 10px 22px rgba(213, 100, 38, 0.22);
+}
+
+.register-submit-btn:hover:not(:disabled),
+.success-continue-btn:hover {
+  box-shadow: 0 14px 28px rgba(213, 100, 38, 0.3);
+}
+
+.register-footer {
+  padding-top: 22px;
+  border-top: 1px solid #edf0f3;
+  color: #687386;
+}
+
+.register-layout .register-footer__link {
+  color: #c75e22;
+}
+
+.registration-success-card {
+  background: #fff;
+  border-color: #e1e5eb;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.1);
+}
+
+.success-details-box {
+  background: #f8fafc;
+  border-color: #e4e8ee;
+}
+
+.success-detail-label {
+  color: #687386;
+}
+
+.success-detail-val {
+  color: #172033;
+}
+
+@media (max-width: 1023px) {
+  .register-layout {
+    align-items: center;
+    background:
+      radial-gradient(ellipse 90% 50% at 50% 0%, rgba(37, 99, 235, 0.14), transparent 80%),
+      #0b1220;
+  }
+
+  .register-showcase {
+    display: none;
+  }
+
+  .register-main {
+    min-height: 100vh;
+    padding: 32px 20px;
+    background: transparent;
+  }
+}
+
+@media (max-width: 640px) {
+  .register-main {
+    padding: 20px 16px;
+  }
+
+  .register-container {
+    max-width: 520px;
+    padding: 0 24px 28px;
+    border-radius: 20px;
+  }
+
+  .register-mobile-header {
+    margin: 0 -24px 26px;
+    padding: 20px 16px;
+    background: #101a2b;
+    border-radius: 20px 20px 0 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .register-container {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .register-mobile-header {
+    margin-right: -18px;
+    margin-left: -18px;
   }
 }

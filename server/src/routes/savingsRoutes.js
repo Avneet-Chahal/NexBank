@@ -2,17 +2,18 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { SavingsGoal } from "../models/SavingsGoal.js";
 import { Notification } from "../models/Notification.js";
+import { Transaction } from "../models/Transaction.js";
 import { isDbConnected } from "../config/db.js";
-import { requireAuth, optionalAuth } from "../middleware/authMiddleware.js";
+import { requireAuth, optionalAuth, ensureActiveAccount } from "../middleware/authMiddleware.js";
 import {
   getUserGoals,
   createGoal,
   updateGoal,
-  contributeToGoal,
   deleteGoal
 } from "../data/savingsStore.js";
 import { createNotification } from "../data/notificationStore.js";
 import { checkSavingsGoalReminders, calculateDaysRemaining } from "../services/goalReminderScheduler.js";
+import { contributeToSavingsGoal } from "../services/savingsContributionService.js";
 
 const router = Router();
 const DEFAULT_CUSTOMER_ID = "NX-8801";
@@ -65,7 +66,7 @@ router.get("/", optionalAuth, async (req, res, next) => {
  * @desc    Create a new savings goal
  * @access  Private
  */
-router.post("/", requireAuth, async (req, res, next) => {
+router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
   try {
     const { name, targetAmount, savedAmount, targetDate, category } = req.body;
     const currentUserId = getActiveUserId(req);
@@ -85,6 +86,17 @@ router.post("/", requireAuth, async (req, res, next) => {
       });
     }
 
+    const initialSavedAmount = savedAmount === undefined ? 0 : Number(savedAmount);
+    if (!Number.isFinite(initialSavedAmount) || initialSavedAmount !== 0) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: "New goals start at zero. Use a contribution to allocate account funds.",
+          statusCode: 400
+        }
+      });
+    }
+
     if (!targetDate) {
       return res.status(400).json({
         success: false,
@@ -99,10 +111,10 @@ router.post("/", requireAuth, async (req, res, next) => {
         user: userId,
         name: name.trim(),
         targetAmount: target,
-        savedAmount: Number(savedAmount || 0),
+        savedAmount: 0,
         targetDate: new Date(targetDate),
         category: (category || "General").trim(),
-        isCompleted: Number(savedAmount || 0) >= target
+        isCompleted: false
       });
 
       // Feature 2: Automatically generate persistent in-app notification for the user
@@ -139,7 +151,7 @@ router.post("/", requireAuth, async (req, res, next) => {
       {
         name: name.trim(),
         targetAmount: target,
-        savedAmount: Number(savedAmount || 0),
+        savedAmount: 0,
         targetDate,
         category: (category || "General").trim()
       },
@@ -173,86 +185,77 @@ router.post("/", requireAuth, async (req, res, next) => {
 
 /**
  * @route   POST /api/goals/:id/contribute
- * @desc    Add or remove demo contribution from a savings goal
+ * @desc    Allocate account funds to a savings goal
  * @access  Private
  */
-router.post("/:id/contribute", requireAuth, async (req, res, next) => {
+router.post("/:id/contribute", requireAuth, ensureActiveAccount, async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { amount } = req.body;
-    const currentUserId = getActiveUserId(req);
-
-    const delta = Number(amount);
-    if (isNaN(delta) || delta === 0) {
+    const { amount, reference } = req.body;
+    const userId = req.user ? (req.user._id || req.user.id) : null;
+    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
       return res.status(400).json({
         success: false,
-        error: { message: "Contribution amount must be a non-zero number.", statusCode: 400 }
+        error: { message: "Contribution amount must be greater than zero.", statusCode: 400 }
+      });
+    }
+    if (!reference || typeof reference !== "string" || !reference.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "A unique contribution reference is required.", statusCode: 400 }
+      });
+    }
+    if (!isDbConnected() || !userId) {
+      return res.status(503).json({
+        success: false,
+        error: { message: "Savings contributions require a connected account ledger.", statusCode: 503 }
       });
     }
 
-    // MongoDB Atlas
-    const userId = req.user ? (req.user._id ? req.user._id.toString() : req.user.id) : null;
-    if (isDbConnected() && userId) {
-      const isObjectId = mongoose.Types.ObjectId.isValid(id);
-      const query = isObjectId ? { _id: id } : { id };
-
-      const goal = await SavingsGoal.findOne(query);
-      if (!goal) {
-        return res.status(404).json({
-          success: false,
-          error: { message: `Goal '${id}' not found.`, statusCode: 404 }
-        });
-      }
-
-      if (goal.user.toString() !== userId.toString()) {
-        return res.status(403).json({
-          success: false,
-          error: { message: "Access Denied: You do not own this savings goal.", statusCode: 403 }
-        });
-      }
-
-      const previousCompleted = goal.isCompleted;
-      const newSaved = Math.max(0, goal.savedAmount + delta);
-      goal.savedAmount = newSaved;
-      goal.isCompleted = newSaved >= goal.targetAmount;
-      await goal.save();
-
-      // Trigger celebration notification upon completing goal target
-      if (!previousCompleted && goal.isCompleted) {
-        try {
-          await Notification.create({
-            user: goal.user,
-            title: `Savings Goal Completed: ${goal.name}`,
-            message: `Congratulations! You have achieved your savings target of ₹${goal.targetAmount.toLocaleString("en-IN")} for '${goal.name}'.`,
-            type: "goal_reminder",
-            isRead: false
-          });
-        } catch (err) {
-          console.error("[SAVINGS] Milestone notification error:", err.message);
-        }
-      }
-
-      return res.status(200).json({
-        success: true,
-        message: `Simulated demo contribution of ${delta > 0 ? "+" : ""}${delta} processed.`,
-        data: goal,
-        timestamp: new Date().toISOString()
-      });
-    }
-
-    // In-memory fallback
-    const updated = contributeToGoal(id, delta, currentUserId);
-    if (!updated) {
+    const isObjectId = mongoose.Types.ObjectId.isValid(id);
+    const query = isObjectId ? { _id: id } : { id };
+    const goal = await SavingsGoal.findOne(query);
+    if (!goal) {
       return res.status(404).json({
         success: false,
         error: { message: `Goal '${id}' not found.`, statusCode: 404 }
       });
     }
+    if (goal.user.toString() !== userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        error: { message: "Access Denied: You do not own this savings goal.", statusCode: 403 }
+      });
+    }
 
-    res.status(200).json({
+    const result = await contributeToSavingsGoal({
+      user: req.user,
+      goalId: id,
+      amount,
+      reference
+    });
+
+    if (!result.duplicate && !result.goalWasCompleted && result.goal.isCompleted) {
+      try {
+        await Notification.create({
+          user: result.goal.user,
+          title: `Savings Goal Completed: ${result.goal.name}`,
+          message: `Congratulations! You have achieved your savings target of ₹${result.goal.targetAmount.toLocaleString("en-IN")} for '${result.goal.name}'.`,
+          type: "goal_reminder",
+          isRead: false
+        });
+      } catch (err) {
+        console.error("[SAVINGS] Milestone notification error:", err.message);
+      }
+    }
+
+    return res.status(200).json({
       success: true,
-      message: `Simulated demo contribution of ${delta > 0 ? "+" : ""}${delta} processed.`,
-      data: updated,
+      message: result.duplicate ? "Contribution was already processed." : "Contribution allocated successfully.",
+      data: result.goal,
+      allocation: result.allocation,
+      availableBalance: result.availableBalance,
+      idempotent: result.duplicate,
       timestamp: new Date().toISOString()
     });
   } catch (error) {
@@ -291,7 +294,14 @@ router.patch("/:id", requireAuth, async (req, res, next) => {
         });
       }
 
-      const allowedFields = ["name", "targetAmount", "savedAmount", "targetDate", "category"];
+      if (req.body.savedAmount !== undefined) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "Use a contribution to change the saved amount.", statusCode: 400 }
+        });
+      }
+
+      const allowedFields = ["name", "targetAmount", "targetDate", "category"];
       allowedFields.forEach((field) => {
         if (req.body[field] !== undefined) {
           goal[field] = req.body[field];
@@ -315,7 +325,14 @@ router.patch("/:id", requireAuth, async (req, res, next) => {
     }
 
     // In-memory fallback
-    const updated = updateGoal(id, req.body, currentUserId);
+    const { savedAmount: _savedAmount, ...editableFields } = req.body;
+    if (_savedAmount !== undefined) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Use a contribution to change the saved amount.", statusCode: 400 }
+      });
+    }
+    const updated = updateGoal(id, editableFields, currentUserId);
     if (!updated) {
       return res.status(404).json({
         success: false,
@@ -362,6 +379,21 @@ router.delete("/:id", requireAuth, async (req, res, next) => {
         return res.status(403).json({
           success: false,
           error: { message: "Access Denied: You do not own this savings goal.", statusCode: 403 }
+        });
+      }
+
+      const existingAllocation = await Transaction.exists({
+        user: userId,
+        goal: goal._id,
+        allocationType: "savings_goal"
+      });
+      if (existingAllocation) {
+        return res.status(409).json({
+          success: false,
+          error: {
+            message: "This goal has allocated funds and cannot be deleted.",
+            statusCode: 409
+          }
         });
       }
 

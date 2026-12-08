@@ -8,13 +8,14 @@ import {
   deleteTransaction
 } from "../data/transactionStore.js";
 import { Transaction } from "../models/Transaction.js";
+import { Account } from "../models/Account.js";
 import { isDbConnected } from "../config/db.js";
 import {
   validateTransactionId,
   validateTransactionCreate,
   validateTransactionUpdate
 } from "../middleware/transactionValidation.js";
-import { optionalAuth, requireAuth } from "../middleware/authMiddleware.js";
+import { optionalAuth, requireAuth, ensureActiveAccount } from "../middleware/authMiddleware.js";
 
 const router = Router();
 
@@ -182,7 +183,7 @@ router.get("/:id", optionalAuth, validateTransactionId, async (req, res, next) =
  * - Mongoose populate('user')
  * - HTTP 201 Created status and Location header
  */
-router.post("/", requireAuth, validateTransactionCreate, async (req, res, next) => {
+router.post("/", requireAuth, ensureActiveAccount, validateTransactionCreate, async (req, res, next) => {
   try {
     const currentUserId = getActiveUserId(req);
 
@@ -191,9 +192,19 @@ router.post("/", requireAuth, validateTransactionCreate, async (req, res, next) 
       const userId = req.user._id || req.user.id;
       const uniqueSuffix = `${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
       const transactionId = `TX-${uniqueSuffix}`;
+      const account = await Account.findOne({
+        user: userId,
+        isPrimary: true,
+        accountStatus: "Active"
+      }) || await Account.findOne({
+        user: userId,
+        accountStatus: "Active"
+      }).sort({ createdAt: 1 });
 
       const createdTx = await Transaction.create({
         user: userId,
+        account: account?._id || null,
+        accountNumber: account?.accountNumber || req.user.accountNumber || "",
         transactionId: transactionId,
         title: req.validatedBody.title,
         category: req.validatedBody.category,
@@ -238,7 +249,7 @@ router.post("/", requireAuth, validateTransactionCreate, async (req, res, next) 
  * @desc    Update an existing transaction record with Mongoose
  * @access  Private (Requires Bearer token)
  */
-router.patch("/:id", requireAuth, validateTransactionId, validateTransactionUpdate, async (req, res, next) => {
+router.patch("/:id", requireAuth, ensureActiveAccount, validateTransactionId, validateTransactionUpdate, async (req, res, next) => {
   try {
     const id = req.validatedId;
     const currentUserId = getActiveUserId(req);
@@ -269,6 +280,18 @@ router.patch("/:id", requireAuth, validateTransactionId, validateTransactionUpda
           error: {
             message: "Access Denied: You do not have permission to modify another user's transaction.",
             statusCode: 403,
+            id
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (existingTx.allocationType === "savings_goal") {
+        return res.status(409).json({
+          success: false,
+          error: {
+            message: "Internal savings allocations cannot be edited.",
+            statusCode: 409,
             id
           },
           timestamp: new Date().toISOString()
@@ -321,7 +344,7 @@ router.patch("/:id", requireAuth, validateTransactionId, validateTransactionUpda
  * @desc    Full update alias
  * @access  Private (Requires Bearer token)
  */
-router.put("/:id", requireAuth, validateTransactionId, validateTransactionUpdate, async (req, res, next) => {
+router.put("/:id", requireAuth, ensureActiveAccount, validateTransactionId, validateTransactionUpdate, async (req, res, next) => {
   try {
     const id = req.validatedId;
     const currentUserId = getActiveUserId(req);
@@ -352,6 +375,18 @@ router.put("/:id", requireAuth, validateTransactionId, validateTransactionUpdate
           error: {
             message: "Access Denied: You do not have permission to modify another user's transaction.",
             statusCode: 403,
+            id
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (existingTx.allocationType === "savings_goal") {
+        return res.status(409).json({
+          success: false,
+          error: {
+            message: "Internal savings allocations cannot be edited.",
+            statusCode: 409,
             id
           },
           timestamp: new Date().toISOString()
@@ -435,6 +470,18 @@ router.delete("/:id", requireAuth, validateTransactionId, async (req, res, next)
           error: {
             message: "Access Denied: You do not have permission to delete another user's transaction.",
             statusCode: 403,
+            id
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (existingTx.allocationType === "savings_goal") {
+        return res.status(409).json({
+          success: false,
+          error: {
+            message: "Internal savings allocations cannot be deleted.",
+            statusCode: 409,
             id
           },
           timestamp: new Date().toISOString()

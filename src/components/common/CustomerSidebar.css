@@ -1,0 +1,298 @@
+/**
+ * NexBank – Customer Sidebar Stylesheet
+ * Professional collapsible left sidebar for customer portal navigation
+ */
+
+/* ─── Sidebar Container ─── */
+.nex-sidebar {
+  width: 224px;
+  background-color: #1E293B;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  flex-shrink: 0;
+  z-index: 40;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.nex-sidebar--collapsed {
+  width: 72px;
+}
+
+/* ─── Sidebar Header (Logo + Collapse Toggle) ─── */
+.nex-sidebar__header {
+  padding: 18px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 72px;
+  flex-shrink: 0;
+}
+
+.nex-sidebar .nex-brand__name {
+  color: #F7F5F1;
+}
+
+.nex-sidebar .nex-brand__highlight {
+  color: #60A5FA;
+}
+
+.nex-sidebar .nex-brand__tagline {
+  color: #AAB3B9;
+}
+
+.nex-sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.nex-sidebar--collapsed .nex-sidebar__brand .nex-brand__text {
+  display: none;
+}
+
+.nex-sidebar__collapse-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #B5BEC4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.nex-sidebar__collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+
+.nex-sidebar__collapse-icon {
+  transition: transform 0.25s ease;
+}
+
+.nex-sidebar--collapsed .nex-sidebar__collapse-icon {
+  transform: rotate(180deg);
+}
+
+/* ─── Navigation Section ─── */
+.nex-sidebar__nav {
+  flex: 1;
+  padding: 18px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.nex-sidebar__nav::-webkit-scrollbar {
+  width: 4px;
+}
+
+.nex-sidebar__nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nex-sidebar__nav::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+/* ─── Nav Item ─── */
+.nex-sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 44px;
+  padding: 10px 13px;
+  border-radius: var(--radius-md);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #B5BEC4;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+  overflow: hidden;
+  width: 100%;
+  text-align: left;
+  position: relative;
+}
+
+.nex-sidebar__link:hover {
+  color: #BFDBFE;
+  background-color: rgba(37, 99, 235, 0.14);
+}
+
+.nex-sidebar__link--active {
+  color: #FFFFFF;
+  background-color: #2563EB;
+  font-weight: 600;
+}
+
+.nex-sidebar__link--active::before {
+  display: none;
+}
+
+.nex-sidebar__link-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+}
+
+.nex-sidebar__link-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.nex-sidebar__link-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.2s ease;
+}
+
+/* Hide labels in collapsed mode */
+.nex-sidebar--collapsed .nex-sidebar__link-label {
+  opacity: 0;
+  width: 0;
+  overflow: hidden;
+}
+
+.nex-sidebar--collapsed .nex-sidebar__link {
+  justify-content: center;
+  padding: 10px;
+}
+
+.nex-sidebar--collapsed .nex-sidebar__link--active::before {
+  top: 8px;
+  bottom: 8px;
+}
+
+/* Tooltip on hover in collapsed mode */
+.nex-sidebar--collapsed .nex-sidebar__link {
+  position: relative;
+}
+
+.nex-sidebar__tooltip {
+  display: none;
+}
+
+.nex-sidebar--collapsed .nex-sidebar__tooltip {
+  display: none;
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--navy-950);
+  color: var(--white);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  z-index: 9999;
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+
+.nex-sidebar--collapsed .nex-sidebar__link:hover .nex-sidebar__tooltip {
+  display: block;
+}
+
+/* ─── Sidebar Footer ─── */
+.nex-sidebar__footer {
+  padding: 12px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+/* ─── Mobile Responsive ─── */
+
+/* Mobile overlay backdrop */
+.nex-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 12, 17, 0.66);
+  backdrop-filter: blur(4px);
+  z-index: 45;
+  animation: sidebarFadeIn 0.2s ease-out;
+}
+
+@keyframes sidebarFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 992px) {
+  .nex-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: none;
+    width: min(284px, calc(100vw - 32px));
+  }
+
+  .nex-sidebar--mobile-open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-xl);
+  }
+
+  /* Always show full sidebar on mobile (no collapsed mode) */
+  .nex-sidebar--collapsed {
+    width: min(284px, calc(100vw - 32px));
+  }
+
+  .nex-sidebar--collapsed .nex-sidebar__link-label {
+    opacity: 1;
+    width: auto;
+  }
+
+  .nex-sidebar--collapsed .nex-sidebar__link {
+    justify-content: flex-start;
+    padding: 10px 12px;
+  }
+
+  .nex-sidebar--collapsed .nex-brand__text {
+    display: flex;
+  }
+
+  .nex-sidebar__collapse-btn {
+    display: none;
+  }
+}
+
+@media (min-width: 993px) {
+  .nex-sidebar-backdrop {
+    display: none;
+  }
+}
+

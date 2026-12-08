@@ -43,13 +43,33 @@ const supportTicketSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["Open", "In Review", "Resolved"],
-      default: "Open"
+      enum: ["Open", "In Review", "In Progress", "Resolved", "Closed"],
+      default: "Open",
+      index: true
     },
     priority: {
       type: String,
       enum: ["Normal", "High", "Urgent"],
-      default: "Normal"
+      default: "Normal",
+      index: true
+    },
+    adminResponse: {
+      type: String,
+      default: null,
+      trim: true
+    },
+    assignedAdmin: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null
+    },
+    assignedAdminName: {
+      type: String,
+      default: null
+    },
+    resolvedAt: {
+      type: Date,
+      default: null
     }
   },
   {

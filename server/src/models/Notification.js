@@ -20,7 +20,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["activity", "budget_warning", "bill_reminder", "security", "goal_reminder"],
+      enum: ["activity", "budget_warning", "bill_reminder", "security", "goal_reminder", "transaction"],
       default: "activity"
     },
     isRead: {

@@ -1,0 +1,545 @@
+/**
+ * NexBank – Products Page Styling
+ */
+
+.nex-products-page {
+  background-color: var(--navy-50);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tab Navigation Bar */
+.nex-prod-nav-bar {
+  background: var(--white);
+  border-bottom: 1px solid var(--navy-200);
+  position: sticky;
+  top: 76px;
+  z-index: 20;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.nex-prod-nav-bar__container {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  overflow-x: auto;
+  padding: 0 1.5rem;
+  scrollbar-width: none;
+}
+
+.nex-prod-nav-bar__container::-webkit-scrollbar {
+  display: none;
+}
+
+.nex-prod-tab {
+  padding: 1rem 1.5rem;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  color: var(--navy-600);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.nex-prod-tab:hover {
+  color: var(--primary-500);
+}
+
+.nex-prod-tab--active {
+  color: var(--primary-500);
+  border-bottom-color: var(--primary-500);
+}
+
+/* Content Area */
+.nex-products-content {
+  flex: 1;
+  padding: 4rem 1.5rem;
+}
+
+.nex-products-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.nex-section-block {
+  animation: fadeIn 0.3s ease-out;
+}
+
+.nex-section-header {
+  text-align: center;
+  max-width: 760px;
+  margin: 0 auto 3rem;
+}
+
+.nex-section-badge {
+  display: inline-block;
+  padding: 0.35rem 0.85rem;
+  background: var(--primary-50);
+  color: var(--primary-600);
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.75rem;
+}
+
+.nex-section-title {
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-weight: 800;
+  color: var(--navy-900);
+  letter-spacing: -0.02em;
+  margin-bottom: 0.75rem;
+}
+
+.nex-section-desc {
+  font-size: 1.05rem;
+  color: var(--navy-600);
+  line-height: 1.6;
+}
+
+.nex-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 2rem;
+  margin-bottom: 4rem;
+}
+
+/* Comparison Table */
+.nex-comparison-table-wrap {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-xl);
+  padding: 2.5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.nex-table-heading {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin-bottom: 1.5rem;
+}
+
+.nex-table-scroll {
+  overflow-x: auto;
+}
+
+.nex-comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.nex-comparison-table th,
+.nex-comparison-table td {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--navy-100);
+  font-size: 0.95rem;
+}
+
+.nex-comparison-table th {
+  background: var(--navy-50);
+  color: var(--navy-900);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.nex-comparison-table td {
+  color: var(--navy-700);
+}
+
+.nex-comparison-table tbody tr:hover {
+  background: var(--navy-50);
+}
+
+.nex-badge-pill {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+  font-size: 0.775rem;
+  font-weight: 700;
+}
+
+.nex-badge-pill--green {
+  background: #ECFDF5;
+  color: #059669;
+  border: 1px solid #A7F3D0;
+}
+
+/* Interactive Calculators */
+.nex-calc-container {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 2.5rem;
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-xl);
+  padding: 2.5rem;
+  box-shadow: var(--shadow-card);
+}
+
+.nex-calc-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.nex-calc-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--navy-900);
+}
+
+.nex-calc-desc {
+  font-size: 0.925rem;
+  color: var(--navy-500);
+  margin-top: -1rem;
+}
+
+.nex-calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.nex-calc-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nex-calc-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.nex-calc-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--primary-600);
+}
+
+.nex-calc-slider {
+  width: 100%;
+  accent-color: var(--primary-500);
+  cursor: pointer;
+  height: 6px;
+}
+
+.nex-calc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.nex-calc-chip {
+  padding: 0.35rem 0.75rem;
+  background: var(--navy-50);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-full);
+  font-size: 0.775rem;
+  font-weight: 600;
+  color: var(--navy-700);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.nex-calc-chip:hover {
+  border-color: var(--primary-500);
+  color: var(--primary-500);
+}
+
+.nex-calc-chip--active {
+  background: var(--primary-50);
+  border-color: var(--primary-500);
+  color: var(--primary-600);
+}
+
+.nex-tenure-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 0.5rem;
+}
+
+.nex-tenure-btn {
+  padding: 0.65rem;
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--navy-700);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.nex-tenure-btn:hover {
+  border-color: var(--primary-500);
+}
+
+.nex-tenure-btn--active {
+  background: var(--primary-gradient);
+  color: var(--white);
+  border-color: transparent;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+}
+
+.nex-calc-checkbox-field {
+  padding: 0.75rem 0;
+}
+
+.nex-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--navy-800);
+  cursor: pointer;
+}
+
+.nex-checkbox-label input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary-500);
+}
+
+/* Calculation Result Card */
+.nex-result-card {
+  background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.nex-result-rate-badge {
+  padding: 0.65rem 1rem;
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  color: var(--primary-700);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.nex-rate-comp {
+  font-size: 0.75rem;
+  color: var(--navy-500);
+}
+
+.nex-result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nex-result-lbl {
+  font-size: 0.9rem;
+  color: var(--navy-600);
+}
+
+.nex-result-num {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.nex-result-num--green {
+  color: #059669;
+}
+
+.nex-result-num--primary {
+  color: var(--primary-600);
+}
+
+.nex-result-divider {
+  height: 1px;
+  background: var(--navy-200);
+  margin: 0.25rem 0;
+}
+
+.nex-result-row--total {
+  padding-top: 0.5rem;
+}
+
+.nex-total-lbl {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.nex-total-sub {
+  font-size: 0.775rem;
+  color: var(--navy-400);
+}
+
+.nex-total-val {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--primary-600);
+}
+
+.nex-result-actions {
+  margin-top: 0.5rem;
+}
+
+.nex-btn--full {
+  width: 100%;
+}
+
+.nex-calc-disclaimer {
+  font-size: 0.725rem;
+  color: var(--navy-400);
+  line-height: 1.4;
+  margin: 0;
+}
+
+/* Loan Types */
+.nex-loan-type-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+  justify-content: center;
+}
+
+.nex-loan-pill {
+  padding: 0.65rem 1.25rem;
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-full);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--navy-700);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.nex-loan-pill:hover {
+  border-color: var(--primary-500);
+}
+
+.nex-loan-pill--active {
+  background: var(--primary-gradient);
+  color: var(--white);
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.nex-emi-breakdown-bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+
+.nex-emi-bar--principal {
+  background: var(--primary-500);
+}
+
+.nex-emi-bar--interest {
+  background: #F59E0B;
+}
+
+.nex-emi-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--navy-500);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .nex-calc-container {
+    grid-template-columns: 1fr;
+    padding: 1.5rem;
+  }
+}
+
+.nex-products-page {
+  background: #f1f3f6;
+}
+
+.nex-prod-nav-bar {
+  top: 72px;
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom-color: #e1e5eb;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.045);
+  backdrop-filter: blur(14px);
+}
+
+.nex-prod-nav-bar__container {
+  max-width: 1240px;
+}
+
+.nex-prod-tab {
+  padding: 1.1rem 1.25rem;
+  color: #596579;
+}
+
+.nex-prod-tab:focus-visible,
+.nex-calc-chip:focus-visible,
+.nex-tenure-btn:focus-visible,
+.nex-loan-pill:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.28);
+  outline-offset: 2px;
+}
+
+.nex-products-content {
+  padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2rem);
+}
+
+.nex-products-container {
+  max-width: 1240px;
+}
+
+.nex-comparison-table-wrap,
+.nex-calc-container {
+  border-color: #e0e5ec;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.055);
+}
+
+.nex-prod-card {
+  border-color: #e0e5ec;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.055);
+}
+
+.nex-prod-card--featured {
+  background: linear-gradient(160deg, #fff 0%, #fff8f2 100%);
+}
+
+.nex-calc-container {
+  background: linear-gradient(145deg, #fff 0%, #fafbfc 100%);
+}
+
+@media (max-width: 640px) {
+  .nex-prod-tab {
+    padding: 0.95rem 1rem;
+    font-size: 0.88rem;
+  }
+
+  .nex-products-content {
+    padding-top: 2.25rem;
+  }
+
+  .nex-comparison-table-wrap {
+    padding: 1.35rem;
+  }
+}

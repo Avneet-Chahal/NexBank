@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import TopNavbar from "../../components/common/TopNavbar";
 import DataSourceBadge from "../Dashboard/components/DataSourceBadge";
 import { fetchTickets, createTicket } from "../../services/ticketService";
 import { fetchDashboardData, formatCurrency } from "../../services/dashboardService";
@@ -100,12 +99,6 @@ export function SupportTicketsPage({ user, onNavigate, onLogout }) {
 
   return (
     <div className="support-tickets-layout">
-      <TopNavbar
-        user={user}
-        activePage="support-tickets"
-        onNavigate={onNavigate}
-        onLogout={onLogout}
-      />
 
       <main className="support-tickets-main">
         {/* Header */}

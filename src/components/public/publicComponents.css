@@ -1,0 +1,761 @@
+/**
+ * NexBank – Shared Public Components CSS
+ * 
+ * Provides polished styling for:
+ * - PageHero & Breadcrumbs
+ * - ProductCard & ServiceCard
+ * - FAQAccordion & ContactForm
+ * - Buttons, Tags & Feedback States
+ */
+
+/* ==========================================================================
+   1. Breadcrumbs
+   ========================================================================== */
+.nex-breadcrumbs {
+  margin-bottom: 1.25rem;
+}
+
+.nex-breadcrumbs__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  list-style: none;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--navy-500);
+}
+
+.nex-breadcrumbs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nex-breadcrumbs__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--navy-500);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.nex-breadcrumbs__link:hover {
+  color: var(--primary-500);
+}
+
+.nex-breadcrumbs__separator {
+  color: var(--navy-300);
+}
+
+.nex-breadcrumbs__current {
+  color: var(--navy-800);
+  font-weight: 500;
+}
+
+/* ==========================================================================
+   2. PageHero
+   ========================================================================== */
+.nex-page-hero {
+  position: relative;
+  background: linear-gradient(180deg, #070D1B 0%, #0F172A 100%);
+  color: var(--white);
+  padding: 4.5rem 1.5rem 3.5rem;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nex-page-hero__glow {
+  position: absolute;
+  top: -100px;
+  right: -100px;
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.25) 0%, rgba(29, 78, 216, 0.05) 60%, transparent 80%);
+  pointer-events: none;
+  filter: blur(50px);
+}
+
+.nex-page-hero__container {
+  max-width: 1200px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 2;
+}
+
+.nex-page-hero .nex-breadcrumbs__link {
+  color: var(--navy-400);
+}
+
+.nex-page-hero .nex-breadcrumbs__link:hover {
+  color: var(--white);
+}
+
+.nex-page-hero .nex-breadcrumbs__separator {
+  color: var(--navy-600);
+}
+
+.nex-page-hero .nex-breadcrumbs__current {
+  color: var(--navy-200);
+}
+
+.nex-page-hero__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem;
+  background: rgba(37, 99, 235, 0.15);
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #60A5FA;
+  margin-bottom: 1rem;
+}
+
+.nex-page-hero__badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #2563EB;
+  box-shadow: 0 0 10px #2563EB;
+}
+
+.nex-page-hero__title {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--white);
+  letter-spacing: -0.02em;
+  margin-bottom: 1rem;
+}
+
+.nex-page-hero__subtitle {
+  font-size: clamp(1rem, 1.5vw, 1.15rem);
+  color: var(--navy-300);
+  line-height: 1.6;
+  max-width: 750px;
+}
+
+.nex-page-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+/* ==========================================================================
+   3. ProductCard
+   ========================================================================== */
+.nex-prod-card {
+  position: relative;
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  transition: all var(--transition-normal);
+  box-shadow: var(--shadow-sm);
+}
+
+.nex-prod-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-card);
+  border-color: var(--primary-500);
+}
+
+.nex-prod-card--featured {
+  border-color: var(--primary-500);
+  box-shadow: 0 12px 30px rgba(37, 99, 235, 0.12);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+}
+
+.nex-prod-card__tag {
+  position: absolute;
+  top: -12px;
+  right: 20px;
+  background: var(--primary-500);
+  color: var(--white);
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: var(--shadow-sm);
+}
+
+.nex-prod-card__header {
+  margin-bottom: 1rem;
+}
+
+.nex-prod-card__title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin-bottom: 0.5rem;
+}
+
+.nex-prod-card__highlight {
+  display: inline-block;
+  padding: 0.35rem 0.75rem;
+  background: var(--primary-50);
+  color: var(--primary-600);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.nex-prod-card__desc {
+  font-size: 0.95rem;
+  color: var(--navy-600);
+  line-height: 1.5;
+  margin-bottom: 1.5rem;
+}
+
+.nex-prod-card__features {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  flex: 1;
+}
+
+.nex-prod-card__feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--navy-700);
+}
+
+.nex-prod-card__eligibility {
+  padding: 0.75rem;
+  background: var(--navy-50);
+  border-radius: var(--radius-sm);
+  font-size: 0.825rem;
+  color: var(--navy-600);
+  margin-bottom: 1.5rem;
+  border-left: 3px solid var(--primary-500);
+}
+
+.nex-prod-card__eligibility-label {
+  font-weight: 600;
+  color: var(--navy-900);
+  margin-right: 0.35rem;
+}
+
+.nex-prod-card__footer {
+  margin-top: auto;
+}
+
+/* ==========================================================================
+   4. ServiceCard
+   ========================================================================== */
+.nex-service-card {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  transition: all var(--transition-normal);
+  box-shadow: var(--shadow-xs);
+}
+
+.nex-service-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--primary-500);
+  box-shadow: var(--shadow-card);
+}
+
+.nex-service-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+}
+
+.nex-service-card__icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-50);
+  color: var(--primary-500);
+  border-radius: var(--radius-md);
+}
+
+.nex-service-card__speed {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-full);
+  background: #ECFDF5;
+  color: #059669;
+  border: 1px solid #A7F3D0;
+}
+
+.nex-service-card__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin-bottom: 0.5rem;
+}
+
+.nex-service-card__desc {
+  font-size: 0.9rem;
+  color: var(--navy-600);
+  line-height: 1.5;
+  margin-bottom: 1.25rem;
+}
+
+.nex-service-card__cap-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  flex: 1;
+}
+
+.nex-service-card__cap-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--navy-700);
+}
+
+.nex-service-card__cap-bullet {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary-500);
+}
+
+.nex-service-card__action {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--navy-100);
+}
+
+.nex-service-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--primary-500);
+  text-decoration: none;
+  transition: gap var(--transition-fast);
+}
+
+.nex-service-card__link:hover {
+  gap: 0.55rem;
+  color: var(--primary-700);
+}
+
+/* ==========================================================================
+   5. FAQAccordion
+   ========================================================================== */
+.nex-faq-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.nex-faq-item {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.nex-faq-item:hover {
+  border-color: var(--navy-300);
+}
+
+.nex-faq-item--open {
+  border-color: var(--primary-500);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.06);
+}
+
+.nex-faq-item__trigger {
+  width: 100%;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-sans);
+}
+
+.nex-faq-item__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+}
+
+.nex-faq-item__cat-badge {
+  font-size: 0.725rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--navy-100);
+  color: var(--navy-700);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.nex-faq-item__question {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--navy-900);
+}
+
+.nex-faq-item__chevron {
+  color: var(--navy-400);
+  transition: transform var(--transition-normal);
+  flex-shrink: 0;
+  margin-left: 1rem;
+}
+
+.nex-faq-item--open .nex-faq-item__chevron {
+  transform: rotate(180deg);
+  color: var(--primary-500);
+}
+
+.nex-faq-item__content {
+  padding: 0 1.5rem 1.25rem;
+  border-top: 1px solid var(--navy-100);
+  animation: fadeIn 0.2s ease-out;
+}
+
+.nex-faq-item__answer {
+  padding-top: 1rem;
+  font-size: 0.95rem;
+  color: var(--navy-700);
+  line-height: 1.6;
+}
+
+.nex-faq-empty {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background: var(--white);
+  border: 1px dashed var(--navy-300);
+  border-radius: var(--radius-md);
+}
+
+.nex-faq-empty__icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.nex-faq-empty__title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin-bottom: 0.35rem;
+}
+
+.nex-faq-empty__desc {
+  font-size: 0.9rem;
+  color: var(--navy-500);
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+/* ==========================================================================
+   6. ContactForm
+   ========================================================================== */
+.nex-contact-form-wrap {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-xl);
+  padding: 2.5rem;
+  box-shadow: var(--shadow-card);
+}
+
+.nex-contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.nex-contact-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+.nex-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.nex-form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.nex-required {
+  color: var(--error-500);
+}
+
+.nex-optional {
+  font-weight: 400;
+  color: var(--navy-400);
+  font-size: 0.8rem;
+}
+
+.nex-form-input,
+.nex-form-select,
+.nex-form-textarea {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font-size: 0.95rem;
+  font-family: var(--font-sans);
+  color: var(--navy-900);
+  background-color: var(--white);
+  border: 1.5px solid var(--navy-200);
+  border-radius: var(--radius-md);
+  outline: none;
+  transition: all var(--transition-fast);
+}
+
+.nex-form-input:focus,
+.nex-form-select:focus,
+.nex-form-textarea:focus {
+  border-color: var(--primary-500);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.nex-form-input--error {
+  border-color: var(--error-500) !important;
+}
+
+.nex-form-error {
+  font-size: 0.8rem;
+  color: var(--error-600);
+  font-weight: 500;
+}
+
+.nex-contact-form__submit-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.nex-contact-form__note {
+  font-size: 0.825rem;
+  color: var(--navy-500);
+}
+
+.nex-contact-alert {
+  display: flex;
+  gap: 1rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1.5rem;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.nex-contact-alert--success {
+  background: var(--success-50);
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+}
+
+.nex-contact-alert--error {
+  background: var(--error-50);
+  border: 1px solid var(--error-100);
+  color: var(--error-600);
+}
+
+.nex-contact-alert__title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.nex-contact-alert__text {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 0.25rem;
+}
+
+.nex-contact-alert__ref {
+  font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   7. Reusable Button Utilities
+   ========================================================================== */
+.nex-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.925rem;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all var(--transition-fast);
+}
+
+.nex-btn--primary {
+  background: var(--primary-gradient);
+  color: var(--white);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.nex-btn--primary:hover {
+  background: var(--primary-hover-gradient);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+}
+
+.nex-btn--outline {
+  background: transparent;
+  border-color: var(--navy-300);
+  color: var(--navy-800);
+}
+
+.nex-btn--outline:hover {
+  border-color: var(--primary-500);
+  color: var(--primary-500);
+  background: var(--primary-50);
+}
+
+.nex-btn--lg {
+  padding: 0.85rem 1.75rem;
+  font-size: 1rem;
+}
+
+.nex-btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: var(--white);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 768px) {
+  .nex-contact-form__row {
+    grid-template-columns: 1fr;
+  }
+  .nex-contact-form-wrap {
+    padding: 1.5rem;
+  }
+}
+
+/* Shared public-page visual system */
+.nex-page-hero {
+  padding: clamp(3.5rem, 7vw, 5.75rem) clamp(1.25rem, 4vw, 3rem);
+  background:
+    radial-gradient(ellipse 52% 96% at 96% 0%, rgba(196, 94, 40, 0.26), transparent 76%),
+    linear-gradient(128deg, #09111f 0%, #111a2b 68%, #1b1919 100%);
+  border-bottom-color: rgba(37, 99, 235, 0.28);
+}
+
+.nex-page-hero__glow {
+  width: min(560px, 60vw);
+  height: min(560px, 60vw);
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.2) 0%, transparent 72%);
+  filter: blur(40px);
+}
+
+.nex-page-hero__container {
+  width: 100%;
+  max-width: 1240px;
+}
+
+.nex-page-hero__title {
+  max-width: 940px;
+  font-size: clamp(2.2rem, 4.5vw, 3.55rem);
+  letter-spacing: -0.045em;
+}
+
+.nex-page-hero__subtitle {
+  max-width: 780px;
+  line-height: 1.72;
+}
+
+.nex-page-hero__actions {
+  gap: 0.75rem;
+}
+
+.nex-page-hero .nex-btn--outline {
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+.nex-page-hero .nex-btn--outline:hover {
+  border-color: #60A5FA;
+  color: #fff;
+  background: rgba(37, 99, 235, 0.16);
+}
+
+.nex-prod-card,
+.nex-service-card,
+.nex-contact-form-wrap {
+  border-color: #e0e5ec;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.055);
+}
+
+.nex-prod-card:hover,
+.nex-service-card:hover {
+  box-shadow: 0 22px 44px rgba(15, 23, 42, 0.1);
+}
+
+.nex-btn:focus-visible,
+.nex-faq-item__trigger:focus-visible,
+.nex-form-input:focus-visible,
+.nex-form-select:focus-visible,
+.nex-form-textarea:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.3);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .nex-page-hero {
+    padding: 3rem 1rem 2.75rem;
+  }
+
+  .nex-page-hero__title {
+    font-size: clamp(2rem, 10vw, 2.75rem);
+  }
+
+  .nex-page-hero__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .nex-page-hero__actions .nex-btn {
+    width: 100%;
+  }
+}

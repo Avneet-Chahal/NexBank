@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
-import TopNavbar from "../../components/common/TopNavbar";
 import DataSourceBadge from "../Dashboard/components/DataSourceBadge";
 import {
   fetchGoals,
   createGoal,
   updateGoal,
   contributeToGoal,
+  createContributionReference,
   deleteGoal
 } from "../../services/savingsService";
 import { formatCurrency } from "../../services/dashboardService";
@@ -30,7 +30,6 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
   const [goalForm, setGoalForm] = useState({
     name: "",
     targetAmount: "",
-    savedAmount: "0",
     targetDate: "",
     category: "General"
   });
@@ -40,7 +39,8 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
   const [isContributeModalOpen, setIsContributeModalOpen] = useState(false);
   const [contributeTargetGoal, setContributeTargetGoal] = useState(null);
   const [contributeAmount, setContributeAmount] = useState("");
-  const [contributeAction, setContributeAction] = useState("deposit"); // 'deposit' | 'withdraw'
+  const [contributionReference, setContributionReference] = useState("");
+  const [isContributing, setIsContributing] = useState(false);
 
   useEffect(() => {
     loadGoals();
@@ -67,7 +67,6 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
     setGoalForm({
       name: "",
       targetAmount: "",
-      savedAmount: "0",
       targetDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
       category: "General"
     });
@@ -82,7 +81,6 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
     setGoalForm({
       name: goal.name,
       targetAmount: goal.targetAmount,
-      savedAmount: goal.savedAmount,
       targetDate: dateFormatted,
       category: goal.category || "General"
     });
@@ -117,7 +115,6 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
         await updateGoal(editingGoal.id || editingGoal._id, {
           name: goalForm.name,
           targetAmount: target,
-          savedAmount: Number(goalForm.savedAmount || 0),
           targetDate: goalForm.targetDate,
           category: goalForm.category
         });
@@ -125,7 +122,6 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
         await createGoal({
           name: goalForm.name,
           targetAmount: target,
-          savedAmount: Number(goalForm.savedAmount || 0),
           targetDate: goalForm.targetDate,
           category: goalForm.category
         });
@@ -145,7 +141,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
   const handleOpenContribute = (goal) => {
     setContributeTargetGoal(goal);
     setContributeAmount("");
-    setContributeAction("deposit");
+    setContributionReference(createContributionReference());
     setIsContributeModalOpen(true);
   };
 
@@ -153,20 +149,27 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
   const handleProcessContribution = async (e) => {
     e.preventDefault();
     const amt = Number(contributeAmount);
-    if (!amt || amt <= 0) {
-      alert("Please enter a valid amount.");
+    if (!Number.isFinite(amt) || amt <= 0 || isContributing) {
+      if (!Number.isFinite(amt) || amt <= 0) alert("Please enter a valid amount.");
       return;
     }
 
-    const delta = contributeAction === "withdraw" ? -amt : amt;
-
+    setIsContributing(true);
     try {
-      await contributeToGoal(contributeTargetGoal.id || contributeTargetGoal._id, delta);
+      await contributeToGoal(
+        contributeTargetGoal.id || contributeTargetGoal._id,
+        amt,
+        contributionReference
+      );
       window.dispatchEvent(new CustomEvent("nexbank_notification_updated"));
+      window.dispatchEvent(new CustomEvent("nexbank_transaction_updated"));
+      window.dispatchEvent(new CustomEvent("nexbank_goal_updated"));
       setIsContributeModalOpen(false);
       loadGoals();
     } catch (err) {
       alert("Contribution failed: " + err.message);
+    } finally {
+      setIsContributing(false);
     }
   };
 
@@ -219,13 +222,6 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
 
   return (
     <div className="goals-layout">
-      <TopNavbar
-        user={user}
-        activePage="savings"
-        onNavigate={onNavigate}
-        onLogout={onLogout}
-      />
-
       <main className="goals-main">
         {/* Header */}
         <div className="goals-header">
@@ -393,7 +389,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
                           className="goal-contribute-btn"
                           onClick={() => handleOpenContribute(goal)}
                         >
-                          Simulate Contribution
+                          Allocate Funds
                         </button>
                         <div className="goal-secondary-actions">
                           <button
@@ -505,19 +501,6 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Initial Saved Amount (INR)</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    placeholder="e.g. 25000"
-                    min="0"
-                    step="100"
-                    value={goalForm.savedAmount}
-                    onChange={(e) => setGoalForm({ ...goalForm, savedAmount: e.target.value })}
-                  />
-                </div>
-
-                <div className="form-group">
                   <label className="form-label">Target Completion Date</label>
                   <input
                     type="date"
@@ -548,7 +531,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
               <div className="modal-header">
                 <div>
                   <span className="modal-badge">CAPITAL ALLOCATION</span>
-                  <h3 className="modal-title">Simulate Contribution</h3>
+                  <h3 className="modal-title">Allocate to Goal</h3>
                   <p className="modal-subtitle">
                     Target: {contributeTargetGoal.name}
                   </p>
@@ -569,27 +552,10 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
                   <line x1="12" y1="16" x2="12" y2="12" />
                   <line x1="12" y1="8" x2="12.01" y2="8" />
                 </svg>
-                <span><strong>Academic Simulation:</strong> This simulates a balance contribution towards your educational project goal. No real monetary transactions take place.</span>
+                <span><strong>Internal allocation:</strong> Funds move from your available account balance to this goal. This is not a purchase and does not reduce your total wealth.</span>
               </div>
 
               <form onSubmit={handleProcessContribution}>
-                <div className="contribute-action-toggle">
-                  <button
-                    type="button"
-                    className={`contribute-toggle-btn ${contributeAction === "deposit" ? "contribute-toggle-btn--active" : ""}`}
-                    onClick={() => setContributeAction("deposit")}
-                  >
-                    + Add Funds
-                  </button>
-                  <button
-                    type="button"
-                    className={`contribute-toggle-btn ${contributeAction === "withdraw" ? "contribute-toggle-btn--active" : ""}`}
-                    onClick={() => setContributeAction("withdraw")}
-                  >
-                    - Withdraw Funds
-                  </button>
-                </div>
-
                 {/* Quick Presets */}
                 <div className="contribute-presets-row">
                   {[1000, 2500, 5000, 10000].map((preset) => (
@@ -606,14 +572,14 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
 
                 <div className="form-group">
                   <label className="form-label">
-                    {contributeAction === "deposit" ? "Amount to Add (INR)" : "Amount to Withdraw (INR)"}
+                    Amount to Allocate (INR)
                   </label>
                   <input
                     type="number"
                     className="form-input"
                     placeholder="e.g. 5000"
-                    min="100"
-                    step="100"
+                    min="0.01"
+                    step="0.01"
                     value={contributeAmount}
                     onChange={(e) => setContributeAmount(e.target.value)}
                     required
@@ -626,11 +592,12 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
                     type="button"
                     className="btn-secondary"
                     onClick={() => setIsContributeModalOpen(false)}
+                    disabled={isContributing}
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="btn-primary">
-                    {contributeAction === "deposit" ? "Confirm Simulated Deposit" : "Confirm Simulated Withdrawal"}
+                  <button type="submit" className="btn-primary" disabled={isContributing}>
+                    {isContributing ? "Allocating..." : "Confirm Allocation"}
                   </button>
                 </div>
               </form>

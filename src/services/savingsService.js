@@ -1,7 +1,7 @@
 /**
  * @file savingsService.js
  * @description Enterprise savings goal management service for NexBank.
- * 
+ *
  * Architecture & Data Flow:
  * - Primary Layer: Express REST API (/api/goals) backed by MongoDB Atlas.
  * - Resilience Layer: LocalStorage fallback for offline demonstration and resilience.
@@ -18,6 +18,21 @@ export const DEFAULT_SAVINGS_CURRENCY = "INR";
 
 /** Milestone window in days for automated deadline reminders */
 export const SAVINGS_REMINDER_WINDOW_DAYS = 10;
+
+export function createContributionReference() {
+  if (!globalThis.crypto?.randomUUID) {
+    throw new Error("Secure contribution references are unavailable in this browser.");
+  }
+  return `goal-contribution-${globalThis.crypto.randomUUID()}`;
+}
+
+export function normalizeContributionAmount(amount) {
+  const contributionAmount = Number(amount);
+  if (!Number.isFinite(contributionAmount) || contributionAmount <= 0) {
+    throw new Error("Contribution amount must be greater than zero.");
+  }
+  return contributionAmount;
+}
 
 /**
  * @typedef {Object} SavingsGoal
@@ -40,7 +55,7 @@ export const SAVINGS_REMINDER_WINDOW_DAYS = 10;
 
 /**
  * Computes progress percentage and remaining balance for a savings target
- * 
+ *
  * @param {number} savedAmount - Current saved funds
  * @param {number} targetAmount - Target monetary threshold
  * @returns {SavingsGoalProgress} Computed progress metrics
@@ -62,7 +77,7 @@ export function calculateGoalProgress(savedAmount, targetAmount) {
 
 /**
  * Formats a goal deadline into localized readable string
- * 
+ *
  * @param {string|Date} targetDate - Date string or instance
  * @returns {string} Localized date string (e.g. "Dec 31, 2026")
  */
@@ -123,7 +138,7 @@ function saveLocalGoals(goals) {
 
 /**
  * Fetch savings goals from Express backend or offline fallback
- * 
+ *
  * @returns {Promise<{ goals: Array<SavingsGoal>, source: string }>} Resolves with list of goals and data source
  */
 export async function fetchGoals() {
@@ -153,11 +168,10 @@ export async function fetchGoals() {
 
 /**
  * Create a new savings goal via backend REST API
- * 
+ *
  * @param {object} goalData
  * @param {string} goalData.name - Title of the savings goal
  * @param {number|string} goalData.targetAmount - Target savings balance
- * @param {number|string} [goalData.savedAmount=0] - Initial saved balance
  * @param {string} goalData.targetDate - Target completion deadline
  * @param {string} [goalData.category='General'] - Savings category
  * @returns {Promise<SavingsGoal>} Created savings goal record
@@ -195,7 +209,7 @@ export async function createGoal(goalData) {
 
 /**
  * Edit an existing savings goal
- * 
+ *
  * @param {string} id - Goal ID or MongoDB ObjectId
  * @param {Partial<SavingsGoal>} updates - Fields to modify
  * @returns {Promise<SavingsGoal>} Updated goal record
@@ -232,17 +246,19 @@ export async function updateGoal(id, updates) {
 }
 
 /**
- * Process monetary contribution towards a goal
- * 
- * @param {string} id - Goal ID or MongoDB ObjectId
- * @param {number|string} amount - Monetary contribution delta to credit
- * @returns {Promise<SavingsGoal>} Updated goal record with new balance
- * @throws {Error} When user is unauthenticated or operation fails
+ * Process contribution towards a goal
  */
-export async function contributeToGoal(id, amount) {
+export async function contributeToGoal(id, amount, reference) {
   const token = getAuthToken();
   if (!token) {
     throw new Error("Authentication session expired or not found. Please sign in to contribute to goals.");
+  }
+  const contributionAmount = normalizeContributionAmount(amount);
+  if (typeof reference !== "string" || !reference.trim()) {
+    throw new Error("A unique contribution reference is required.");
+  }
+  if (typeof reference !== "string" || !reference.trim()) {
+    throw new Error("A unique contribution reference is required.");
   }
 
   const headers = {
@@ -254,7 +270,7 @@ export async function contributeToGoal(id, amount) {
   const response = await fetch(`http://localhost:5000/api/goals/${id}/contribute`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ amount })
+    body: JSON.stringify({ amount: contributionAmount, reference })
   });
 
   const resJson = await response.json().catch(() => ({}));
@@ -271,7 +287,7 @@ export async function contributeToGoal(id, amount) {
 
 /**
  * Delete a goal by its identifier
- * 
+ *
  * @param {string} id - Goal ID or MongoDB ObjectId
  * @returns {Promise<boolean>} True upon successful deletion
  * @throws {Error} When user is unauthenticated or deletion fails

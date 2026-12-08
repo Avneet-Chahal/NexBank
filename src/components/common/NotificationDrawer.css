@@ -75,7 +75,7 @@
   font-weight: 800;
   padding: 3px 10px;
   border-radius: var(--radius-full);
-  box-shadow: 0 2px 8px rgba(0, 82, 255, 0.35);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
   letter-spacing: 0.02em;
 }
 
@@ -268,8 +268,8 @@
 
 .notif-item--unread {
   background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%);
-  border-color: #93C5FD;
-  box-shadow: 0 2px 10px rgba(0, 82, 255, 0.08);
+  border-color: #60A5FA;
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
 }
 
 .notif-item__icon {
@@ -288,6 +288,12 @@
   border: 1px solid rgba(16, 185, 129, 0.2);
 }
 
+.notif-item__icon--transaction {
+  background-color: #F0FDF4;
+  color: #16A34A;
+  border: 1px solid rgba(22, 163, 74, 0.25);
+}
+
 .notif-item__icon--budget_warning {
   background-color: #FFFBEB;
   color: #D97706;
@@ -296,14 +302,20 @@
 
 .notif-item__icon--bill_reminder {
   background-color: #EFF6FF;
-  color: #2563EB;
-  border: 1px solid rgba(0, 82, 255, 0.2);
+  color: #1D4ED8;
+  border: 1px solid rgba(37, 99, 235, 0.2);
 }
 
 .notif-item__icon--security {
   background-color: #EEF2FF;
-  color: #4F46E5;
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  color: #1D4ED8;
+  border: 1px solid rgba(37, 99, 235, 0.2);
+}
+
+.notif-item__icon--goal_reminder {
+  background-color: #F5F3FF;
+  color: #7C3AED;
+  border: 1px solid rgba(139, 92, 246, 0.25);
 }
 
 .notif-item__icon--goal_reminder {

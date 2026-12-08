@@ -1,0 +1,399 @@
+/**
+ * NexBank – Security Page Styling
+ */
+
+.nex-security-page {
+  background-color: #f1f3f6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.nex-security-content {
+  flex: 1;
+  padding: 4rem 1.5rem;
+}
+
+.nex-security-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* Creed Warning Banner */
+.nex-creed-banner {
+  display: flex;
+  gap: 1.5rem;
+  padding: 2rem;
+  background: #FFFBEB;
+  border: 1.5px solid #FCD34D;
+  border-radius: var(--radius-xl);
+  margin-bottom: 4rem;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.08);
+}
+
+.nex-creed-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #FEF3C7;
+  color: #D97706;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nex-creed-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #92400E;
+  margin-bottom: 0.4rem;
+}
+
+.nex-creed-text {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #78350F;
+  margin: 0;
+}
+
+/* Architecture Pillars */
+.nex-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.75rem;
+  margin-bottom: 5rem;
+}
+
+.nex-pillar-card {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-normal);
+}
+
+.nex-pillar-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--primary-500);
+  box-shadow: var(--shadow-card);
+}
+
+.nex-pillar-icon {
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-50);
+  color: var(--primary-500);
+  border-radius: var(--radius-md);
+  margin-bottom: 1.25rem;
+}
+
+.nex-pillar-sub {
+  display: block;
+  font-size: 0.775rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--primary-600);
+  letter-spacing: 0.05em;
+  margin-bottom: 0.35rem;
+}
+
+.nex-pillar-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  margin-bottom: 0.75rem;
+}
+
+.nex-pillar-desc {
+  font-size: 0.9rem;
+  color: var(--navy-600);
+  line-height: 1.6;
+}
+
+/* 6 Golden Rules */
+.nex-rules-section {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-xl);
+  padding: 4rem 3rem;
+  margin-bottom: 5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.nex-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2rem;
+}
+
+.nex-rule-card {
+  padding: 1.75rem;
+  background: var(--navy-50);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  position: relative;
+}
+
+.nex-rule-num {
+  font-size: 2.25rem;
+  font-weight: 900;
+  color: #CBD5E1;
+  line-height: 1;
+  margin-bottom: 0.75rem;
+  display: block;
+}
+
+.nex-rule-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin-bottom: 0.5rem;
+}
+
+.nex-rule-desc {
+  font-size: 0.9rem;
+  color: var(--navy-600);
+  line-height: 1.5;
+}
+
+/* Phishing Comparison Boxes */
+.nex-phishing-guide {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-xl);
+  padding: 3rem;
+  margin-bottom: 5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.nex-phishing-header {
+  margin-bottom: 2rem;
+}
+
+.nex-phishing-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  margin-bottom: 0.5rem;
+}
+
+.nex-phishing-desc {
+  font-size: 0.95rem;
+  color: var(--navy-600);
+  line-height: 1.6;
+}
+
+.nex-comparison-boxes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+}
+
+.nex-comp-box {
+  padding: 1.75rem;
+  border-radius: var(--radius-lg);
+  border: 1.5px solid;
+}
+
+.nex-comp-box--bad {
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+
+.nex-comp-box--good {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+}
+
+.nex-comp-box-tag {
+  font-weight: 800;
+  font-size: 0.95rem;
+  margin-bottom: 1rem;
+}
+
+.nex-comp-box--bad .nex-comp-box-tag {
+  color: #DC2626;
+}
+
+.nex-comp-box--good .nex-comp-box-tag {
+  color: #059669;
+}
+
+.nex-comp-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.nex-comp-box--bad .nex-comp-list {
+  color: #991B1B;
+}
+
+.nex-comp-box--good .nex-comp-list {
+  color: #065F46;
+}
+
+.nex-comp-list code {
+  background: rgba(0, 0, 0, 0.05);
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+/* Emergency Report Card */
+.nex-report-card {
+  background: linear-gradient(135deg, #070D1B 0%, #1E293B 100%);
+  color: var(--white);
+  border-radius: var(--radius-xl);
+  padding: 3.5rem;
+  margin-bottom: 2rem;
+  box-shadow: var(--shadow-xl);
+  position: relative;
+  overflow: hidden;
+}
+
+.nex-report-badge {
+  display: inline-block;
+  padding: 0.35rem 0.85rem;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #FCA5A5;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: var(--radius-full);
+  margin-bottom: 1rem;
+}
+
+.nex-report-title {
+  font-size: clamp(1.6rem, 2.5vw, 2.2rem);
+  font-weight: 800;
+  margin-bottom: 0.75rem;
+  color: var(--white);
+}
+
+.nex-report-desc {
+  font-size: 1.05rem;
+  color: var(--navy-300);
+  line-height: 1.6;
+  max-width: 700px;
+  margin-bottom: 2rem;
+}
+
+.nex-report-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.nex-report-step {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.nex-report-step strong {
+  font-size: 0.95rem;
+  color: #60A5FA;
+}
+
+.nex-report-step span {
+  font-size: 0.85rem;
+  color: var(--navy-300);
+  line-height: 1.4;
+}
+
+.nex-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.nex-security-disclaimer {
+  font-size: 0.8rem;
+  color: var(--navy-400);
+  text-align: center;
+  line-height: 1.5;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .nex-creed-banner {
+    flex-direction: column;
+  }
+  .nex-comparison-boxes {
+    grid-template-columns: 1fr;
+  }
+  .nex-rules-section,
+  .nex-phishing-guide,
+  .nex-report-card {
+    padding: 2rem 1.5rem;
+  }
+}
+
+.nex-security-content {
+  padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2rem);
+}
+
+.nex-security-container {
+  max-width: 1240px;
+}
+
+.nex-creed-banner {
+  background: #fff8ec;
+  border-color: #f2d9a8;
+  box-shadow: 0 12px 30px rgba(114, 75, 18, 0.06);
+}
+
+.nex-rules-section,
+.nex-phishing-guide {
+  border-color: #e0e5ec;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.055);
+}
+
+.nex-rule-card {
+  background: #f6f7f9;
+  border-color: #e2e6ec;
+}
+
+.nex-report-card {
+  background:
+    radial-gradient(ellipse 70% 110% at 100% 0%, rgba(196, 94, 40, 0.24), transparent 74%),
+    linear-gradient(130deg, #0b1424 0%, #172033 100%);
+}
+
+.nex-security-disclaimer {
+  max-width: 1040px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .nex-security-content {
+    padding: 2.25rem 1rem;
+  }
+
+  .nex-rules-section,
+  .nex-phishing-guide,
+  .nex-report-card {
+    padding: 1.5rem;
+  }
+
+  .nex-creed-banner {
+    padding: 1.35rem;
+  }
+}

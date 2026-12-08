@@ -1,15 +1,24 @@
 import React, { useState, useEffect, useMemo } from "react";
-import TopNavbar from "../../components/common/TopNavbar";
+import { useSearchParams } from "react-router-dom";
 import DataSourceBadge from "../Dashboard/components/DataSourceBadge";
 import { fetchDashboardData, formatCurrency } from "../../services/dashboardService";
+import { fetchAccounts, downloadPdfStatement } from "../../services/accountService";
 import { getAuthToken } from "../../services/authService";
 import "./Statements.css";
 
 export function StatementsPage({ user, onNavigate, onLogout }) {
+  const [searchParams] = useSearchParams();
+  const urlAccountId = searchParams.get("accountId") || "all";
+
+  const [accounts, setAccounts] = useState([]);
+  const [selectedAccountId, setSelectedAccountId] = useState(urlAccountId);
+
   const [transactions, setTransactions] = useState([]);
   const [dataSource, setDataSource] = useState("Loading...");
   const [isLoading, setIsLoading] = useState(true);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [error, setError] = useState(null);
+  const [toastMessage, setToastMessage] = useState("");
 
   // Filters
   const [datePreset, setDatePreset] = useState("all");
@@ -21,22 +30,43 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
   const [receiptTx, setReceiptTx] = useState(null);
 
   useEffect(() => {
-    loadTransactions();
+    loadInitialData();
   }, []);
 
-  const loadTransactions = async () => {
+  useEffect(() => {
+    window.addEventListener("nexbank_transaction_updated", loadInitialData);
+    return () => window.removeEventListener("nexbank_transaction_updated", loadInitialData);
+  }, []);
+
+  useEffect(() => {
+    if (urlAccountId) {
+      setSelectedAccountId(urlAccountId);
+    }
+  }, [urlAccountId]);
+
+  const loadInitialData = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetchDashboardData();
-      setTransactions(res.transactions || []);
-      setDataSource(res.source || "Demo Store");
+      const [dashRes, accsRes] = await Promise.all([
+        fetchDashboardData(),
+        fetchAccounts()
+      ]);
+
+      setTransactions(dashRes.transactions || []);
+      setDataSource(dashRes.source || "Database");
+      setAccounts(accsRes.accounts || []);
     } catch (err) {
-      console.error("Failed to load statement transactions:", err);
+      console.error("Failed to load statement data:", err);
       setError("Unable to load transactions for statement generation.");
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(""), 4000);
   };
 
   // Preset handlers
@@ -62,14 +92,35 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
     }
   };
 
-  // Filtered transactions
+  // Find currently active account object
+  const currentAccount = useMemo(() => {
+    if (!selectedAccountId || selectedAccountId === "all") return null;
+    return accounts.find(
+      (a) =>
+        a._id === selectedAccountId ||
+        a.id === selectedAccountId ||
+        a.accountNumber === selectedAccountId
+    );
+  }, [accounts, selectedAccountId]);
+
+  // Filtered transactions for active account and date/type filters
   const filteredTransactions = useMemo(() => {
     let list = [...transactions];
 
+    // 1. Account Filter
+    if (currentAccount && currentAccount.accountNumber) {
+      list = list.filter((t) => {
+        if (!t.accountNumber) return true; // Legacy transactions match primary
+        return t.accountNumber === currentAccount.accountNumber;
+      });
+    }
+
+    // 2. Type Filter
     if (typeFilter !== "all") {
       list = list.filter((t) => t.type && t.type.toLowerCase() === typeFilter.toLowerCase());
     }
 
+    // 3. Date Filter
     if (startDate || endDate) {
       const startTs = startDate ? new Date(startDate).getTime() : null;
       const endTs = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
@@ -84,13 +135,13 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
     }
 
     return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [transactions, typeFilter, startDate, endDate]);
+  }, [transactions, currentAccount, typeFilter, startDate, endDate]);
 
-  // Aggregate metrics
+  // Authoritative Ledger Calculations
   const totalCredits = useMemo(
     () =>
       filteredTransactions
-        .filter((t) => t.type === "income")
+        .filter((t) => t.type === "income" && t.status !== "Cancelled")
         .reduce((sum, t) => sum + Number(t.amount || 0), 0),
     [filteredTransactions]
   );
@@ -98,19 +149,79 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
   const totalDebits = useMemo(
     () =>
       filteredTransactions
-        .filter((t) => t.type === "expense")
+        .filter((t) => t.type === "expense" && t.status !== "Cancelled")
         .reduce((sum, t) => sum + Number(t.amount || 0), 0),
     [filteredTransactions]
   );
 
-  const baseBalance = user?.balance || 84250.75;
-  const netStatementChange = totalCredits - totalDebits;
+  const baseAccountBalance = currentAccount
+    ? Number(currentAccount.balance || 0)
+    : Number(user?.balance || 84250.75);
 
-  // CSV Export with Node.js Stream Backend support + resilient client fallback
+  // Compute opening balance before startDate
+  const openingBalance = useMemo(() => {
+    if (!startDate) return baseAccountBalance;
+
+    const startTs = new Date(startDate).getTime();
+    let priorList = transactions.filter((t) => {
+      if (!t.date) return false;
+      return new Date(t.date).getTime() < startTs;
+    });
+
+    if (currentAccount && currentAccount.accountNumber) {
+      priorList = priorList.filter((t) => !t.accountNumber || t.accountNumber === currentAccount.accountNumber);
+    }
+
+    const priorIncome = priorList
+      .filter((t) => t.type === "income" && t.status !== "Cancelled")
+      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+    const priorExpense = priorList
+      .filter((t) => t.type === "expense" && t.status !== "Cancelled")
+      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+    return Math.max(0, baseAccountBalance + priorIncome - priorExpense);
+  }, [startDate, transactions, currentAccount, baseAccountBalance]);
+
+  const closingBalance = Math.max(0, openingBalance + totalCredits - totalDebits);
+  const periodStartLabel = startDate
+    ? new Date(`${startDate}T00:00:00`).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      })
+    : currentAccount?.createdAt
+    ? new Date(currentAccount.createdAt).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      })
+    : "All available history";
+  const statementPeriodLabel = `${startDate || "All records"} – ${endDate || "Today"}`;
+
+  // PDF Statement Download Handler
+  const handleDownloadPDF = async () => {
+    setIsDownloadingPdf(true);
+    try {
+      const targetAccId = currentAccount?._id || currentAccount?.accountNumber || accounts[0]?._id || "NB8577145";
+      await downloadPdfStatement(targetAccId, {
+        from: startDate,
+        to: endDate,
+        type: typeFilter !== "all" ? typeFilter : undefined
+      });
+      showToast("PDF Statement downloaded successfully.");
+    } catch (err) {
+      console.warn("PDF stream download fallback: printing window:", err);
+      window.print();
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  // CSV Export with Node.js Stream Backend support + client fallback
   const handleExportCSV = async () => {
     const token = getAuthToken();
 
-    // 1. Try server streaming endpoint
     if (token) {
       try {
         const queryParams = new URLSearchParams();
@@ -139,7 +250,7 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
       }
     }
 
-    // 2. Client-side fallback generator
+    // Client-side fallback generator
     const escapeCsv = (str) => `"${String(str || "").replace(/"/g, '""')}"`;
     const rows = [
       ["Transaction ID", "Date", "Description", "Category", "Type", "Amount (INR)", "Status"]
@@ -175,112 +286,124 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
 
   return (
     <div className="statements-layout">
-      <TopNavbar
-        user={user}
-        activePage="statements"
-        onNavigate={onNavigate}
-        onLogout={onLogout}
-      />
-
       <main className="statements-main">
+        {toastMessage && (
+          <div className="accounts-toast" role="alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="18" height="18">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            <span>{toastMessage}</span>
+          </div>
+        )}
+
         {/* Header */}
         <div className="statements-header">
           <div>
             <h1 className="statements-header__title">Account Statements</h1>
             <p className="statements-header__subtitle">
-              Inspect verified transaction ledgers, export streaming CSV records, or generate official digital receipts.
+              View, filter and download your account statements.
             </p>
           </div>
 
           <div className="statements-header__actions">
-            <DataSourceBadge source={dataSource} />
+            <div className="statements-source">
+              <DataSourceBadge source={dataSource} />
+            </div>
+
+            <button
+              type="button"
+              className="statement-action-btn statement-action-btn--primary"
+              onClick={handleDownloadPDF}
+              disabled={isDownloadingPdf}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>{isDownloadingPdf ? "Generating..." : "Download PDF"}</span>
+            </button>
+
             <button
               type="button"
               className="statement-action-btn statement-action-btn--secondary"
               onClick={handleExportCSV}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
-                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
               </svg>
               <span>Export CSV</span>
             </button>
 
             <button
               type="button"
-              className="statement-action-btn statement-action-btn--primary"
+              className="statement-action-btn statement-action-btn--secondary"
               onClick={handlePrintStatement}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
                 <polyline points="6 9 6 2 18 2 18 9" />
-                <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
                 <rect x="6" y="14" width="12" height="8" />
               </svg>
-              <span>Print Statement</span>
+              <span>Print</span>
             </button>
           </div>
         </div>
 
         {/* Filter Toolbar Card */}
         <section className="statement-filter-card">
-          <div className="statement-filter-row">
-            {/* Quick presets */}
-            <div className="preset-pills">
-              <button
-                type="button"
-                className={`type-pill-btn ${datePreset === "all" ? "type-pill-btn--active" : ""}`}
-                onClick={() => handlePresetChange("all")}
+          <div className="statement-filter-row statement-filter-row--controls">
+            {/* Account Selector */}
+            <div className="account-selector-wrap">
+              <label className="filter-label" htmlFor="acc-filter-select">Account</label>
+              <select
+                id="acc-filter-select"
+                className="account-select-dropdown"
+                value={selectedAccountId}
+                onChange={(e) => setSelectedAccountId(e.target.value)}
               >
-                All Records
-              </button>
-              <button
-                type="button"
-                className={`type-pill-btn ${datePreset === "month" ? "type-pill-btn--active" : ""}`}
-                onClick={() => handlePresetChange("month")}
-              >
-                This Month
-              </button>
-              <button
-                type="button"
-                className={`type-pill-btn ${datePreset === "30days" ? "type-pill-btn--active" : ""}`}
-                onClick={() => handlePresetChange("30days")}
-              >
-                Last 30 Days
-              </button>
-              <button
-                type="button"
-                className={`type-pill-btn ${datePreset === "90days" ? "type-pill-btn--active" : ""}`}
-                onClick={() => handlePresetChange("90days")}
-              >
-                Last 90 Days
-              </button>
+                <option value="all">All Accounts (Consolidated)</option>
+                {accounts.map((acc) => (
+                  <option key={acc._id || acc.accountNumber} value={acc._id || acc.accountNumber}>
+                    {acc.accountNumber} - {acc.nickname || acc.accountType} {acc.isPrimary ? "(Primary)" : ""}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            {/* Date Pickers & Type */}
             <div className="date-inputs-wrap">
-              <input
-                type="date"
-                className="filter-date-input"
-                value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  setDatePreset("custom");
-                }}
-                aria-label="Statement start date"
-              />
-              <span className="date-separator">to</span>
-              <input
-                type="date"
-                className="filter-date-input"
-                value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
-                  setDatePreset("custom");
-                }}
-                aria-label="Statement end date"
-              />
+              <label className="statement-filter-control">
+                <span className="filter-label">From date</span>
+                <input
+                  type="date"
+                  className="filter-date-input"
+                  value={startDate}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    setDatePreset("custom");
+                  }}
+                  aria-label="Statement start date"
+                />
+              </label>
+              <label className="statement-filter-control">
+                <span className="filter-label">To date</span>
+                <input
+                  type="date"
+                  className="filter-date-input"
+                  value={endDate}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    setDatePreset("custom");
+                  }}
+                  aria-label="Statement end date"
+                />
+              </label>
+            </div>
 
+            <label className="statement-filter-control statement-cashflow-control">
+              <span className="filter-label">Cashflow type</span>
               <select
                 className="transactions-sort-select"
                 value={typeFilter}
@@ -288,213 +411,290 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
                 aria-label="Filter transaction flow"
               >
                 <option value="all">All Cashflow</option>
-                <option value="income">Credits Only</option>
-                <option value="expense">Debits Only</option>
+                <option value="income">Credits Only (+)</option>
+                <option value="expense">Debits Only (-)</option>
               </select>
+            </label>
+          </div>
+
+          <div className="statement-preset-row" aria-label="Quick date ranges">
+            <span className="filter-label">Quick range</span>
+            <div className="preset-pills">
+              <button
+                type="button"
+                className={`type-pill-btn ${datePreset === "all" ? "type-pill-btn--active" : ""}`}
+                onClick={() => handlePresetChange("all")}
+                aria-pressed={datePreset === "all"}
+              >
+                All Records
+              </button>
+              <button
+                type="button"
+                className={`type-pill-btn ${datePreset === "month" ? "type-pill-btn--active" : ""}`}
+                onClick={() => handlePresetChange("month")}
+                aria-pressed={datePreset === "month"}
+              >
+                This Month
+              </button>
+              <button
+                type="button"
+                className={`type-pill-btn ${datePreset === "30days" ? "type-pill-btn--active" : ""}`}
+                onClick={() => handlePresetChange("30days")}
+                aria-pressed={datePreset === "30days"}
+              >
+                30 Days
+              </button>
+              <button
+                type="button"
+                className={`type-pill-btn ${datePreset === "90days" ? "type-pill-btn--active" : ""}`}
+                onClick={() => handlePresetChange("90days")}
+                aria-pressed={datePreset === "90days"}
+              >
+                90 Days
+              </button>
             </div>
           </div>
         </section>
 
-        {/* Loading / Error States */}
-        {isLoading && (
-          <div className="dashboard-loading">
-            <div className="dashboard-loading__spinner" />
-            <h2>Compiling verified account statement...</h2>
-          </div>
-        )}
-
-        {!isLoading && error && (
-          <div className="dashboard-error-card">
-            <h2>Error Compiling Statement</h2>
-            <p>{error}</p>
-            <button type="button" className="dashboard-retry-btn" onClick={loadTransactions}>
-              Retry
-            </button>
-          </div>
-        )}
-
-        {/* Printable Official Statement Document */}
-        {!isLoading && !error && (
-          <div className="statement-doc-card">
-            {/* Bank Header */}
-            <div className="statement-doc-header">
-              <div>
-                <h2 className="statement-doc-title">NexBank Digital Banking</h2>
-                <p className="statement-doc-meta">
-                  Official Periodic Account Statement &bull; Academic Portfolio Prototype
-                </p>
-                <p className="statement-doc-meta">
-                  Statement Period: {startDate || "Beginning of Ledger"} to {endDate || "Present"}
-                </p>
-              </div>
-
-              <div className="statement-doc-customer">
-                <strong className="statement-customer-name">{user?.name || "Demo Customer"}</strong>
-                <p className="statement-doc-meta">Account: {user?.accountNumber || "NB8577145"}</p>
-                <p className="statement-doc-meta">{user?.accountType || "Savings Account"}</p>
-              </div>
-            </div>
-
-            {/* Financial Summary Bar */}
-            <div className="statement-summary-bar">
-              <div className="summary-bar-stat">
-                <label>Opening / Base Ledger</label>
-                <span>{formatCurrency(baseBalance)}</span>
-              </div>
-              <div className="summary-bar-stat">
-                <label>Total Credits (+)</label>
-                <span className="text-success">+{formatCurrency(totalCredits)}</span>
-              </div>
-              <div className="summary-bar-stat">
-                <label>Total Debits (-)</label>
-                <span className="text-error">-{formatCurrency(totalDebits)}</span>
-              </div>
-              <div className="summary-bar-stat">
-                <label>Net Period Impact</label>
-                <span className={netStatementChange >= 0 ? "text-success" : "text-error"}>
-                  {netStatementChange >= 0 ? "+" : ""}{formatCurrency(netStatementChange)}
-                </span>
-              </div>
-            </div>
-
-            {/* Transaction Ledger Table */}
-            <div className="statement-table-wrap">
-              {filteredTransactions.length > 0 ? (
-                <table className="statement-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Reference ID</th>
-                      <th>Description</th>
-                      <th>Category</th>
-                      <th>Type</th>
-                      <th>Amount (INR)</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredTransactions.map((tx) => {
-                      const isIncome = tx.type === "income";
-                      return (
-                        <tr key={tx.id || tx.transactionId}>
-                          <td className="statement-td-date">{tx.date}</td>
-                          <td className="statement-td-mono">
-                            {tx.transactionId || tx.id}
-                          </td>
-                          <td className="statement-td-desc">{tx.title}</td>
-                          <td className="statement-td-category">{tx.category}</td>
-                          <td>
-                            <span className={`statement-badge statement-badge--${isIncome ? "credit" : "debit"}`}>
-                              {isIncome ? "CREDIT" : "DEBIT"}
-                            </span>
-                          </td>
-                          <td className={`statement-td-amount ${isIncome ? "statement-td-amount--income" : "statement-td-amount--expense"}`}>
-                            {isIncome ? "+" : "-"} {formatCurrency(tx.amount)}
-                          </td>
-                          <td>
-                            <span className="statement-status-pill">
-                              <span className="statement-status-dot" />
-                              {tx.status || "Completed"}
-                            </span>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="view-receipt-link"
-                              onClick={() => setReceiptTx(tx)}
-                            >
-                              Receipt &rarr;
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              ) : (
-                <div className="chart-empty-state">
-                  <p>No transactions match the selected statement date range.</p>
-                </div>
-              )}
-            </div>
-
-            {/* Statement Verification Footer */}
-            <div className="statement-doc-footer">
-              <span className="statement-verification-tag">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        {/* 4 Statement Metric Cards: Opening, Credits, Debits, Closing Balance */}
+        <section className="statement-summary-grid">
+          <div className="summary-card">
+            <div className="summary-card__topline">
+              <span className="summary-card__label">Opening Balance</span>
+              <span className="summary-card__icon summary-card__icon--neutral" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <rect x="3" y="6" width="18" height="14" rx="2" />
+                  <path d="M3 10h18M16 15h2" />
+                  <path d="M6 6V4h12v2" />
                 </svg>
-                Verified via NexShield™ 256-Bit Ledger Verification
               </span>
-              <span>Generated on {new Date().toLocaleString()} &bull; Page 1 of 1</span>
             </div>
+            <div className="summary-card__value">{formatCurrency(openingBalance)}</div>
+            <span className="summary-card__sub">Period starts {periodStartLabel}</span>
           </div>
-        )}
 
-        {/* Digital Transaction Receipt Modal */}
+          <div className="summary-card summary-card--credit">
+            <div className="summary-card__topline">
+              <span className="summary-card__label">Total Credits</span>
+              <span className="summary-card__icon summary-card__icon--credit" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M12 19V5m-6 6 6-6 6 6" />
+                  <path d="M4 20h16" />
+                </svg>
+              </span>
+            </div>
+            <div className="summary-card__value text-success">+{formatCurrency(totalCredits)}</div>
+            <span className="summary-card__sub">
+              {filteredTransactions.filter((t) => t.type === "income").length} inward deposits
+            </span>
+          </div>
+
+          <div className="summary-card summary-card--debit">
+            <div className="summary-card__topline">
+              <span className="summary-card__label">Total Debits</span>
+              <span className="summary-card__icon summary-card__icon--debit" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M12 5v14m6-6-6 6-6-6" />
+                  <path d="M4 4h16" />
+                </svg>
+              </span>
+            </div>
+            <div className="summary-card__value text-danger">-{formatCurrency(totalDebits)}</div>
+            <span className="summary-card__sub">
+              {filteredTransactions.filter((t) => t.type === "expense").length} outward payments
+            </span>
+          </div>
+
+          <div className="summary-card summary-card--closing">
+            <div className="summary-card__topline">
+              <span className="summary-card__label">Closing Balance</span>
+              <span className="summary-card__icon summary-card__icon--neutral" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M3 9h18v11H3zM2 9l10-6 10 6" />
+                  <path d="M7 13v3m5-3v3m5-3v3" />
+                </svg>
+              </span>
+            </div>
+            <div className="summary-card__value">{formatCurrency(closingBalance)}</div>
+            <span className="summary-card__sub">Selected period · {statementPeriodLabel}</span>
+          </div>
+        </section>
+
+        {/* Transactions Table */}
+        <section className="statement-table-card">
+          <div className="statement-table-header">
+            <h2 className="statement-table-title">Transaction Records</h2>
+            <span className="statement-table-count">
+              Showing {filteredTransactions.length} verified entries
+            </span>
+          </div>
+
+          {isLoading ? (
+            <div className="statement-loading">
+              <div className="spinner" />
+              <p>Reconciling account ledgers...</p>
+            </div>
+          ) : filteredTransactions.length > 0 ? (
+            <div className="statement-table-wrapper">
+              <table className="statement-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Reference ID</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th>Flow Type</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTransactions.map((tx) => {
+                    const isCredit = tx.type === "income";
+                    const txRef = tx.transactionId || tx.id || tx._id;
+                    const status = tx.status || "Completed";
+                    const normalizedStatus = status.toLowerCase();
+                    const statusClass = normalizedStatus.includes("pend")
+                      ? "pending"
+                      : normalizedStatus.includes("fail") || normalizedStatus.includes("cancel")
+                      ? "failed"
+                      : "completed";
+                    return (
+                      <tr key={tx.id || tx.transactionId || tx._id}>
+                        <td className="statement-td-date">
+                          {tx.date
+                            ? new Date(tx.date).toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric"
+                              })
+                            : "-"}
+                        </td>
+                        <td><span className="statement-td-mono">{txRef || "-"}</span></td>
+                        <td className="statement-td-desc">{tx.title}</td>
+                        <td className="statement-td-category">{tx.category || "Uncategorized"}</td>
+                        <td>
+                          <span className={`statement-badge statement-badge--${isCredit ? "credit" : "debit"}`}>
+                            {isCredit ? "CREDIT" : "DEBIT"}
+                          </span>
+                        </td>
+                        <td className={`statement-td-amount ${isCredit ? "statement-td-amount--income" : "statement-td-amount--expense"}`}>
+                          {isCredit ? "+" : "-"}
+                          {formatCurrency(tx.amount)}
+                        </td>
+                        <td>
+                          <span className={`statement-status-pill statement-status-pill--${statusClass}`}>
+                            <span className="statement-status-dot" />
+                            {status}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="receipt-btn"
+                            onClick={() => setReceiptTx(tx)}
+                            title="View digital receipt"
+                            aria-label={`View receipt for ${txRef || tx.title}`}
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                              <path d="M6 3h9l4 4v14H6z" />
+                              <path d="M14 3v5h5M9 12h7m-7 4h7" />
+                            </svg>
+                            Receipt
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="statement-empty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="48" height="48">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="8" y1="12" x2="16" y2="12" />
+              </svg>
+              <h3>No Transactions Match Selected Filters</h3>
+              <p>Try expanding your date range or clearing the cashflow type filter.</p>
+              <button
+                type="button"
+                className="reset-filters-btn"
+                onClick={() => {
+                  setDatePreset("all");
+                  setStartDate("");
+                  setEndDate("");
+                  setTypeFilter("all");
+                  setSelectedAccountId("all");
+                }}
+              >
+                Reset All Filters
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Digital Receipt Modal */}
         {receiptTx && (
-          <div className="modal-overlay" onClick={() => setReceiptTx(null)}>
-            <div className="receipt-card" onClick={(e) => e.stopPropagation()}>
-              <div className="receipt-header">
-                <span className="receipt-brand-tag">
-                  NEXBANK DIGITAL RECEIPT
-                </span>
-                <h3 className="receipt-status-title">
-                  Transaction Verified
-                </h3>
-                <div className={`receipt-amount-box ${receiptTx.type === "income" ? "receipt-amount-box--income" : "receipt-amount-box--expense"}`}>
-                  {receiptTx.type === "income" ? "+" : "-"} {formatCurrency(receiptTx.amount)}
-                </div>
-                <span className="receipt-desc-sub">
-                  {receiptTx.title} &bull; {receiptTx.category}
-                </span>
-              </div>
-
-              <div className="receipt-rows">
-                <div className="receipt-row">
-                  <span className="receipt-row-label">Reference ID</span>
-                  <span className="receipt-row-value receipt-row-value--mono">{receiptTx.transactionId || receiptTx.id}</span>
-                </div>
-                <div className="receipt-row">
-                  <span className="receipt-row-label">Transaction Date</span>
-                  <span className="receipt-row-value">{receiptTx.date}</span>
-                </div>
-                <div className="receipt-row">
-                  <span className="receipt-row-label">Customer Account</span>
-                  <span className="receipt-row-value receipt-row-value--mono">{user?.accountNumber || "NB8577145"}</span>
-                </div>
-                <div className="receipt-row">
-                  <span className="receipt-row-label">Payment Channel</span>
-                  <span className="receipt-row-value">NexBank Core Clearing</span>
-                </div>
-                <div className="receipt-row">
-                  <span className="receipt-row-label">Audit Status</span>
-                  <span className="receipt-row-value receipt-row-value--success">
-                    <span className="receipt-status-dot" />
-                    {receiptTx.status || "Completed"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="receipt-security-token">
-                SHA256: e8a91bf97e204c3...{receiptTx.id || receiptTx.transactionId}
-              </div>
-
-              <div className="receipt-actions">
+          <div className="modal-backdrop" onClick={() => setReceiptTx(null)}>
+            <div className="modal-card receipt-modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="receipt-modal-header">
+                <span className="receipt-bank-name">NexBank Digital Receipt</span>
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="modal-close-btn"
                   onClick={() => setReceiptTx(null)}
                 >
-                  Close
+                  &times;
+                </button>
+              </div>
+
+              <div className="receipt-modal-amount">
+                <span className={receiptTx.type === "income" ? "text-success" : "text-danger"}>
+                  {receiptTx.type === "income" ? "+" : "-"}
+                  {formatCurrency(receiptTx.amount)}
+                </span>
+                <span className="receipt-settled-tag">Settled &bull; Authoritative</span>
+              </div>
+
+              <div className="receipt-modal-body">
+                <div className="receipt-row">
+                  <span className="r-label">Transaction Reference:</span>
+                  <span className="r-value font-mono font-bold">{receiptTx.transactionId || receiptTx.id}</span>
+                </div>
+                <div className="receipt-row">
+                  <span className="r-label">Description:</span>
+                  <span className="r-value font-bold">{receiptTx.title}</span>
+                </div>
+                <div className="receipt-row">
+                  <span className="r-label">Category:</span>
+                  <span className="r-value">{receiptTx.category}</span>
+                </div>
+                <div className="receipt-row">
+                  <span className="r-label">Date &amp; Time:</span>
+                  <span className="r-value">{new Date(receiptTx.date).toLocaleString("en-IN")}</span>
+                </div>
+                <div className="receipt-row">
+                  <span className="r-label">Payment Rail:</span>
+                  <span className="r-value">{receiptTx.paymentMethod || "Internal Ledger Direct"}</span>
+                </div>
+              </div>
+
+              <div className="receipt-modal-footer">
+                <button
+                  type="button"
+                  className="modal-print-btn"
+                  onClick={() => window.print()}
+                >
+                  Print Voucher
                 </button>
                 <button
                   type="button"
-                  className="btn-primary"
-                  onClick={() => window.print()}
+                  className="modal-done-btn"
+                  onClick={() => setReceiptTx(null)}
                 >
-                  Print Receipt
+                  Close
                 </button>
               </div>
             </div>

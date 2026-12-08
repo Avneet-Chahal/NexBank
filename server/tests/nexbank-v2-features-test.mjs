@@ -132,11 +132,22 @@ async function runTests() {
     assert(newGoalRes.status === 201, 'POST /api/goals creates a savings goal (201)');
     const createdGoalId = newGoalRes.body.data.id || newGoalRes.body.data._id;
 
-    const contribRes = await request('POST', `/api/goals/${createdGoalId}/contribute`, {
-      amount: 250
+    const invalidContribRes = await request('POST', `/api/goals/${createdGoalId}/contribute`, {
+      amount: 0,
+      reference: "test-invalid-contribution"
     }, { Authorization: `Bearer ${token}` });
-    assert(contribRes.status === 200, 'POST /api/goals/:id/contribute increments savings progress (200)');
-    assert(contribRes.body.data.savedAmount >= 250, 'Contributed amount reflected in goal');
+    assert(invalidContribRes.status === 400, 'Zero contribution is rejected');
+
+    const offlineContribRes = await request('POST', `/api/goals/${createdGoalId}/contribute`, {
+      amount: 250,
+      reference: "test-offline-contribution"
+    }, { Authorization: `Bearer ${token}` });
+    assert(offlineContribRes.status === 503, 'Contribution is rejected when the account ledger is unavailable');
+    const unchangedGoalRes = await request('GET', '/api/goals', null, { Authorization: `Bearer ${token}` });
+    assert(
+      unchangedGoalRes.body.data.find((goal) => (goal.id || goal._id) === createdGoalId)?.savedAmount === 0,
+      'Rejected contribution leaves goal progress unchanged'
+    );
 
     // 3. Cards Management Tests
     const cardsRes = await request('GET', '/api/cards', null, { Authorization: `Bearer ${token}` });
@@ -171,6 +182,23 @@ async function runTests() {
     assert(createTicketRes.status === 201, 'POST /api/tickets creates a ticket with academic disclaimer (201)');
     const ticketIdent = createTicketRes.body.data.id || createTicketRes.body.data.ticketId;
     assert(ticketIdent.startsWith('TKT-'), 'Ticket number generated with proper TKT- prefix');
+
+    // 5b. Public Contact Inquiry Tests (Phase 2 Public Website Integration)
+    const inquiryMissingRes = await request('POST', '/api/tickets/inquiry', {
+      name: 'Rohan Sharma',
+      email: 'invalid-email'
+    });
+    assert(inquiryMissingRes.status === 400, 'POST /api/tickets/inquiry with invalid payload returns 400');
+
+    const inquirySuccessRes = await request('POST', '/api/tickets/inquiry', {
+      name: 'Rohan Sharma',
+      email: 'rohan.sharma@example.com',
+      subject: 'Inquiry regarding Fixed Deposit interest rates',
+      message: 'Hello, I would like to inquire about the quarterly compounding payout options for your 3-year term deposits.'
+    });
+    assert(inquirySuccessRes.status === 201, 'POST /api/tickets/inquiry creates an inquiry ticket (201)');
+    assert(inquirySuccessRes.body.data && inquirySuccessRes.body.data.referenceNumber, 'Inquiry response contains a reference number');
+    assert(inquirySuccessRes.body.data.referenceNumber.startsWith('INQ-') || inquirySuccessRes.body.data.referenceNumber.startsWith('TKT-'), 'Inquiry reference has proper prefix');
 
     // 6. Statement CSV Streaming Export Test
     const exportRes = await request('GET', '/api/accounts/statement/export?format=csv', null, { Authorization: `Bearer ${token}` });

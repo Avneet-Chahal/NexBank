@@ -1,0 +1,480 @@
+/* NexBank Institutional About Page Styles */
+
+.nex-about-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f1f3f6;
+}
+
+.nex-about-main {
+  flex: 1;
+}
+
+.nex-about-section {
+  padding: 5rem 0;
+}
+
+.nex-about-section--alt {
+  background-color: #e9edf2;
+}
+
+.nex-about-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+/* Grid layout for Mission */
+.nex-about-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 4rem;
+  align-items: center;
+}
+
+.nex-about-heading {
+  font-size: 2.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+  margin: 1rem 0 1.25rem;
+}
+
+.nex-about-lead {
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: #334155;
+  line-height: 1.6;
+  margin-bottom: 1rem;
+}
+
+.nex-about-p {
+  font-size: 1rem;
+  color: #64748b;
+  line-height: 1.7;
+  margin-bottom: 2rem;
+}
+
+.nex-about-highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.nex-highlight-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.nex-highlight-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff1e6;
+  color: #2563EB;
+  font-size: 0.85rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+/* Mission Quote Card */
+.nex-mission-card {
+  background: linear-gradient(145deg, #0A192F 0%, #172A45 100%);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 3rem 2.5rem;
+  box-shadow: 0 20px 40px rgba(10, 25, 47, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+.nex-mission-card::after {
+  content: "";
+  position: absolute;
+  top: -50px;
+  right: -50px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.3) 0%, transparent 70%);
+}
+
+.nex-mission-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+.nex-mission-logo-chip {
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: -0.5px;
+  color: #ffffff;
+}
+
+.nex-mission-year {
+  font-size: 0.85rem;
+  padding: 0.25rem 0.75rem;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  color: #cbd5e1;
+}
+
+.nex-mission-quote {
+  font-size: 1.25rem;
+  line-height: 1.6;
+  font-style: italic;
+  color: #e2e8f0;
+  margin: 0 0 2rem 0;
+}
+
+.nex-mission-footer strong {
+  display: block;
+  font-size: 1rem;
+  color: #ffffff;
+}
+
+.nex-mission-footer span {
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+/* Core Pillars Grid */
+.nex-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+  margin-top: 3rem;
+}
+
+.nex-pillar-card {
+  background: white;
+  border-radius: 16px;
+  padding: 2.25rem 1.75rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.nex-pillar-card:hover {
+  transform: translateY(-4px);
+  border-color: #2563EB;
+  box-shadow: 0 12px 30px rgba(37, 99, 235, 0.08);
+}
+
+.nex-pillar-icon {
+  font-size: 2.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.nex-pillar-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 0.75rem;
+}
+
+.nex-pillar-desc {
+  font-size: 0.95rem;
+  color: #64748b;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* Metrics Banner */
+.nex-metrics-banner {
+  background: linear-gradient(120deg, #0b1424 0%, #172033 68%, #502d1e 100%);
+  border-radius: 20px;
+  padding: 3.5rem 2rem;
+  color: white;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.16);
+}
+
+.nex-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem;
+  text-align: center;
+}
+
+.nex-metric-cell {
+  position: relative;
+}
+
+.nex-metric-cell:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 15%;
+  right: -1rem;
+  height: 70%;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.nex-metric-value {
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+.nex-metric-label {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 0.25rem;
+}
+
+.nex-metric-sub {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Tech Grid */
+.nex-tech-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+  margin-top: 3rem;
+}
+
+.nex-tech-card {
+  background: white;
+  border-radius: 16px;
+  padding: 2.5rem 2rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+}
+
+.nex-tech-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #2563EB;
+  background: #eff6ff;
+  padding: 0.35rem 0.8rem;
+  border-radius: 6px;
+  margin-bottom: 1.25rem;
+}
+
+.nex-tech-card h3 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 0.75rem;
+}
+
+.nex-tech-card p {
+  font-size: 0.95rem;
+  color: #64748b;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* Values Grid */
+.nex-values-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+  margin-top: 3rem;
+}
+
+.nex-value-card {
+  border-left: 3px solid #2563EB;
+  padding-left: 1.5rem;
+}
+
+.nex-value-number {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #2563EB;
+  margin-bottom: 0.5rem;
+}
+
+.nex-value-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 0.5rem;
+}
+
+.nex-value-desc {
+  font-size: 0.95rem;
+  color: #64748b;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* Simulator Notice */
+.nex-simulator-notice {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 1.5rem 2rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+.nex-notice-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.nex-notice-body h4 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #92400e;
+  margin-bottom: 0.35rem;
+}
+
+.nex-notice-body p {
+  font-size: 0.9rem;
+  color: #b45309;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* CTA Banner */
+.nex-about-section--cta {
+  background-color: #e9edf2;
+  padding-bottom: 5rem;
+}
+
+.nex-about-cta-banner {
+  background: linear-gradient(135deg, #0A192F 0%, #172A45 100%);
+  border-radius: 20px;
+  padding: 4rem 2rem;
+  text-align: center;
+  color: white;
+  box-shadow: 0 15px 35px rgba(10, 25, 47, 0.2);
+}
+
+.nex-about-cta-banner h2 {
+  font-size: 2.25rem;
+  font-weight: 800;
+  margin-bottom: 0.75rem;
+  color: #ffffff;
+}
+
+.nex-about-cta-banner p {
+  font-size: 1.15rem;
+  color: #94a3b8;
+  max-width: 600px;
+  margin: 0 auto 2rem;
+}
+
+.nex-about-cta-actions {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+}
+
+/* Responsive queries */
+@media (max-width: 1024px) {
+  .nex-pillars-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .nex-metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2.5rem;
+  }
+
+  .nex-metric-cell:nth-child(2)::after {
+    display: none;
+  }
+}
+
+@media (max-width: 868px) {
+  .nex-about-grid {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+
+  .nex-tech-grid,
+  .nex-values-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .nex-pillars-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nex-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nex-metric-cell::after {
+    display: none !important;
+  }
+
+  .nex-about-heading {
+    font-size: 1.75rem;
+  }
+
+  .nex-about-cta-actions {
+    flex-direction: column;
+  }
+}
+
+.nex-about-section {
+  padding: clamp(3.25rem, 6vw, 5.5rem) 0;
+}
+
+.nex-about-container {
+  max-width: 1240px;
+}
+
+.nex-mission-card,
+.nex-about-cta-banner {
+  background:
+    radial-gradient(ellipse 68% 100% at 100% 0%, rgba(201, 98, 42, 0.24), transparent 72%),
+    linear-gradient(135deg, #0b1424 0%, #172033 100%);
+}
+
+.nex-pillar-card,
+.nex-tech-card {
+  border-color: #e0e5ec;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.05);
+}
+
+.nex-tech-tag {
+  color: #a94c1c;
+  background: #fff1e6;
+}
+
+.nex-simulator-notice {
+  background: #fff8ec;
+  border-color: #f2d9a8;
+}
+
+@media (max-width: 640px) {
+  .nex-about-container {
+    padding: 0 1rem;
+  }
+
+  .nex-mission-card {
+    padding: 2rem 1.5rem;
+  }
+
+  .nex-metrics-banner {
+    padding: 2.5rem 1.25rem;
+  }
+}

@@ -1,0 +1,514 @@
+/**
+ * NexBank – Financial Insights & Intelligence Stylesheet
+ */
+
+.insights-layout {
+  min-height: 100vh;
+  background-color: var(--navy-50);
+  background-image: 
+    radial-gradient(circle at 12% 10%, rgba(2, 132, 199, 0.04) 0%, transparent 45%),
+    radial-gradient(circle at 88% 85%, rgba(37, 99, 235, 0.04) 0%, transparent 45%);
+  display: flex;
+  flex-direction: column;
+}
+
+.insights-main {
+  flex: 1;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 24px 64px 24px;
+}
+
+.insights-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.insights-header__title {
+  font-size: 1.95rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+.insights-header__subtitle {
+  font-size: 0.95rem;
+  color: var(--navy-500);
+  margin-top: 5px;
+  margin-bottom: 0;
+  line-height: 1.5;
+}
+
+.insights-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.insights-breadcrumbs {
+  font-size: 0.85rem;
+  color: var(--navy-400);
+  margin-bottom: 6px;
+}
+.insights-breadcrumbs span { cursor: pointer; }
+.insights-breadcrumbs span:hover { color: var(--primary-600); text-decoration: underline; }
+.insights-breadcrumbs .current { color: var(--navy-700); font-weight: 600; cursor: default; text-decoration: none !important; }
+
+.insights-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--navy-700);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.insights-refresh-btn:hover {
+  background: var(--navy-50);
+  border-color: var(--navy-300);
+}
+
+.insights-academic-notice {
+  background: linear-gradient(135deg, rgba(240, 249, 255, 0.9) 0%, rgba(238, 242, 255, 0.9) 100%);
+  border: 1px solid rgba(2, 132, 199, 0.25);
+  border-radius: var(--radius-lg);
+  padding: 13px 18px;
+  margin-bottom: 28px;
+  font-size: 0.86rem;
+  color: #0369a1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.insights-academic-notice strong { color: #0c4a6e; }
+
+/* 4 Top KPI Cards */
+.insights-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-bottom: 32px;
+}
+@media (max-width: 992px) {
+  .insights-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 540px) {
+  .insights-kpi-grid { grid-template-columns: 1fr; }
+}
+
+.insight-kpi-card {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+}
+.kpi-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--navy-400);
+  margin-bottom: 8px;
+}
+.kpi-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  margin-bottom: 6px;
+  letter-spacing: -0.02em;
+}
+.kpi-value--income { color: #16a34a; }
+.kpi-value--expense { color: #dc2626; }
+.kpi-value--savings { color: #16a34a; }
+.kpi-value--rate { color: var(--primary-600); }
+.kpi-sub {
+  font-size: 0.78rem;
+  color: var(--navy-500);
+  margin-top: auto;
+}
+.trend-up { color: #dc2626; font-weight: 700; }
+.trend-down { color: #16a34a; font-weight: 700; }
+
+/* Financial Intelligence Alerts */
+.insights-alerts-section {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  margin-bottom: 32px;
+  box-shadow: var(--shadow-xs);
+}
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.section-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  margin: 0;
+}
+.section-subtitle {
+  font-size: 0.85rem;
+  color: var(--navy-500);
+  margin: 3px 0 0 0;
+}
+.alert-count-pill {
+  padding: 4px 12px;
+  background: var(--primary-50);
+  color: var(--primary-700);
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 20px;
+}
+.alerts-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+.intel-alert-card {
+  border-radius: var(--radius-md);
+  padding: 18px;
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.2s ease;
+}
+.intel-alert-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+.intel-alert-card--warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.intel-alert-card--danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.intel-alert-card--positive {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.intel-alert-card--info {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+}
+.alert-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.alert-category-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--navy-600);
+}
+.alert-metric-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 6px;
+  color: var(--navy-800);
+}
+.alert-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin: 0 0 6px 0;
+}
+.alert-desc {
+  font-size: 0.84rem;
+  color: var(--navy-600);
+  margin: 0 0 12px 0;
+  line-height: 1.45;
+}
+.alert-action-box {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(0, 0, 0, 0.1);
+  font-size: 0.78rem;
+}
+.action-tag { font-weight: 700; color: var(--navy-700); margin-right: 4px; }
+.action-text { color: var(--navy-600); }
+
+.alerts-empty-card {
+  text-align: center;
+  padding: 36px 20px;
+  background: #f8fafc;
+  border-radius: var(--radius-md);
+}
+.empty-icon { font-size: 2rem; color: #16a34a; margin-bottom: 8px; }
+.alerts-empty-card h4 { font-size: 1.05rem; font-weight: 700; color: var(--navy-800); margin: 0 0 4px 0; }
+.alerts-empty-card p { font-size: 0.85rem; color: var(--navy-500); max-width: 460px; margin: 0 auto; }
+
+/* 2-Column Analytics Grid */
+.insights-analytics-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 28px;
+}
+@media (max-width: 992px) {
+  .insights-analytics-grid { grid-template-columns: 1fr; }
+}
+
+.analytics-card {
+  background: var(--white);
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-xs);
+}
+.card-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.card-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin: 0;
+}
+.card-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--navy-100);
+  color: var(--navy-700);
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.card-link-btn {
+  background: none;
+  border: none;
+  color: var(--primary-600);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.card-link-btn:hover { text-decoration: underline; }
+
+/* Monthly Bar Chart */
+.monthly-bars-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  height: 200px;
+  padding: 20px 0 10px 0;
+  border-bottom: 1px solid var(--navy-200);
+  overflow-x: auto;
+}
+.monthly-bar-group {
+  flex: 1;
+  min-width: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+}
+.bars-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 100%;
+  width: 100%;
+  justify-content: center;
+}
+.bar {
+  width: 14px;
+  border-radius: 4px 4px 0 0;
+  transition: height 0.3s ease;
+  cursor: pointer;
+}
+.bar--income { background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%); }
+.bar--expense { background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%); }
+.month-label { font-size: 0.72rem; color: var(--navy-500); font-weight: 600; margin-top: 8px; }
+.month-savings-tag { font-size: 0.68rem; font-weight: 700; color: var(--navy-700); }
+.chart-legend-row {
+  display: flex;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 0.78rem;
+  color: var(--navy-600);
+  justify-content: center;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot--income { background: #16a34a; }
+.dot--expense { background: #dc2626; }
+.dot--savings { background: #16a34a; }
+
+/* MoM stats */
+.mom-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.mom-stat-box {
+  padding: 14px;
+  background: var(--navy-50);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+.mom-stat-label { font-size: 0.75rem; color: var(--navy-500); display: block; margin-bottom: 4px; font-weight: 600; }
+.mom-stat-val { font-size: 1.3rem; font-weight: 800; display: block; margin-bottom: 2px; }
+.mom-subtext { font-size: 0.72rem; color: var(--navy-400); }
+.val--pos { color: #16a34a; }
+.val--neg { color: #dc2626; }
+
+/* Category breakdown list */
+.category-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cat-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cat-bar-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+.cat-rank { font-weight: 700; color: var(--navy-400); margin-right: 4px; }
+.cat-name { font-weight: 600; color: var(--navy-800); }
+.cat-amount { font-weight: 700; color: var(--navy-900); }
+.cat-progress-bg {
+  width: 100%;
+  height: 8px;
+  background: var(--navy-100);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.cat-progress-fill {
+  height: 100%;
+  background: var(--primary-gradient);
+  border-radius: 4px;
+}
+.cat-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--navy-400);
+}
+
+/* Budget utilization */
+.budget-util-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.budget-util-item {
+  padding: 12px;
+  background: var(--navy-50);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--navy-100);
+}
+.budget-util-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  margin-bottom: 6px;
+}
+.budget-cap-label { font-size: 0.74rem; color: var(--navy-500); display: block; }
+.budget-status-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.budget-status-pill--normal { background: #dcfce7; color: #166534; }
+.budget-status-pill--warning { background: #fef3c7; color: #92400e; }
+.budget-status-pill--exceeded { background: #fee2e2; color: #991b1b; }
+
+.budget-meter-bg {
+  width: 100%;
+  height: 7px;
+  background: var(--navy-200);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.budget-meter-fill { height: 100%; border-radius: 4px; }
+.meter-fill--normal { background: #16a34a; }
+.meter-fill--warning { background: #f59e0b; }
+.meter-fill--exceeded { background: #dc2626; }
+.budget-util-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--navy-500);
+}
+
+/* Goals progress */
+.goals-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.goal-prog-item {
+  padding: 12px;
+  background: var(--navy-50);
+  border-radius: var(--radius-md);
+}
+.goal-prog-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  margin-bottom: 6px;
+}
+.goal-target-date { display: block; font-size: 0.72rem; color: var(--navy-400); }
+.goal-status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+.status-done { background: #dcfce7; color: #166534; }
+.status-behind { background: #fee2e2; color: #991b1b; }
+.status-overdue { background: #fecaca; color: #7f1d1d; }
+.status-track { background: #e0f2fe; color: #0369a1; }
+.goal-progress-bar-bg {
+  width: 100%;
+  height: 7px;
+  background: var(--navy-200);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.goal-progress-bar-fill { height: 100%; border-radius: 4px; }
+.fill--normal { background: #0284c7; }
+.fill--behind { background: #ef4444; }
+.goal-prog-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--navy-500);
+}
