@@ -24,8 +24,6 @@ export function CardsPage({ user, onNavigate, onLogout }) {
   const [activeTab, setActiveTab] = useState("controls"); // 'controls' | 'security' | 'transactions' | 'simulator'
   const [toastMessage, setToastMessage] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
-
-  // Authoritative Balance
   const [accountBalance, setAccountBalance] = useState(null);
   const [isBalanceLoading, setIsBalanceLoading] = useState(true);
   const [balanceError, setBalanceError] = useState(null);
