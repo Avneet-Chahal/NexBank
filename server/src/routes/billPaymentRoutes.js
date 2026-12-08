@@ -3,12 +3,24 @@ import mongoose from "mongoose";
 import { requireAuth, ensureActiveAccount } from "../middleware/authMiddleware.js";
 import { BillPayment } from "../models/BillPayment.js";
 import { Transaction } from "../models/Transaction.js";
-import { User } from "../models/User.js";
+import { Account } from "../models/Account.js";
 import { Notification } from "../models/Notification.js";
 import { isDbConnected } from "../config/db.js";
-import { isEligibleFinancialTransaction } from "../../../shared/financialTransactionRules.js";
+import { computeAccountBalance } from "../services/accountBalanceService.js";
 
 const router = Router();
+
+function createBillPaymentError(statusCode, message, availableBalance) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  if (availableBalance !== undefined) error.availableBalance = availableBalance;
+  return error;
+}
+
+function isTransactionUnavailableError(error) {
+  return /transaction numbers are only allowed|transactions are not supported|replica set|transaction support/i
+    .test(error?.message || "");
+}
 
 // Utility categories and provider registry
 const BILL_CATEGORIES = [
@@ -69,27 +81,6 @@ const BILL_CATEGORIES = [
     ]
   }
 ];
-
-// Helper to determine authoritative balance for customer
-async function getAuthoritativeBalance(userId, baseDefault = 84250.75) {
-  if (isDbConnected()) {
-    const userDoc = await User.findById(userId);
-    const initialBase = userDoc && userDoc.balance !== undefined ? userDoc.balance : baseDefault;
-    const userTxs = await Transaction.find({ user: userId });
-
-    const totalIncome = userTxs
-      .filter((tx) => isEligibleFinancialTransaction(tx) && tx.type === "income")
-      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
-
-    const totalExpenses = userTxs
-      .filter((tx) => isEligibleFinancialTransaction(tx) && tx.type === "expense")
-      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
-
-    return Math.max(0, initialBase + totalIncome - totalExpenses);
-  }
-
-  return baseDefault;
-}
 
 /**
  * @route   GET /api/bills/categories
@@ -159,6 +150,16 @@ router.post("/fetch-bill", requireAuth, (req, res) => {
  */
 router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => {
   try {
+    if (!isDbConnected()) {
+      return res.status(503).json({
+        success: false,
+        error: {
+          message: "Utility payments require an active owned account and an authoritative database balance.",
+          statusCode: 503
+        }
+      });
+    }
+
     const userId = req.user._id ? req.user._id : req.user.id;
     const {
       category,
@@ -166,6 +167,7 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
       consumerNumber,
       billNumber,
       amount,
+      paymentAccountId,
       paymentAccount,
       otp
     } = req.body;
@@ -185,6 +187,42 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
       });
     }
 
+    const accountNumber = paymentAccount ? paymentAccount.trim().toUpperCase() : "";
+    const sourceAccountQuery = {
+      user: userId,
+      accountStatus: "Active"
+    };
+    if (paymentAccountId) {
+      if (!mongoose.isValidObjectId(paymentAccountId)) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "A valid payment source account is required.", statusCode: 400 }
+        });
+      }
+      sourceAccountQuery._id = paymentAccountId;
+    } else if (accountNumber) {
+      sourceAccountQuery.accountNumber = accountNumber;
+    } else {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Select an active payment source account.", statusCode: 400 }
+      });
+    }
+
+    const sourceAccount = await Account.findOne(sourceAccountQuery);
+    if (!sourceAccount) {
+      return res.status(404).json({
+        success: false,
+        error: { message: "Active payment source account not found or access denied.", statusCode: 404 }
+      });
+    }
+    if (accountNumber && accountNumber !== sourceAccount.accountNumber.toUpperCase()) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Payment source account details do not match the selected account.", statusCode: 400 }
+      });
+    }
+
     // OTP / PIN validation (Sandbox default: 123456)
     const validSandboxOtp = "123456";
     if (otp && otp.toString().trim() !== validSandboxOtp) {
@@ -197,8 +235,12 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
       });
     }
 
-    // Authoritative balance verification
-    const currentBalance = await getAuthoritativeBalance(userId);
+    const currentBalance = await computeAccountBalance(
+      { ...req.user, _id: userId },
+      sourceAccount,
+      undefined,
+      { requireDatabase: true }
+    );
     if (currentBalance < numericAmount) {
       return res.status(400).json({
         success: false,
@@ -213,79 +255,124 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
     const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const paymentRef = `BP-${dateStamp}-${randomSuffix}`;
-    const cleanAccount = paymentAccount || req.user.accountNumber || "NB8577145";
+    const cleanAccount = sourceAccount.accountNumber;
+    let billRecord;
+    let updatedBalance = currentBalance;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const lockedAccount = await Account.findOne({
+          _id: sourceAccount._id,
+          user: userId,
+          accountStatus: "Active"
+        }).session(session);
+        if (!lockedAccount) {
+          throw createBillPaymentError(404, "Active payment source account not found or access denied.");
+        }
 
-    if (isDbConnected() && req.user && req.user._id) {
-      // 1. Create Transaction (Type: expense)
-      const tx = await Transaction.create({
-        user: req.user._id,
-        transactionId: `TX-BP-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
-        title: `${billerName.trim()} (${category})`,
-        category: "Bills & Utilities",
-        type: "expense",
-        amount: numericAmount,
-        paymentMethod: "NexBank Direct Debit",
-        description: `Utility bill payment for consumer #${consumerNumber.trim()} [Ref: ${paymentRef}]`,
-        date: new Date(),
-        status: "Completed"
-      });
+        const lockedBalance = await computeAccountBalance(
+          { ...req.user, _id: userId },
+          lockedAccount,
+          session,
+          { requireDatabase: true }
+        );
+        if (lockedBalance < numericAmount) {
+          throw createBillPaymentError(
+            400,
+            `Insufficient funds. Bill payment ₹${numericAmount.toLocaleString("en-IN")} exceeds available balance of ₹${lockedBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}.`,
+            lockedBalance
+          );
+        }
 
-      // 2. Create BillPayment record
-      const billRecord = await BillPayment.create({
-        user: req.user._id,
-        paymentId: paymentRef,
-        category,
-        billerName: billerName.trim(),
-        consumerNumber: consumerNumber.trim(),
-        billNumber: billNumber || paymentRef,
-        billingPeriod: "Current Billing Cycle",
-        dueDate: new Date(),
-        amount: numericAmount,
-        paymentAccount: cleanAccount,
-        status: "Paid",
-        paymentMethod: "NexBank Direct Debit",
-        transactionReference: paymentRef,
-        transaction: tx._id
-      });
+        const accountLock = await Account.updateOne(
+          { _id: lockedAccount._id, user: userId, accountStatus: "Active" },
+          { $inc: { ledgerRevision: 1 } },
+          { session }
+        );
+        if (accountLock.matchedCount !== 1) {
+          throw createBillPaymentError(409, "The selected payment account changed before payment could be completed.");
+        }
 
-      // 3. Create In-App Notification
-      try {
-        await Notification.create({
-          user: req.user._id,
-          title: "Utility Bill Payment Successful",
-          message: `₹${numericAmount.toLocaleString("en-IN")} paid towards ${billerName.trim()} (${category}) for consumer #${consumerNumber.trim()}. Reference: ${paymentRef}.`,
-          type: "transaction",
-          isRead: false
-        });
-      } catch (notifErr) {
-        console.error("[BILLPAY] Notification error:", notifErr.message);
-      }
+        const transactionDate = new Date();
+        const [tx] = await Transaction.create([{
+          user: userId,
+          account: lockedAccount._id,
+          accountNumber: cleanAccount,
+          transactionId: `TX-BP-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
+          title: `${billerName.trim()} (${category})`,
+          category: "Bills & Utilities",
+          type: "expense",
+          amount: numericAmount,
+          paymentMethod: "NexBank Direct Debit",
+          description: `Utility bill payment for consumer #${consumerNumber.trim()} [Ref: ${paymentRef}]`,
+          date: transactionDate,
+          status: "Completed"
+        }], { session });
 
-      const updatedBalance = await getAuthoritativeBalance(req.user._id);
-
-      return res.status(201).json({
-        success: true,
-        message: "Bill payment processed successfully.",
-        data: {
+        [billRecord] = await BillPayment.create([{
+          user: userId,
           paymentId: paymentRef,
           category,
           billerName: billerName.trim(),
           consumerNumber: consumerNumber.trim(),
           billNumber: billNumber || paymentRef,
+          billingPeriod: "Current Billing Cycle",
+          dueDate: transactionDate,
           amount: numericAmount,
-          status: "Paid",
           paymentAccount: cleanAccount,
+          status: "Paid",
+          paymentMethod: "NexBank Direct Debit",
           transactionReference: paymentRef,
-          paidAt: billRecord.createdAt,
-          newBalance: updatedBalance
-        }
+          transaction: tx._id
+        }], { session });
+
+        updatedBalance = await computeAccountBalance(
+          { ...req.user, _id: userId },
+          lockedAccount,
+          session,
+          { requireDatabase: true }
+        );
       });
+    } catch (error) {
+      if (isTransactionUnavailableError(error)) {
+        return res.status(503).json({
+          success: false,
+          error: {
+            message: "Utility payments require transaction-capable MongoDB; no payment was recorded.",
+            statusCode: 503
+          }
+        });
+      }
+      if (error.statusCode) {
+        return res.status(error.statusCode).json({
+          success: false,
+          error: {
+            message: error.message,
+            statusCode: error.statusCode,
+            ...(error.availableBalance !== undefined ? { availableBalance: error.availableBalance } : {})
+          }
+        });
+      }
+      return next(error);
+    } finally {
+      await session.endSession();
     }
 
-    // In-memory fallback
-    res.status(201).json({
+    try {
+      await Notification.create({
+        user: userId,
+        title: "Utility Bill Payment Successful",
+        message: `₹${numericAmount.toLocaleString("en-IN")} paid towards ${billerName.trim()} (${category}) for consumer #${consumerNumber.trim()}. Reference: ${paymentRef}.`,
+        type: "transaction",
+        isRead: false
+      });
+    } catch (notifErr) {
+      console.error("[BILLPAY] Notification error:", notifErr.message);
+    }
+
+    return res.status(201).json({
       success: true,
-      message: "Bill payment processed successfully (Development fallback).",
+      message: "Bill payment processed successfully.",
       data: {
         paymentId: paymentRef,
         category,
@@ -295,9 +382,10 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
         amount: numericAmount,
         status: "Paid",
         paymentAccount: cleanAccount,
+        paymentAccountId: sourceAccount._id,
         transactionReference: paymentRef,
-        paidAt: new Date().toISOString(),
-        newBalance: Math.max(0, currentBalance - numericAmount)
+        paidAt: billRecord.createdAt,
+        newBalance: updatedBalance
       }
     });
   } catch (error) {

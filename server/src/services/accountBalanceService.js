@@ -2,8 +2,16 @@ import { Transaction } from "../models/Transaction.js";
 import { isDbConnected } from "../config/db.js";
 import { isEligibleFinancialTransaction } from "../../../shared/financialTransactionRules.js";
 
-export async function computeAccountBalance(user, account, session) {
-  if (!isDbConnected() || !account) return account?.balance || 0;
+export async function computeAccountBalance(user, account, session, { requireDatabase = false } = {}) {
+  if (!isDbConnected()) {
+    if (requireDatabase) {
+      const error = new Error("An authoritative account balance is unavailable while the database is disconnected.");
+      error.statusCode = 503;
+      throw error;
+    }
+    return account?.balance || 0;
+  }
+  if (!account) return 0;
 
   const txQuery = { user: user._id };
   if (account.accountNumber) {

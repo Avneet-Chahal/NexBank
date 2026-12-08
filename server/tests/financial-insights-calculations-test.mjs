@@ -7,6 +7,7 @@ import {
 import { calculateFinancialReportMetrics } from "../src/services/financialReportCalculations.js";
 import { calculateBudgetStatus } from "../../src/services/budgetService.js";
 import { fetchFinancialInsights } from "../../src/services/analyticsService.js";
+import { generateDeterministicRuleExplanation } from "../src/services/aiProvider.js";
 import {
   calculateAllTimeSpendingMetrics,
   calculateCategoryBreakdown,
@@ -17,8 +18,11 @@ import {
 } from "../../src/services/dashboardService.js";
 import Transaction from "../src/models/Transaction.js";
 import {
+  calculateWhatIfScenario,
   calculateCategorySpending,
-  calculateMonthlyCashflow
+  calculateMonthlyCashflow,
+  classifyFinancialIntent,
+  parseNaturalDateRange
 } from "../src/services/financialQueryService.js";
 import {
   getFinancialTransactionTypeLabel,
@@ -337,36 +341,118 @@ test("reversed credits and debits preserve their direction while staying out of 
   assert.equal(calculateFinancialMetrics([reversedCredit, reversedDebit]).totalExpenses, 0);
 });
 
-test("Mongo financial category and cashflow queries exclude reversed and reverted entries", async () => {
-  const originalAggregate = Transaction.aggregate;
-  const pipelines = [];
-  Transaction.aggregate = async (pipeline) => {
-    pipelines.push(pipeline);
-    return [];
+test("NexAI consumer spending matches Reports and excludes transfers, allocations, and reversed rows", async () => {
+  const originalFind = Transaction.find;
+  const userId = "6a0000000000000000000001";
+  const otherUserId = "6a0000000000000000000002";
+  const records = [
+    { user: userId, type: "expense", category: "Bills & Utilities", amount: 1750, date: "2026-12-04", status: "Completed", sourceType: "imported" },
+    { user: userId, type: "debit", category: "Shopping", amount: 699, date: "2026-12-05", status: "Completed", sourceType: "imported" },
+    { user: userId, type: "expense", category: "Transfer", title: "Internal Transfer", amount: 200, date: "2026-12-05", status: "Completed" },
+    { user: userId, type: "expense", category: "Savings Goal Allocation", allocationType: "savings_goal", amount: 3000, date: "2026-12-05", status: "Completed" },
+    { user: userId, type: "expense", category: "Savings Goal Allocation", allocationType: "savings_goal", amount: 2500, date: "2026-12-05", status: "Completed" },
+    { user: userId, type: "expense", category: "Shopping", amount: 3000, date: "2026-12-06", status: "Reversed", isReversed: true },
+    { user: userId, type: "credit", category: "Salary", amount: 50000, date: "2026-10-26", status: "Completed" },
+    { user: userId, type: "income", category: "Transfer", title: "Internal Transfer", amount: 10000, date: "2026-11-15", status: "Completed" },
+    { user: otherUserId, type: "expense", category: "Shopping", amount: 99999, date: "2026-12-05", status: "Completed" }
+  ];
+  const queries = [];
+  Transaction.find = (query) => {
+    queries.push(query);
+    return {
+      select() {
+        return this;
+      },
+      async lean() {
+        return records.filter((transaction) =>
+          String(transaction.user) === String(query.user) &&
+          new Date(transaction.date) >= query.date.$gte &&
+          new Date(transaction.date) <= query.date.$lte
+        );
+      }
+    };
   };
 
   try {
-    const userId = "6a0000000000000000000001";
-    const dateRange = {
-      start: new Date("2026-12-01T00:00:00Z"),
-      end: new Date("2026-12-31T23:59:59Z"),
-      label: "December 2026"
-    };
-    await calculateCategorySpending(userId, dateRange);
-    await calculateMonthlyCashflow(userId, dateRange);
+    const now = new Date(2026, 11, 8, 12);
+    const expenseIntent = classifyFinancialIntent("What were my expenses in December 2026?", now);
+    assert.equal(expenseIntent.queryType, "TOP_SPENDING_CATEGORIES");
+    assert.equal(expenseIntent.dateRange.start.getTime(), new Date(2026, 11, 1).getTime());
+    assert.equal(expenseIntent.dateRange.end.getTime(), new Date(2026, 11, 31, 23, 59, 59, 999).getTime());
 
-    assert.equal(pipelines.length, 2);
-    for (const pipeline of pipelines) {
-      const match = pipeline[0].$match;
-      assert.equal(match.isReversed.$ne, true);
-      assert.equal(match.status.$not.test("Reverted"), true);
-      assert.equal(match.status.$not.test("REVERSED"), true);
-      assert.equal(match.status.$not.test("Completed"), false);
-      assert.equal(match.status.$not.test("Cancelled"), true);
-      assert.equal(match.status.$not.test("Failed"), true);
+    const monthlyIncomeIntent = classifyFinancialIntent(
+      "How much income did I receive in December 2026?",
+      now
+    );
+    assert.equal(monthlyIncomeIntent.queryType, "INCOME_SUMMARY");
+    assert.equal(monthlyIncomeIntent.dateRange.start.getTime(), expenseIntent.dateRange.start.getTime());
+    assert.equal(monthlyIncomeIntent.dateRange.end.getTime(), expenseIntent.dateRange.end.getTime());
+
+    const annualIncomeIntent = classifyFinancialIntent("annual income I received", now);
+    assert.equal(annualIncomeIntent.queryType, "INCOME_SUMMARY");
+    assert.equal(annualIncomeIntent.dateRange.start.getTime(), new Date(2026, 0, 1).getTime());
+    assert.equal(annualIncomeIntent.dateRange.end.getTime(), new Date(2026, 11, 31, 23, 59, 59, 999).getTime());
+
+    const decemberCategories = await calculateCategorySpending(userId, expenseIntent.dateRange);
+    const decemberCashflow = await calculateMonthlyCashflow(userId, monthlyIncomeIntent.dateRange);
+    const report = calculateFinancialReportMetrics(
+      records.filter((transaction) =>
+        String(transaction.user) === userId &&
+        new Date(transaction.date) >= expenseIntent.dateRange.start &&
+        new Date(transaction.date) <= expenseIntent.dateRange.end
+      )
+    );
+    assert.equal(decemberCategories.totalExpenditure, report.summary.totalExpense);
+    assert.equal(decemberCategories.totalExpenditure, 2449);
+    assert.deepEqual(
+      decemberCategories.allCategories.map(({ category, amount }) => [category, amount]),
+      [["Bills & Utilities", 1750], ["Shopping", 699]]
+    );
+    assert.equal(decemberCashflow.totalIncome, 0);
+    assert.equal(decemberCashflow.totalExpenses, 2449);
+
+    const annualCashflow = await calculateMonthlyCashflow(userId, annualIncomeIntent.dateRange);
+    assert.equal(annualCashflow.totalIncome, 50000);
+    assert.equal(annualCashflow.totalExpenses, 2449);
+
+    const shoppingScenario = await calculateWhatIfScenario(
+      userId,
+      "Shopping",
+      20,
+      expenseIntent.dateRange
+    );
+    assert.equal(shoppingScenario.currentMonthlySpending, 699);
+    assert.equal(shoppingScenario.projectedMonthlySavings, 139.8);
+    assert.equal(shoppingScenario.hasRecordedSpending, true);
+
+    const emptyScenario = await calculateWhatIfScenario(
+      userId,
+      "Travel",
+      20,
+      expenseIntent.dateRange
+    );
+    assert.equal(emptyScenario.currentMonthlySpending, 0);
+    assert.equal(emptyScenario.hasRecordedSpending, false);
+    const emptyScenarioExplanation = generateDeterministicRuleExplanation({
+      user: { name: "Test User" },
+      userPrompt: "What if I reduce Travel spending by 20%?",
+      queryType: "WHAT_IF_SCENARIO",
+      financialData: emptyScenario
+    }).explanation;
+    assert.match(emptyScenarioExplanation, /no recorded consumer spending in \*\*Travel\*\*/i);
+
+    assert.ok(queries.length >= 5);
+    for (const query of queries) {
+      assert.equal(String(query.user), userId);
+      assert.equal(query.isReversed.$ne, true);
+      assert.equal(query.status.$not.test("Reverted"), true);
+      assert.equal(query.status.$not.test("REVERSED"), true);
+      assert.equal(query.status.$not.test("Completed"), false);
+      assert.equal(query.status.$not.test("Cancelled"), true);
+      assert.equal(query.status.$not.test("Failed"), true);
     }
   } finally {
-    Transaction.aggregate = originalAggregate;
+    Transaction.find = originalFind;
   }
 });
 

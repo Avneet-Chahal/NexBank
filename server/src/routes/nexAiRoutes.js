@@ -151,15 +151,12 @@ router.post("/chat", requireAuth, async (req, res, next) => {
           break;
       }
     } else {
-      // Offline fallback dummy verified data
-      financialData = {
-        period: "Current Month",
-        totalExpenditure: 9718,
-        totalIncome: 67000,
-        netSavings: 57282,
-        savingsRate: 85.5,
-        topCategories: [{ category: "Shopping", amount: 4500, percentage: 46.3, transactionCount: 3 }]
-      };
+      return res.status(503).json({
+        success: false,
+        error: {
+          message: "NexAI financial calculations are unavailable while the ledger database is disconnected."
+        }
+      });
     }
 
     // 4. Generate Explanation via Provider Abstraction (Live LLM or Deterministic Engine)
@@ -300,16 +297,11 @@ router.get("/insights", requireAuth, async (req, res, next) => {
       });
     }
 
-    res.status(200).json({
-      success: true,
-      insights: [
-        {
-          type: "positive",
-          title: "Strong Savings Velocity",
-          message: "Your savings rate is in the top tier."
-        }
-      ],
-      disclaimer: ACADEMIC_DISCLAIMER
+    res.status(503).json({
+      success: false,
+      error: {
+        message: "NexAI insights are unavailable while the ledger database is disconnected."
+      }
     });
   } catch (error) {
     next(error);

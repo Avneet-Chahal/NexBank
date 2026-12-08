@@ -94,7 +94,7 @@ export function PublicFooter() {
           </p>
           <div className="nex-pub-footer__legal-links">
             <Link to="/security" onClick={scrollToTop}>Privacy Policy</Link>
-            <Link to="/security" onClick={scrollToTop}>Terms of Service</Link>
+            <Link to="/terms" onClick={scrollToTop}>Terms of Service</Link>
             <Link to="/security" onClick={scrollToTop}>Security Architecture</Link>
             <Link to="/help" onClick={scrollToTop}>Sitemap</Link>
           </div>

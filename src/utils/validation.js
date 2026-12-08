@@ -36,6 +36,13 @@ export function validateEmail(email) {
   };
 }
 
+export function getTodayDateString() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+}
+
 /**
  * Validates a password string using structured rules and a loop
  * 
@@ -270,6 +277,7 @@ export function validateRegisterForm(formData) {
     email = "",
     mobile = "",
     accountType = "",
+    dateOfBirth = "",
     password = "",
     confirmPassword = "",
     agreedToTerms = false
@@ -298,6 +306,10 @@ export function validateRegisterForm(formData) {
   // 4. Account Type Validation
   if (!accountType || accountType.trim() === "") {
     errors.accountType = "Please select an account type.";
+  }
+
+  if (dateOfBirth && dateOfBirth > getTodayDateString()) {
+    errors.dateOfBirth = "Date of birth cannot be in the future.";
   }
 
   // 5. Password Validation

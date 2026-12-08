@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import BrandLogo from "../../components/common/BrandLogo";
 import AlertBanner from "../../components/common/AlertBanner";
-import { validateRegisterForm, getPasswordRuleStatus } from "../../utils/validation";
+import { validateRegisterForm, getPasswordRuleStatus, getTodayDateString } from "../../utils/validation";
 import { registerUser } from "../../services/authService";
 import "./Register.css";
 
@@ -31,9 +32,11 @@ export function RegisterPage({ onNavigate }) {
   const [isLoading, setIsLoading] = useState(false);
   const [alert, setAlert] = useState({ type: null, message: "" });
   const [registeredUser, setRegisteredUser] = useState(null);
+  const dateOfBirthInputRef = useRef(null);
 
   // Live password criteria status evaluation
   const passwordStatus = getPasswordRuleStatus(formData.password);
+  const todayDate = getTodayDateString();
 
   /**
    * Generalized input change handler using computed property names and spread operator
@@ -74,6 +77,17 @@ export function RegisterPage({ onNavigate }) {
         ...prevErrors,
         agreedToTerms: ""
       }));
+    }
+  };
+
+  const handleOpenDatePicker = () => {
+    const dateInput = dateOfBirthInputRef.current;
+    if (!dateInput) return;
+
+    if (typeof dateInput.showPicker === "function") {
+      dateInput.showPicker();
+    } else {
+      dateInput.focus();
     }
   };
 
@@ -392,16 +406,40 @@ export function RegisterPage({ onNavigate }) {
                     <label htmlFor="reg-dob" className="form-label">
                       Date of Birth
                     </label>
-                    <input
-                      id="reg-dob"
-                      name="dateOfBirth"
-                      type="date"
-                      className="form-input"
-                      value={formData.dateOfBirth}
-                      onChange={handleInputChange}
-                      disabled={isLoading}
-                      autoComplete="bday"
-                    />
+                    <div className="form-date-input-wrapper">
+                      <input
+                        ref={dateOfBirthInputRef}
+                        id="reg-dob"
+                        name="dateOfBirth"
+                        type="date"
+                        max={todayDate}
+                        className={`form-input form-date-input ${errors.dateOfBirth ? "form-input--error" : ""}`}
+                        value={formData.dateOfBirth}
+                        onChange={handleInputChange}
+                        disabled={isLoading}
+                        autoComplete="bday"
+                        aria-invalid={Boolean(errors.dateOfBirth)}
+                        aria-describedby={errors.dateOfBirth ? "reg-dob-error" : undefined}
+                      />
+                      <button
+                        type="button"
+                        className="date-picker-trigger"
+                        onClick={handleOpenDatePicker}
+                        disabled={isLoading}
+                        aria-label="Open date of birth calendar"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                          <rect x="3.5" y="5" width="17" height="16" rx="2" />
+                          <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
+                          <path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" strokeWidth="2.5" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    </div>
+                    {errors.dateOfBirth && (
+                      <span id="reg-dob-error" className="form-error-msg" role="alert">
+                        {errors.dateOfBirth}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -542,7 +580,7 @@ export function RegisterPage({ onNavigate }) {
 
                 {/* Terms & Conditions Checkbox */}
                 <div className="terms-group">
-                  <label htmlFor="reg-terms" className="terms-label">
+                  <div className="terms-label">
                     <input
                       id="reg-terms"
                       name="agreedToTerms"
@@ -556,9 +594,11 @@ export function RegisterPage({ onNavigate }) {
                       aria-describedby={errors.agreedToTerms ? "reg-terms-error" : undefined}
                     />
                     <span>
-                      I agree to the <span className="terms-link">NexBank Terms &amp; Conditions</span> and Privacy Policy.
+                      <label htmlFor="reg-terms">I agree to the</label>{" "}
+                      <Link to="/terms" className="terms-link">NexBank Terms &amp; Conditions</Link>
+                      {" "}and Privacy Policy.
                     </span>
-                  </label>
+                  </div>
                   {errors.agreedToTerms && (
                     <span id="reg-terms-error" className="form-error-msg" role="alert">
                       <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">

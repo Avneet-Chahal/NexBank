@@ -522,9 +522,9 @@ async function runPhase8Tests() {
     assert.strictEqual(res.data?.queryType, "SAVINGS_RATE");
     const fin = res.data?.financialData;
     assert(fin, "financialData missing");
-    // Income: 80,000, Expense: 23,500, Net Savings: 56,500 -> 56,500 / 80,000 = 70.63%
+    // Income: 80,000, Expense: 23,500, Net Savings: 56,500 -> 56,500 / 80,000 = 70.6% (Reports rounding)
     assert.strictEqual(fin.netSavings, 56500);
-    assert.strictEqual(fin.savingsRate, 70.63);
+    assert.strictEqual(fin.savingsRate, 70.6);
 
     console.log(`  ✓ Checkpoint 9 PASSED: Net savings ₹${fin.netSavings} (${fin.savingsRate}% savings rate).`);
     testPassed++;

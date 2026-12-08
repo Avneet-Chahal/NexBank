@@ -47,6 +47,7 @@ const PublicSecurityPage = React.lazy(() => import("../pages/Public/SecurityPage
 const AboutPage = React.lazy(() => import("../pages/Public/AboutPage"));
 const ContactPage = React.lazy(() => import("../pages/Public/ContactPage"));
 const HelpPage = React.lazy(() => import("../pages/Public/HelpPage"));
+const TermsPage = React.lazy(() => import("../pages/Public/TermsPage"));
 
 function PageFallbackLoader() {
   return (
@@ -227,6 +228,7 @@ export function AppRoutes() {
       <Route path="/about" element={<AboutPage />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/help" element={<HelpPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route path="/support" element={<Navigate to="/help" replace />} />
 
       {/* 
