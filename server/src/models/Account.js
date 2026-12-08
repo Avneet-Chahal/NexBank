@@ -77,6 +77,10 @@ const accountSchema = new mongoose.Schema(
       default: 0,
       min: [0, "Account balance cannot be negative"]
     },
+    ledgerRevision: {
+      type: Number,
+      default: 0
+    },
     currency: {
       type: String,
       default: "INR"

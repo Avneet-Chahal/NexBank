@@ -184,7 +184,6 @@ async function runPhase10MasterTestSuite() {
       body: JSON.stringify({
         name: "Emergency Liquidity Reserve",
         targetAmount: 100000,
-        savedAmount: 10000,
         category: "Safety",
         targetDate: "2026-12-31"
       })
@@ -200,11 +199,11 @@ async function runPhase10MasterTestSuite() {
         "Content-Type": "application/json",
         Authorization: `Bearer ${customerToken}`
       },
-      body: JSON.stringify({ amount: 5000 })
+      body: JSON.stringify({ amount: 5000, reference: `phase10-${goalId}-contribution` })
     });
     const contribData = await contribRes.json();
     assert(contribRes.status === 200, "POST /api/goals/:id/contribute increments savings (HTTP 200)");
-    assert(contribData.data?.savedAmount === 15000, "Goal savedAmount correctly reflects 15,000");
+    assert(contribData.data?.savedAmount === 5000, "Goal savedAmount correctly reflects the funded contribution");
 
     console.log("\n--- Customer Workflow 7: Create and Manage a Budget ---");
     const budgetRes = await fetch(`${BASE_URL}/budgets`, {

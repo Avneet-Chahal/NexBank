@@ -13,6 +13,11 @@ export function AccountsDashboardPage({ user, onNavigate, onLogout }) {
     loadAccounts();
   }, []);
 
+  useEffect(() => {
+    window.addEventListener("nexbank_transaction_updated", loadAccounts);
+    return () => window.removeEventListener("nexbank_transaction_updated", loadAccounts);
+  }, []);
+
   const loadAccounts = async () => {
     setIsLoading(true);
     try {

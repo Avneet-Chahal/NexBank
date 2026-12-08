@@ -4,9 +4,32 @@ import { fetchFinancialInsights } from "../../services/analyticsService";
 import { formatCurrency } from "../../services/dashboardService";
 import "./FinancialInsights.css";
 
+function formatMonth(monthKey) {
+  const date = new Date(`${monthKey}-01T00:00:00Z`);
+  if (!monthKey || Number.isNaN(date.getTime())) return "Unavailable";
+  return new Intl.DateTimeFormat("en-IN", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(date);
+}
+
+function formatChange(change) {
+  if (change === null || change === undefined || !Number.isFinite(Number(change))) return "N/A";
+  const value = Number(change);
+  return `${value > 0 ? "+" : ""}${value}%`;
+}
+
+function changeClass(change, positiveIsGood = true) {
+  if (change === null || change === undefined || !Number.isFinite(Number(change))) return "";
+  const isPositive = Number(change) >= 0;
+  return (positiveIsGood === isPositive) ? "val--pos" : "val--neg";
+}
+
 export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
   const [data, setData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
   const [activeView, setActiveView] = useState("all"); // 'all' | 'alerts' | 'trends' | 'budgets'
 
   useEffect(() => {
@@ -19,11 +42,13 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
 
   const loadInsights = async () => {
     setIsLoading(true);
+    setError("");
     try {
       const res = await fetchFinancialInsights();
       setData(res);
     } catch (err) {
       console.error("Failed to load financial insights:", err);
+      setError(err.message || "Unable to load financial insights.");
     } finally {
       setIsLoading(false);
     }
@@ -33,7 +58,16 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
   const monthlyTrends = data?.monthlyTrends || [];
   const categoryBreakdown = data?.categoryBreakdown || [];
   const intelligenceAlerts = data?.intelligenceAlerts || [];
-  const momComparison = data?.momComparison || { incomeChange: 0, expenseChange: 0, savingsChange: 0 };
+  const momComparison = data?.momComparison || {
+    currentMonth: "",
+    previousMonth: "",
+    currentIncome: 0,
+    currentExpense: 0,
+    currentSavings: 0,
+    incomeChange: null,
+    expenseChange: null,
+    savingsChange: null
+  };
   const budgetUtilization = data?.budgetUtilization || [];
   const savingsGoalsProgress = data?.savingsGoalsProgress || [];
 
@@ -54,7 +88,7 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
           </div>
 
           <div className="insights-header__actions">
-            <DataSourceBadge source="MongoDB Atlas Ledger" />
+            <DataSourceBadge source={data?.source || "MongoDB Atlas Authoritative Ledger"} />
             <button
               type="button"
               className="insights-refresh-btn"
@@ -88,12 +122,18 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
             <div className="dashboard-loading__spinner" />
             <h2>Crunching ledger metrics and spending velocity...</h2>
           </div>
+        ) : error ? (
+          <div className="alerts-empty-card">
+            <h4>Financial insights unavailable</h4>
+            <p>{error}</p>
+            <button type="button" className="btn-create-budget" onClick={loadInsights}>Try again</button>
+          </div>
         ) : (
           <>
             {/* Top 4 KPI Metrics */}
             <section className="insights-kpi-grid">
               <div className="insight-kpi-card">
-                <span className="kpi-label">Total Recorded Income</span>
+                <span className="kpi-label">Total Consumer Income</span>
                 <div className="kpi-value kpi-value--income">{formatCurrency(summary.totalIncome)}</div>
                 <div className="kpi-sub">
                   <span>From all verified deposits &amp; credits</span>
@@ -101,11 +141,15 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
               </div>
 
               <div className="insight-kpi-card">
-                <span className="kpi-label">Total Outflows &amp; Spend</span>
+                <span className="kpi-label">Total Consumer Spending</span>
                 <div className="kpi-value kpi-value--expense">{formatCurrency(summary.totalExpense)}</div>
                 <div className="kpi-sub">
-                  <span className={momComparison.expenseChange > 0 ? "trend-up" : "trend-down"}>
-                    {momComparison.expenseChange > 0 ? `+${momComparison.expenseChange}%` : `${momComparison.expenseChange}%`} MoM
+                  <span className={
+                    momComparison.expenseChange === null
+                      ? ""
+                      : momComparison.expenseChange > 0 ? "trend-up" : "trend-down"
+                  }>
+                    {formatChange(momComparison.expenseChange)} MoM
                   </span>
                 </div>
               </div>
@@ -200,9 +244,9 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
                                 title={`Expense: ₹${m.expense}`}
                               />
                             </div>
-                            <span className="month-label">{m.month.slice(5)}</span>
+                            <span className="month-label">{formatMonth(m.month)}</span>
                             <span className="month-savings-tag">
-                              {m.savings >= 0 ? `+₹${Math.round(m.savings / 1000)}k` : `-₹${Math.round(Math.abs(m.savings) / 1000)}k`}
+                              {m.savings > 0 ? "+" : ""}{formatCurrency(m.savings)}
                             </span>
                           </div>
                         );
@@ -221,30 +265,30 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
                 <div className="analytics-card">
                   <div className="card-header-row">
                     <h3 className="card-title">Month-over-Month Velocity Comparison</h3>
-                    <span className="card-badge">{momComparison.currentMonth} vs {momComparison.previousMonth}</span>
+                    <span className="card-badge">{formatMonth(momComparison.currentMonth)} vs {formatMonth(momComparison.previousMonth)}</span>
                   </div>
 
                   <div className="mom-stats-row">
                     <div className="mom-stat-box">
                       <span className="mom-stat-label">Income MoM</span>
-                      <strong className={`mom-stat-val ${momComparison.incomeChange >= 0 ? "val--pos" : "val--neg"}`}>
-                        {momComparison.incomeChange >= 0 ? `+${momComparison.incomeChange}%` : `${momComparison.incomeChange}%`}
+                      <strong className={`mom-stat-val ${changeClass(momComparison.incomeChange)}`}>
+                        {formatChange(momComparison.incomeChange)}
                       </strong>
                       <span className="mom-subtext">{formatCurrency(momComparison.currentIncome)}</span>
                     </div>
 
                     <div className="mom-stat-box">
                       <span className="mom-stat-label">Expense MoM</span>
-                      <strong className={`mom-stat-val ${momComparison.expenseChange <= 0 ? "val--pos" : "val--neg"}`}>
-                        {momComparison.expenseChange > 0 ? `+${momComparison.expenseChange}%` : `${momComparison.expenseChange}%`}
+                      <strong className={`mom-stat-val ${changeClass(momComparison.expenseChange, false)}`}>
+                        {formatChange(momComparison.expenseChange)}
                       </strong>
                       <span className="mom-subtext">{formatCurrency(momComparison.currentExpense)}</span>
                     </div>
 
                     <div className="mom-stat-box">
                       <span className="mom-stat-label">Savings MoM</span>
-                      <strong className={`mom-stat-val ${momComparison.savingsChange >= 0 ? "val--pos" : "val--neg"}`}>
-                        {momComparison.savingsChange >= 0 ? `+${momComparison.savingsChange}%` : `${momComparison.savingsChange}%`}
+                      <strong className={`mom-stat-val ${changeClass(momComparison.savingsChange)}`}>
+                        {formatChange(momComparison.savingsChange)}
                       </strong>
                       <span className="mom-subtext">{formatCurrency(momComparison.currentSavings)}</span>
                     </div>
@@ -275,14 +319,20 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
                                 Due: {new Date(g.targetDate).toLocaleDateString()}
                               </span>
                             </div>
-                            <span className={`goal-status-badge ${g.isCompleted ? "status-done" : g.isBehind ? "status-behind" : "status-track"}`}>
-                              {g.isCompleted ? "Goal Completed" : g.isBehind ? "Behind Schedule" : "On Track"}
+                            <span className={`goal-status-badge ${
+                              g.status === "Completed"
+                                ? "status-done"
+                                : g.status === "Overdue"
+                                  ? "status-overdue"
+                                  : g.status === "Behind Schedule" ? "status-behind" : "status-track"
+                            }`}>
+                              {g.status}
                             </span>
                           </div>
 
                           <div className="goal-progress-bar-bg">
                             <div
-                              className={`goal-progress-bar-fill ${g.isBehind ? "fill--behind" : "fill--normal"}`}
+                              className={`goal-progress-bar-fill ${g.isBehind || g.isOverdue ? "fill--behind" : "fill--normal"}`}
                               style={{ width: `${Math.min(100, g.percentage)}%` }}
                             />
                           </div>
@@ -329,7 +379,7 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
 
                           <div className="cat-bar-meta">
                             <span>{cat.count} transaction{cat.count === 1 ? "" : "s"}</span>
-                            <span>{cat.percentage}% of total expenses</span>
+                            <span>{cat.percentage}% of consumer spending</span>
                           </div>
                         </div>
                       ))
@@ -352,7 +402,7 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
 
                   {budgetUtilization.length === 0 ? (
                     <div className="empty-budgets-box">
-                      <p>No active budgets configured for this billing month.</p>
+                      <p>No budgets have been configured.</p>
                       <button
                         type="button"
                         className="btn-create-budget"
@@ -368,6 +418,7 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
                           <div className="budget-util-header">
                             <div>
                               <strong>{b.category}</strong>
+                              <span className="budget-cap-label">{formatMonth(b.month)}</span>
                               <span className="budget-cap-label">
                                 Cap: {formatCurrency(b.budgetAmount)}
                               </span>

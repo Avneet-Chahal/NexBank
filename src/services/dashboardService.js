@@ -1,6 +1,19 @@
 import { getStorageItem, setStorageItem } from "../utils/storage.js";
 import { getAuthToken } from "./authService.js";
 import { API_BASE_URL } from "./apiConfig.js";
+import {
+  isConsumerExpense,
+  isConsumerIncome,
+  isInternalTransferTransaction,
+  isTransferTransaction
+} from "../../shared/financialTransactionRules.js";
+
+export {
+  isConsumerExpense,
+  isConsumerIncome,
+  isInternalTransferTransaction,
+  isTransferTransaction
+};
 
 // Storage key for non-sensitive transaction explorer UI preferences
 const TX_FILTER_STORAGE_KEY = "nexbank_tx_filter_preferences";
@@ -181,6 +194,61 @@ export function calculateFinancialMetrics(transactions = [], baseBalance = 84250
   };
 }
 
+function calculateSpendingMetrics(transactions = [], selectedDate) {
+  if (!Array.isArray(transactions)) {
+    return calculateFinancialMetrics([], 0);
+  }
+
+  const eligibleTransactions = transactions.filter((transaction) => {
+    if (!selectedDate) return true;
+    if (!transaction.date) return false;
+
+    const txDate = new Date(transaction.date);
+    return !isNaN(txDate.getTime()) &&
+      txDate.getFullYear() === selectedDate.getFullYear() &&
+      txDate.getMonth() === selectedDate.getMonth();
+  });
+  const totalIncome = eligibleTransactions
+    .filter(isConsumerIncome)
+    .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
+  const totalExpenses = eligibleTransactions
+    .filter(isConsumerExpense)
+    .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
+  const netSavings = Math.max(0, totalIncome - totalExpenses);
+  const totalFlow = totalIncome > 0 ? totalIncome : totalExpenses;
+  const expensePercentage = totalFlow > 0
+    ? Math.min(100, Math.round((totalExpenses / totalFlow) * 100))
+    : 0;
+
+  return {
+    totalIncome,
+    totalExpenses,
+    netSavings,
+    availableBalance: 0,
+    expensePercentage,
+    savingsPercentage: totalFlow > 0 ? Math.max(0, 100 - expensePercentage) : 0
+  };
+}
+
+/**
+ * Calculates income and expenses for the selected calendar month.
+ *
+ * @param {Array<object>} transactions
+ * @param {Date} [selectedDate=new Date()]
+ * @returns {ReturnType<typeof calculateFinancialMetrics>}
+ */
+export function calculateMonthlyFinancialMetrics(transactions = [], selectedDate = new Date()) {
+  if (!Array.isArray(transactions) || !(selectedDate instanceof Date) || isNaN(selectedDate.getTime())) {
+    return calculateSpendingMetrics([], selectedDate);
+  }
+
+  return calculateSpendingMetrics(transactions, selectedDate);
+}
+
+export function calculateAllTimeSpendingMetrics(transactions = []) {
+  return calculateSpendingMetrics(transactions);
+}
+
 // Curated modern color palette for category charts
 const CATEGORY_COLORS = [
   "#0052FF", // Primary Blue
@@ -203,7 +271,7 @@ const CATEGORY_COLORS = [
 export function calculateCategoryBreakdown(transactions = []) {
   if (!Array.isArray(transactions) || transactions.length === 0) return [];
 
-  const expenseTx = transactions.filter((tx) => tx.type === "expense");
+  const expenseTx = transactions.filter(isConsumerExpense);
   const totalExpense = expenseTx.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
 
   if (totalExpense === 0) return [];
@@ -283,9 +351,9 @@ export function calculateMonthlyTrends(transactions = []) {
     }
 
     const amt = Number(tx.amount || 0);
-    if (tx.type === "income") {
+    if (isConsumerIncome(tx)) {
       monthlyGroups[monthKey].income += amt;
-    } else if (tx.type === "expense") {
+    } else if (isConsumerExpense(tx)) {
       monthlyGroups[monthKey].expense += amt;
     }
   });

@@ -1,23 +1,16 @@
 import { Router } from "express";
-import mongoose from "mongoose";
 import Transaction from "../models/Transaction.js";
 import Budget from "../models/Budget.js";
 import SavingsGoal from "../models/SavingsGoal.js";
 import RecurringPayment from "../models/RecurringPayment.js";
 import { isDbConnected } from "../config/db.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
+import {
+  calculateFinancialInsights,
+  calculateSavingsGoalProgress
+} from "../services/financialInsightsCalculations.js";
 
 const router = Router();
-
-/**
- * Format Year-Month (e.g. 2026-11)
- */
-function getMonthKey(date) {
-  const d = new Date(date);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  return `${year}-${month}`;
-}
 
 /**
  * @route   GET /api/analytics/financial-insights
@@ -28,20 +21,17 @@ router.get("/financial-insights", requireAuth, async (req, res, next) => {
   try {
     const userId = req.user._id;
 
-    if (!isDbConnected() || !userId) {
-      return res.status(200).json({
-        success: true,
-        source: "Demo Analytics (Offline)",
-        data: {
-          summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: 0 },
-          monthlyTrends: [],
-          categoryBreakdown: [],
-          highestCategories: [],
-          momComparison: { incomeChange: 0, expenseChange: 0, savingsChange: 0 },
-          budgetUtilization: [],
-          savingsGoalsProgress: [],
-          intelligenceAlerts: []
-        }
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        error: { message: "An authenticated user is required for financial insights." }
+      });
+    }
+
+    if (!isDbConnected()) {
+      return res.status(503).json({
+        success: false,
+        error: { message: "Financial insights are unavailable while the ledger database is disconnected." }
       });
     }
 
@@ -57,147 +47,28 @@ router.get("/financial-insights", requireAuth, async (req, res, next) => {
     // 4. Fetch recurring payments
     const subscriptions = await RecurringPayment.find({ user: userId, status: "Active" }).lean();
 
-    // Determine current month & previous month
     const now = new Date();
-    const currentMonthKey = getMonthKey(now);
-    const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const prevMonthKey = getMonthKey(prevMonthDate);
-
-    // Group transactions by month
-    const monthlyMap = {}; // 'YYYY-MM' -> { month, income: 0, expense: 0, savings: 0, count: 0 }
-    const categoryMap = {}; // 'Category' -> { category, total: 0, count: 0 }
-
-    let totalIncome = 0;
-    let totalExpense = 0;
-
-    let currentMonthIncome = 0;
-    let currentMonthExpense = 0;
-    let prevMonthIncome = 0;
-    let prevMonthExpense = 0;
-
-    transactions.forEach((tx) => {
-      const amt = Number(tx.amount) || 0;
-      const type = (tx.type || "").toLowerCase();
-      const mKey = getMonthKey(tx.date || tx.createdAt);
-
-      if (!monthlyMap[mKey]) {
-        monthlyMap[mKey] = { month: mKey, income: 0, expense: 0, savings: 0, count: 0 };
-      }
-      monthlyMap[mKey].count += 1;
-
-      if (type === "income") {
-        totalIncome += amt;
-        monthlyMap[mKey].income += amt;
-        if (mKey === currentMonthKey) currentMonthIncome += amt;
-        if (mKey === prevMonthKey) prevMonthIncome += amt;
-      } else if (type === "expense") {
-        totalExpense += amt;
-        monthlyMap[mKey].expense += amt;
-        if (mKey === currentMonthKey) currentMonthExpense += amt;
-        if (mKey === prevMonthKey) prevMonthExpense += amt;
-
-        const cat = tx.category || "Uncategorized";
-        if (!categoryMap[cat]) {
-          categoryMap[cat] = { category: cat, total: 0, count: 0 };
-        }
-        categoryMap[cat].total += amt;
-        categoryMap[cat].count += 1;
-      }
-    });
-
-    // Compute savings per month
-    const monthlyTrends = Object.values(monthlyMap)
-      .sort((a, b) => a.month.localeCompare(b.month))
-      .map((m) => ({
-        ...m,
-        income: Math.round(m.income * 100) / 100,
-        expense: Math.round(m.expense * 100) / 100,
-        savings: Math.round((m.income - m.expense) * 100) / 100,
-        savingsRate: m.income > 0 ? Math.round(((m.income - m.expense) / m.income) * 1000) / 10 : 0
-      }));
-
-    // Category breakdown sorted descending
-    const categoryBreakdown = Object.values(categoryMap)
-      .map((c) => ({
-        category: c.category,
-        total: Math.round(c.total * 100) / 100,
-        count: c.count,
-        percentage: totalExpense > 0 ? Math.round((c.total / totalExpense) * 1000) / 10 : 0
-      }))
-      .sort((a, b) => b.total - a.total);
-
-    const highestCategories = categoryBreakdown.slice(0, 5);
-
-    // Month-over-month comparison
-    const currentMonthSavings = currentMonthIncome - currentMonthExpense;
-    const prevMonthSavings = prevMonthIncome - prevMonthExpense;
-
-    const calcMoM = (curr, prev) => {
-      if (prev === 0) return curr > 0 ? 100 : 0;
-      return Math.round(((curr - prev) / prev) * 1000) / 10;
-    };
-
-    const momComparison = {
-      currentMonth: currentMonthKey,
-      previousMonth: prevMonthKey,
-      currentIncome: currentMonthIncome,
-      prevIncome: prevMonthIncome,
-      incomeChange: calcMoM(currentMonthIncome, prevMonthIncome),
-      currentExpense: currentMonthExpense,
-      prevExpense: prevMonthExpense,
-      expenseChange: calcMoM(currentMonthExpense, prevMonthExpense),
-      currentSavings: currentMonthSavings,
-      prevSavings: prevMonthSavings,
-      savingsChange: calcMoM(currentMonthSavings, prevMonthSavings)
-    };
-
-    // Budget utilization
-    const currentMonthTxs = transactions.filter((tx) => getMonthKey(tx.date || tx.createdAt) === currentMonthKey);
-    const budgetUtilization = budgets.map((b) => {
-      const spent = currentMonthTxs
-        .filter((tx) => (tx.type || "").toLowerCase() === "expense" && tx.category?.toLowerCase() === b.category?.toLowerCase())
-        .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
-      const cap = Number(b.amount) || 1;
-      const pct = Math.round((spent / cap) * 1000) / 10;
-      let status = "Normal";
-      if (pct >= 100) status = "Exceeded";
-      else if (pct >= 80) status = "Warning";
-
-      return {
-        id: b._id,
-        category: b.category,
-        budgetAmount: cap,
-        spentAmount: Math.round(spent * 100) / 100,
-        remainingAmount: Math.max(0, Math.round((cap - spent) * 100) / 100),
-        utilizationPercentage: pct,
-        status
-      };
-    });
+    const insightMetrics = calculateFinancialInsights({ transactions, budgets, now });
+    const {
+      summary,
+      monthlyTrends,
+      categoryBreakdown,
+      highestCategories,
+      momComparison,
+      budgetUtilization
+    } = insightMetrics;
+    const { totalIncome, totalExpense } = summary;
+    const currentMonthIncome = momComparison.currentIncome;
+    const currentMonthExpense = momComparison.currentExpense;
+    const currentMonthSavings = momComparison.currentSavings;
 
     // Savings goals progress
     const savingsGoalsProgress = goals.map((g) => {
-      const target = Number(g.targetAmount) || 1;
-      const saved = Number(g.savedAmount) || 0;
-      const pct = Math.min(100, Math.round((saved / target) * 1000) / 10);
-
-      const targetD = new Date(g.targetDate);
-      const createdD = new Date(g.createdAt || now);
-      const totalDuration = targetD.getTime() - createdD.getTime();
-      const elapsed = now.getTime() - createdD.getTime();
-      const timeProgressPct = totalDuration > 0 ? Math.min(100, Math.round((elapsed / totalDuration) * 100)) : 100;
-
-      const isBehind = !g.isCompleted && timeProgressPct > pct + 15;
-
       return {
         id: g._id,
         name: g.name,
-        targetAmount: target,
-        savedAmount: saved,
-        percentage: pct,
+        ...calculateSavingsGoalProgress(g, now),
         targetDate: g.targetDate,
-        isCompleted: g.isCompleted || saved >= target,
-        isBehind,
-        timeProgressPct
       };
     });
 
@@ -223,7 +94,7 @@ router.get("/financial-insights", requireAuth, async (req, res, next) => {
         type: "warning",
         category: "Spending Surge",
         title: "Monthly Spending Increased",
-        description: `Your spending rose by ${momComparison.expenseChange}% this month compared to ${prevMonthKey}. The largest share was in ${topCurrentCat}.`,
+        description: `Your spending rose by ${momComparison.expenseChange}% this month compared to ${momComparison.previousMonth}. The largest share was in ${topCurrentCat}.`,
         metric: `+${momComparison.expenseChange}% MoM`,
         suggestedAction: "Review recent card and expense transactions to control discretionary outlays."
       });
@@ -253,17 +124,26 @@ router.get("/financial-insights", requireAuth, async (req, res, next) => {
       });
     });
 
-    // Rule 3: Goal Velocity Behind Schedule
-    const laggingGoals = savingsGoalsProgress.filter((g) => g.isBehind);
+    // Rule 3: Goal deadlines and progress
+    const laggingGoals = savingsGoalsProgress.filter((g) =>
+      g.status === "Overdue" || g.status === "Behind Schedule"
+    );
     laggingGoals.forEach((g) => {
+      const isOverdue = g.status === "Overdue";
       intelligenceAlerts.push({
         id: `alert-goal-${g.id}`,
-        type: "info",
+        type: isOverdue ? "danger" : "info",
         category: "Savings Goal",
-        title: `Goal Behind Schedule: ${g.name}`,
-        description: `${g.name} is at ${g.percentage}% completion while timeline is ${g.timeProgressPct}% elapsed.`,
-        metric: `${g.percentage}% vs ${g.timeProgressPct}% Time`,
-        suggestedAction: "Increase scheduled monthly contributions to reach target date on time."
+        title: `${g.status}: ${g.name}`,
+        description: isOverdue
+          ? `${g.name} passed its target date and is ${g.percentage}% complete.`
+          : `${g.name} is at ${g.percentage}% completion against ${g.timeProgressPct}% expected progress.`,
+        metric: isOverdue
+          ? `${g.percentage}% Complete`
+          : `${g.percentage}% vs ${g.timeProgressPct}% Expected`,
+        suggestedAction: isOverdue
+          ? "Review the goal deadline and update the plan or target date."
+          : "Increase scheduled contributions to catch up with the goal timeline."
       });
     });
 

@@ -19,6 +19,21 @@ export const DEFAULT_SAVINGS_CURRENCY = "INR";
 /** Milestone window in days for automated deadline reminders */
 export const SAVINGS_REMINDER_WINDOW_DAYS = 10;
 
+export function createContributionReference() {
+  if (!globalThis.crypto?.randomUUID) {
+    throw new Error("Secure contribution references are unavailable in this browser.");
+  }
+  return `goal-contribution-${globalThis.crypto.randomUUID()}`;
+}
+
+export function normalizeContributionAmount(amount) {
+  const contributionAmount = Number(amount);
+  if (!Number.isFinite(contributionAmount) || contributionAmount <= 0) {
+    throw new Error("Contribution amount must be greater than zero.");
+  }
+  return contributionAmount;
+}
+
 /**
  * @typedef {Object} SavingsGoal
  * @property {string} id - Unique goal ID or MongoDB ObjectId
@@ -157,7 +172,6 @@ export async function fetchGoals() {
  * @param {object} goalData
  * @param {string} goalData.name - Title of the savings goal
  * @param {number|string} goalData.targetAmount - Target savings balance
- * @param {number|string} [goalData.savedAmount=0] - Initial saved balance
  * @param {string} goalData.targetDate - Target completion deadline
  * @param {string} [goalData.category='General'] - Savings category
  * @returns {Promise<SavingsGoal>} Created savings goal record
@@ -234,10 +248,17 @@ export async function updateGoal(id, updates) {
 /**
  * Process contribution towards a goal
  */
-export async function contributeToGoal(id, amount) {
+export async function contributeToGoal(id, amount, reference) {
   const token = getAuthToken();
   if (!token) {
     throw new Error("Authentication session expired or not found. Please sign in to contribute to goals.");
+  }
+  const contributionAmount = normalizeContributionAmount(amount);
+  if (typeof reference !== "string" || !reference.trim()) {
+    throw new Error("A unique contribution reference is required.");
+  }
+  if (typeof reference !== "string" || !reference.trim()) {
+    throw new Error("A unique contribution reference is required.");
   }
 
   const headers = {
@@ -249,7 +270,7 @@ export async function contributeToGoal(id, amount) {
   const response = await fetch(`http://localhost:5000/api/goals/${id}/contribute`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ amount })
+    body: JSON.stringify({ amount: contributionAmount, reference })
   });
 
   const resJson = await response.json().catch(() => ({}));

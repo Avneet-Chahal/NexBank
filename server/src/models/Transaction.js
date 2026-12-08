@@ -135,6 +135,25 @@ const TransactionSchema = new mongoose.Schema(
       default: null,
       index: true
     },
+    goal: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "SavingsGoal",
+      default: null,
+      index: true
+    },
+    allocationType: {
+      type: String,
+      enum: ["savings_goal"],
+      default: undefined,
+      index: true
+    },
+    reference: {
+      type: String,
+      trim: true,
+      default: undefined,
+      unique: true,
+      sparse: true
+    },
     merchant: {
       type: String,
       trim: true,

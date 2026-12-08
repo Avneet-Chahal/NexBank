@@ -505,6 +505,14 @@ async function runPhase7Tests() {
       portfolioSummary.internalWealth + portfolioSummary.externalTrackedWealth,
       "totalTrackedWealth must equal internal + external wealth"
     );
+    const internalBalanceFromAccounts = accounts
+      .filter((account) => !account.isExternal)
+      .reduce((sum, account) => sum + Number(account.balance || 0), 0);
+    assert.strictEqual(
+      portfolioSummary.internalWealth,
+      internalBalanceFromAccounts,
+      "Internal portfolio wealth must use the ledger-derived account balances"
+    );
 
     // Test unified transactions endpoint
     const txRes = await request("GET", "/api/financial-transactions", null, { Authorization: `Bearer ${tokenA}` });
@@ -512,11 +520,134 @@ async function runPhase7Tests() {
     assert(txRes.data.analytics, "Missing financial transactions analytics");
     assert(txRes.data.analytics.totalInflow >= 125000, "Total inflow should include salary credit");
     assert(txRes.data.analytics.totalOutflow > 0, "Total outflow calculated");
+    const storedTransactions = await Transaction.find({ user: userAId })
+      .select("type amount status isReversed");
+    const expectedInflow = storedTransactions
+      .filter((tx) =>
+        ["income", "credit"].includes(tx.type) &&
+        !["Cancelled", "Failed", "Reversed"].includes(tx.status) &&
+        !tx.isReversed
+      )
+      .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+    const expectedOutflow = storedTransactions
+      .filter((tx) =>
+        ["expense", "debit"].includes(tx.type) &&
+        !["Cancelled", "Failed", "Reversed"].includes(tx.status) &&
+        !tx.isReversed
+      )
+      .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+    assert.strictEqual(txRes.data.analytics.totalInflow, expectedInflow);
+    assert.strictEqual(txRes.data.analytics.totalOutflow, expectedOutflow);
     assert.strictEqual(
       txRes.data.analytics.netPosition,
       txRes.data.analytics.totalInflow - txRes.data.analytics.totalOutflow,
       "netPosition = totalInflow - totalOutflow"
     );
+
+    const allSourceTxRes = await request(
+      "GET",
+      "/api/financial-transactions?sourceType=all",
+      null,
+      { Authorization: `Bearer ${tokenA}` }
+    );
+    assert.strictEqual(allSourceTxRes.status, 200);
+    assert.strictEqual(
+      allSourceTxRes.data.analytics.totalInflow,
+      txRes.data.analytics.totalInflow,
+      "The all-source filter must include imported and native credits"
+    );
+    assert.strictEqual(
+      allSourceTxRes.data.analytics.totalOutflow,
+      txRes.data.analytics.totalOutflow,
+      "The all-source filter must include imported and native debits"
+    );
+
+    const balanceBeforeGrocery = Number(primaryAccountA.availableBalance);
+    const inflowBeforeGrocery = txRes.data.analytics.totalInflow;
+    const outflowBeforeGrocery = txRes.data.analytics.totalOutflow;
+    const groceryRes = await request("POST", "/api/transactions", {
+      title: "Grocery",
+      category: "Food",
+      type: "expense",
+      amount: 200
+    }, { Authorization: `Bearer ${tokenA}` });
+    assert.strictEqual(groceryRes.status, 201, "Grocery debit should be saved through the transaction API");
+
+    const dashboardTransactionsRes = await request(
+      "GET",
+      "/api/transactions",
+      null,
+      { Authorization: `Bearer ${tokenA}` }
+    );
+    assert(
+      dashboardTransactionsRes.data.data.some((tx) => tx._id === groceryRes.data.data._id),
+      "Dashboard transaction source should return the new Grocery debit"
+    );
+
+    const accountsAfterGroceryRes = await request(
+      "GET",
+      "/api/accounts",
+      null,
+      { Authorization: `Bearer ${tokenA}` }
+    );
+    const primaryAfterGrocery = accountsAfterGroceryRes.data.data.find(
+      (account) => account._id === primaryAccountA._id
+    );
+    assert.strictEqual(
+      primaryAfterGrocery.availableBalance,
+      balanceBeforeGrocery - 200,
+      "Account ledger balance should include the new Grocery debit once"
+    );
+
+    const financesAfterGroceryRes = await request(
+      "GET",
+      "/api/financial-accounts",
+      null,
+      { Authorization: `Bearer ${tokenA}` }
+    );
+    const financePrimary = financesAfterGroceryRes.data.accounts.find(
+      (account) => account._id === primaryAccountA._id
+    );
+    assert.strictEqual(financePrimary.balance, primaryAfterGrocery.availableBalance);
+
+    const analyticsAfterGroceryRes = await request(
+      "GET",
+      "/api/financial-transactions?sourceType=all",
+      null,
+      { Authorization: `Bearer ${tokenA}` }
+    );
+    assert.strictEqual(analyticsAfterGroceryRes.data.analytics.totalInflow, inflowBeforeGrocery);
+    assert.strictEqual(analyticsAfterGroceryRes.data.analytics.totalOutflow, outflowBeforeGrocery + 200);
+
+    const statementAfterGroceryRes = await request(
+      "GET",
+      `/api/accounts/${primaryAccountA._id}/statement`,
+      null,
+      { Authorization: `Bearer ${tokenA}` }
+    );
+    assert.strictEqual(
+      statementAfterGroceryRes.data.data.closingBalance,
+      primaryAfterGrocery.availableBalance,
+      "Statement closing balance should match the account ledger after the debit"
+    );
+    const refreshedAccountsRes = await request(
+      "GET",
+      "/api/financial-accounts",
+      null,
+      { Authorization: `Bearer ${tokenA}` }
+    );
+    assert.strictEqual(
+      refreshedAccountsRes.data.portfolioSummary.totalTrackedWealth,
+      financesAfterGroceryRes.data.portfolioSummary.totalTrackedWealth,
+      "Refreshing Finances should not change tracked wealth"
+    );
+    const cleanupGroceryRes = await request(
+      "DELETE",
+      `/api/transactions/${groceryRes.data.data._id}`,
+      null,
+      { Authorization: `Bearer ${tokenA}` }
+    );
+    assert.strictEqual(cleanupGroceryRes.status, 200, "Test Grocery debit should be removed from its test user");
 
     console.log("  ✓ Checkpoint 12 PASSED: Unified ledger balances and multi-source analytics match.");
     testPassed++;

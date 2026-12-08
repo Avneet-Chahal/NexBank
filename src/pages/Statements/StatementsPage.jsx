@@ -34,6 +34,11 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
   }, []);
 
   useEffect(() => {
+    window.addEventListener("nexbank_transaction_updated", loadInitialData);
+    return () => window.removeEventListener("nexbank_transaction_updated", loadInitialData);
+  }, []);
+
+  useEffect(() => {
     if (urlAccountId) {
       setSelectedAccountId(urlAccountId);
     }

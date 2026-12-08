@@ -5,6 +5,7 @@ import { handleCsvUpload } from "../middleware/uploadMiddleware.js";
 import { isDbConnected } from "../config/db.js";
 import Transaction from "../models/Transaction.js";
 import Account from "../models/Account.js";
+import { computeAccountBalance } from "../services/accountBalanceService.js";
 import ImportBatch from "../models/ImportBatch.js";
 import {
   parseCsvText,
@@ -401,15 +402,52 @@ router.get("/financial-accounts", requireAuth, async (req, res, next) => {
       const internalAccounts = allAccounts.filter((a) => !a.isExternal);
       const externalAccounts = allAccounts.filter((a) => a.isExternal);
 
-      const totalInternalBalance = internalAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
-      const totalExternalBalance = externalAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
-      const totalTrackedBalance = totalInternalBalance + totalExternalBalance;
+      const accountsWithBalances = await Promise.all(allAccounts.map(async (account) => {
+        const accountData = account.toJSON();
+        const currentBalance = account.isExternal
+          ? Number(account.balance) || 0
+          : await computeAccountBalance(req.user, account);
+
+        return {
+          ...accountData,
+          balance: currentBalance,
+          availableBalance: currentBalance,
+          ledgerBalance: currentBalance
+        };
+      }));
+      const internalBalanceById = new Map(
+        accountsWithBalances
+          .filter((account) => !account.isExternal)
+          .map((account) => [String(account._id || account.id), Number(account.balance) || 0])
+      );
+      const totalInternalBalance = internalAccounts.reduce(
+        (sum, account) => sum + (internalBalanceById.get(String(account._id)) || 0),
+        0
+      );
+      const allocationTotals = await Transaction.aggregate([
+        {
+          $match: {
+            user: new mongoose.Types.ObjectId(userId),
+            allocationType: "savings_goal",
+            type: "expense",
+            status: { $nin: ["Cancelled", "Failed", "Reversed"] },
+            isReversed: { $ne: true }
+          }
+        },
+        { $group: { _id: null, total: { $sum: "$amount" } } }
+      ]);
+      const allocatedSavingsBalance = Number(allocationTotals[0]?.total || 0);
+      const totalExternalBalance = externalAccounts.reduce((sum, account) => sum + (Number(account.balance) || 0), 0);
+      const totalTrackedBalance = totalInternalBalance + allocatedSavingsBalance + totalExternalBalance;
+      const totalInternalWealth = totalInternalBalance + allocatedSavingsBalance;
 
       const portfolioSummary = {
         totalTrackedWealth: Math.round(totalTrackedBalance * 100) / 100,
         totalTrackedBalance: Math.round(totalTrackedBalance * 100) / 100,
-        internalWealth: Math.round(totalInternalBalance * 100) / 100,
+        internalWealth: Math.round(totalInternalWealth * 100) / 100,
+        totalInternalWealth: Math.round(totalInternalWealth * 100) / 100,
         totalInternalBalance: Math.round(totalInternalBalance * 100) / 100,
+        allocatedSavingsBalance: Math.round(allocatedSavingsBalance * 100) / 100,
         externalTrackedWealth: Math.round(totalExternalBalance * 100) / 100,
         totalExternalBalance: Math.round(totalExternalBalance * 100) / 100,
         internalCount: internalAccounts.length,
@@ -419,8 +457,8 @@ router.get("/financial-accounts", requireAuth, async (req, res, next) => {
 
       return res.status(200).json({
         success: true,
-        accounts: allAccounts,
-        data: allAccounts,
+        accounts: accountsWithBalances,
+        data: accountsWithBalances,
         portfolioSummary,
         summary: portfolioSummary,
         timestamp: new Date().toISOString()
@@ -566,7 +604,7 @@ router.get("/financial-transactions", requireAuth, async (req, res, next) => {
     if (isDbConnected()) {
       const query = { user: userId };
 
-      if (sourceType) {
+      if (sourceType && sourceType !== "all") {
         query.sourceType = sourceType;
       }
       if (accountId && mongoose.isValidObjectId(accountId)) {
@@ -606,12 +644,13 @@ router.get("/financial-transactions", requireAuth, async (req, res, next) => {
       ]);
 
       // Calculate aggregated analytics across all matching transactions
-      const allMatching = await Transaction.find(query).select("type amount category sourceType");
+      const allMatching = await Transaction.find(query).select("type amount category status isReversed sourceType allocationType");
       let totalInflow = 0;
       let totalOutflow = 0;
       const categoryBreakdown = {};
 
       allMatching.forEach((t) => {
+        if (["Cancelled", "Failed", "Reversed"].includes(t.status) || t.isReversed || t.allocationType === "savings_goal") return;
         const amt = Number(t.amount) || 0;
         if (t.type === "credit" || t.type === "income") {
           totalInflow += amt;

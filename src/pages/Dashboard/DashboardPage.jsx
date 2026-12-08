@@ -4,7 +4,9 @@ import {
   createTransaction,
   updateTransaction,
   deleteTransaction,
-  calculateFinancialMetrics,
+  calculateAllTimeSpendingMetrics,
+  calculateMonthlyFinancialMetrics,
+  isInternalTransferTransaction,
   calculateCategoryBreakdown,
   calculateMonthlyTrends,
   filterAndSortTransactions,
@@ -19,6 +21,7 @@ import CategoryBreakdownChart from "./components/CategoryBreakdownChart";
 import MonthOverMonthCard from "./components/MonthOverMonthCard";
 import { fetchGoals } from "../../services/savingsService";
 import { fetchCards } from "../../services/cardService";
+import { fetchAccounts } from "../../services/accountService";
 import "./Dashboard.css";
 
 /**
@@ -91,6 +94,25 @@ export function DashboardPage({
   }, []);
 
   useEffect(() => {
+    const refreshDashboard = () => loadData();
+    const refreshGoals = () => {
+      fetchGoals()
+        .then((result) => {
+          setGoals(result.goals || []);
+          setGoalsSource(result.source || "");
+        })
+        .catch((err) => console.error("Dashboard savings goals refresh error:", err));
+    };
+
+    window.addEventListener("nexbank_transaction_updated", refreshDashboard);
+    window.addEventListener("nexbank_goal_updated", refreshGoals);
+    return () => {
+      window.removeEventListener("nexbank_transaction_updated", refreshDashboard);
+      window.removeEventListener("nexbank_goal_updated", refreshGoals);
+    };
+  }, []);
+
+  useEffect(() => {
     let isMounted = true;
 
     fetchGoals()
@@ -142,8 +164,17 @@ export function DashboardPage({
     setError(null);
     try {
       const abortSignal = signal instanceof AbortSignal ? signal : undefined;
-      const responseData = await fetchDashboardData({ signal: abortSignal });
-      setData(responseData);
+      const [responseData, accountData] = await Promise.all([
+        fetchDashboardData({ signal: abortSignal }),
+        fetchAccounts()
+      ]);
+      const primaryAccount = accountData.accounts.find(
+        (account) => account.accountNumber === user?.accountNumber
+      ) || accountData.accounts.find((account) => account.isPrimary) || accountData.accounts[0];
+      const authoritativeBalance = primaryAccount
+        ? Number(primaryAccount.availableBalance ?? primaryAccount.balance)
+        : undefined;
+      setData({ ...responseData, authoritativeBalance });
     } catch (err) {
       if (err.name === "AbortError") return;
       console.error("Dashboard loading error:", err);
@@ -328,8 +359,12 @@ export function DashboardPage({
 
   // Dynamically calculate metrics using reduce()
   const metrics = useMemo(
-    () => calculateFinancialMetrics(data.transactions, balance),
-    [data.transactions, balance]
+    () => calculateMonthlyFinancialMetrics(data.transactions),
+    [data.transactions]
+  );
+  const allTimeMetrics = useMemo(
+    () => calculateAllTimeSpendingMetrics(data.transactions),
+    [data.transactions]
   );
 
   // Category expense breakdown calculation
@@ -698,7 +733,9 @@ export function DashboardPage({
 
                 <div>
                   <div className="virtual-card__balance-label">Total Balance</div>
-                  <div className="virtual-card__balance">{formatCurrency(metrics.availableBalance)}</div>
+                  <div className="virtual-card__balance">
+                    {formatCurrency(data.authoritativeBalance ?? balance)}
+                  </div>
                 </div>
 
                 <div className="virtual-card__bottom">
@@ -947,7 +984,8 @@ export function DashboardPage({
                 <div className="transactions-list">
                   {displayedTransactions.length > 0 ? (
                     displayedTransactions.slice(0, 5).map((tx) => {
-                      const isIncome = tx.type === "income";
+                      const isIncome = tx.type === "income" || tx.type === "credit";
+                      const isInternalTransfer = isInternalTransferTransaction(tx);
                       const txKey = tx._id || tx.id || tx.transactionId;
                       return (
                         <div key={txKey} className="transaction-item">
@@ -963,7 +1001,7 @@ export function DashboardPage({
                                 )}
                               </div>
                               <div className="transaction-item__meta">
-                                <span>{tx.category}</span>
+                                <span>{isInternalTransfer ? "Internal Transfer" : tx.category}</span>
                                 <span>&bull;</span>
                                 <span>{tx.status || "Completed"}</span>
                                 {tx.description && (
@@ -1092,12 +1130,12 @@ export function DashboardPage({
                     <div className="spending-bar-group">
                       <div className="spending-bar-label">
                         <span>Expenses</span>
-                        <span>{metrics.expensePercentage}% ({formatCurrency(metrics.totalExpenses)})</span>
+                        <span>{allTimeMetrics.expensePercentage}% ({formatCurrency(allTimeMetrics.totalExpenses)})</span>
                       </div>
                       <div className="spending-bar-track">
                         <div
                           className="spending-bar-fill spending-bar-fill--expense"
-                          style={{ width: `${metrics.expensePercentage}%` }}
+                          style={{ width: `${allTimeMetrics.expensePercentage}%` }}
                         />
                       </div>
                     </div>
@@ -1106,12 +1144,12 @@ export function DashboardPage({
                     <div className="spending-bar-group">
                       <div className="spending-bar-label">
                         <span>Net Savings</span>
-                        <span>{metrics.savingsPercentage}% ({formatCurrency(metrics.netSavings)})</span>
+                        <span>{allTimeMetrics.savingsPercentage}% ({formatCurrency(allTimeMetrics.netSavings)})</span>
                       </div>
                       <div className="spending-bar-track">
                         <div
                           className="spending-bar-fill spending-bar-fill--savings"
-                          style={{ width: `${metrics.savingsPercentage}%` }}
+                          style={{ width: `${allTimeMetrics.savingsPercentage}%` }}
                         />
                       </div>
                     </div>

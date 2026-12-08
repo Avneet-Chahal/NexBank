@@ -132,11 +132,22 @@ async function runTests() {
     assert(newGoalRes.status === 201, 'POST /api/goals creates a savings goal (201)');
     const createdGoalId = newGoalRes.body.data.id || newGoalRes.body.data._id;
 
-    const contribRes = await request('POST', `/api/goals/${createdGoalId}/contribute`, {
-      amount: 250
+    const invalidContribRes = await request('POST', `/api/goals/${createdGoalId}/contribute`, {
+      amount: 0,
+      reference: "test-invalid-contribution"
     }, { Authorization: `Bearer ${token}` });
-    assert(contribRes.status === 200, 'POST /api/goals/:id/contribute increments savings progress (200)');
-    assert(contribRes.body.data.savedAmount >= 250, 'Contributed amount reflected in goal');
+    assert(invalidContribRes.status === 400, 'Zero contribution is rejected');
+
+    const offlineContribRes = await request('POST', `/api/goals/${createdGoalId}/contribute`, {
+      amount: 250,
+      reference: "test-offline-contribution"
+    }, { Authorization: `Bearer ${token}` });
+    assert(offlineContribRes.status === 503, 'Contribution is rejected when the account ledger is unavailable');
+    const unchangedGoalRes = await request('GET', '/api/goals', null, { Authorization: `Bearer ${token}` });
+    assert(
+      unchangedGoalRes.body.data.find((goal) => (goal.id || goal._id) === createdGoalId)?.savedAmount === 0,
+      'Rejected contribution leaves goal progress unchanged'
+    );
 
     // 3. Cards Management Tests
     const cardsRes = await request('GET', '/api/cards', null, { Authorization: `Bearer ${token}` });

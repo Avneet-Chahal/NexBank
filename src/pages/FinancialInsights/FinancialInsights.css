@@ -493,6 +493,7 @@
 }
 .status-done { background: #dcfce7; color: #166534; }
 .status-behind { background: #fee2e2; color: #991b1b; }
+.status-overdue { background: #fecaca; color: #7f1d1d; }
 .status-track { background: #e0f2fe; color: #0369a1; }
 .goal-progress-bar-bg {
   width: 100%;

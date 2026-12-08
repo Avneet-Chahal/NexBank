@@ -1,7 +1,7 @@
 /**
  * @file budgetService.js
  * @description Enterprise budget management service for NexBank.
- * 
+ *
  * Architecture & Data Flow:
  * - Primary Layer: Express REST API (/api/budgets) authenticated via JWT Bearer tokens.
  * - Resilience Layer: LocalStorage fallback for offline demonstration and testing.
@@ -10,6 +10,11 @@
 
 import { getAuthToken } from "./authService.js";
 import { getStorageItem, setStorageItem } from "../utils/storage.js";
+import {
+  getTransactionMonthKey,
+  isConsumerExpense,
+  isEligibleFinancialTransaction
+} from "../../shared/financialTransactionRules.js";
 
 const LOCAL_BUDGETS_KEY = "nexbank_local_budgets";
 
@@ -43,7 +48,7 @@ export const BUDGET_EXCEEDED_THRESHOLD_PERCENT = 100;
 
 /**
  * Formats a YYYY-MM string into a localized human-readable display string
- * 
+ *
  * @param {string} yearMonth - Month string in "YYYY-MM" format
  * @returns {string} Formatted label (e.g. "August 2026")
  */
@@ -82,7 +87,7 @@ function saveLocalBudgets(budgets) {
 
 /**
  * Fetch monthly budgets from Express backend or offline fallback
- * 
+ *
  * @param {string} [month] - Month string filter (YYYY-MM)
  * @returns {Promise<{ budgets: Array<BudgetRecord>, source: string }>} Resolves with list of budgets and active data source
  */
@@ -117,7 +122,7 @@ export async function fetchBudgets(month) {
 
 /**
  * Create or upsert a category budget
- * 
+ *
  * @param {object} params
  * @param {string} params.category - Budget category name
  * @param {number|string} params.amount - Numeric budget allocation
@@ -217,27 +222,26 @@ export async function deleteBudget(id) {
  * }}
  */
 export function calculateBudgetStatus(budget, transactions = []) {
-  if (!budget || !budget.amount) {
+  const budgetAmount = Number(budget?.amount);
+  if (!budget || !Number.isFinite(budgetAmount) || budgetAmount <= 0) {
     return { spent: 0, remaining: 0, percentage: 0, isWarning: false, isExceeded: false, status: "normal" };
   }
 
-  const budgetMonth = budget.month;
-  const categoryName = budget.category.toLowerCase();
+  const budgetMonth = String(budget.month || "");
+  const categoryName = String(budget.category || "").trim().toLowerCase();
 
-  // Find all expenses in this category matching the budget month
   const spent = transactions
     .filter((tx) => {
-      if (tx.type !== "expense") return false;
-      if (!tx.category || tx.category.toLowerCase() !== categoryName) return false;
-      if (budgetMonth && tx.date) {
-        const dateStr = typeof tx.date === "string" ? tx.date : new Date(tx.date).toISOString();
-        return dateStr.startsWith(budgetMonth);
-      }
-      return true;
+      return isEligibleFinancialTransaction(tx) &&
+        isConsumerExpense(tx) &&
+        String(tx.category || "").trim().toLowerCase() === categoryName &&
+        getTransactionMonthKey(tx.date) === budgetMonth;
     })
-    .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+    .reduce((sum, tx) => {
+      const amount = Number(tx.amount);
+      return sum + (Number.isFinite(amount) ? amount : 0);
+    }, 0);
 
-  const budgetAmount = Number(budget.amount);
   const remaining = budgetAmount - spent;
   const percentage = Math.round((spent / budgetAmount) * 100);
 

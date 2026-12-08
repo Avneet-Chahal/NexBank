@@ -28,15 +28,16 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
   const [accountSummary, setAccountSummary] = useState({
     totalTrackedBalance: 0,
     totalInternalBalance: 0,
+    allocatedSavingsBalance: 0,
     totalExternalBalance: 0
   });
 
   const [transactions, setTransactions] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
   const [analytics, setAnalytics] = useState({
-    totalIncome: 0,
-    totalExpense: 0,
-    netSavings: 0,
+    totalInflow: 0,
+    totalOutflow: 0,
+    netPosition: 0,
     categoryBreakdown: [],
     sourceBreakdown: {}
   });
@@ -99,6 +100,14 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
 
   useEffect(() => {
     loadData(1);
+  }, [sourceFilter, accountFilter, categoryFilter, typeFilter, searchQuery]);
+
+  useEffect(() => {
+    const refreshFinances = () => loadData(1);
+    window.addEventListener("nexbank_transaction_updated", refreshFinances);
+    return () => {
+      window.removeEventListener("nexbank_transaction_updated", refreshFinances);
+    };
   }, [sourceFilter, accountFilter, categoryFilter, typeFilter, searchQuery]);
 
   const handleCreateExternalAccount = async (e) => {
@@ -230,6 +239,8 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
             <div className="nex-fin-card__split">
               <span>NexBank: {formatCurrency(accountSummary.totalInternalBalance)}</span>
               <span>•</span>
+              <span>Goals: {formatCurrency(accountSummary.allocatedSavingsBalance)}</span>
+              <span>•</span>
               <span>External: {formatCurrency(accountSummary.totalExternalBalance)}</span>
             </div>
           </div>
@@ -246,7 +257,7 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
               </div>
             </div>
             <div className="nex-fin-card__value nex-fin-card__value--income">
-              +{formatCurrency(analytics.totalIncome)}
+              +{formatCurrency(analytics.totalInflow)}
             </div>
             <span className="nex-fin-card__hint">Deposits, payroll & external credits</span>
           </div>
@@ -263,7 +274,7 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
               </div>
             </div>
             <div className="nex-fin-card__value nex-fin-card__value--expense">
-              -{formatCurrency(analytics.totalExpense)}
+              -{formatCurrency(analytics.totalOutflow)}
             </div>
             <span className="nex-fin-card__hint">Debits, shopping & statement withdrawals</span>
           </div>
@@ -280,11 +291,11 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
                 </svg>
               </div>
             </div>
-            <div className={`nex-fin-card__value ${analytics.netSavings >= 0 ? "nex-fin-card__value--income" : "nex-fin-card__value--expense"}`}>
-              {analytics.netSavings >= 0 ? "+" : ""}{formatCurrency(analytics.netSavings)}
+            <div className={`nex-fin-card__value ${analytics.netPosition >= 0 ? "nex-fin-card__value--income" : "nex-fin-card__value--expense"}`}>
+              {analytics.netPosition >= 0 ? "+" : ""}{formatCurrency(analytics.netPosition)}
             </div>
             <span className="nex-fin-card__hint">
-              {analytics.netSavings >= 0 ? "Positive cash surplus" : "Net deficit in tracked period"}
+              {analytics.netPosition >= 0 ? "Positive cash surplus" : "Net deficit in tracked period"}
             </span>
           </div>
         </section>
@@ -461,7 +472,7 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
                 </thead>
                 <tbody>
                   {transactions.map((tx) => {
-                    const isIncome = tx.type === "income";
+                    const isIncome = tx.type === "income" || tx.type === "credit";
                     const displayAmt = `${isIncome ? "+" : "-"}${formatCurrency(tx.amount)}`;
 
                     return (

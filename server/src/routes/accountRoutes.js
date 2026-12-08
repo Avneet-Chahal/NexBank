@@ -16,6 +16,7 @@ import { AccountClosureRequest } from "../models/AccountClosureRequest.js";
 import { Notification } from "../models/Notification.js";
 import { Transfer } from "../models/Transfer.js";
 import { isDbConnected } from "../config/db.js";
+import { computeAccountBalance } from "../services/accountBalanceService.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -73,34 +74,6 @@ async function ensurePrimaryAccount(user) {
   }
 
   return existing;
-}
-
-/**
- * Calculates authoritative account balance based on transactions ledger
- */
-async function computeAccountBalance(user, account) {
-  if (!isDbConnected() || !account) return account?.balance || 0;
-
-  const base = Number(account.balance || 0);
-  // Find transactions associated with this account or user
-  const txQuery = { user: user._id };
-  if (account.accountNumber) {
-    txQuery.$or = [
-      { accountNumber: account.accountNumber },
-      { accountNumber: { $exists: false } },
-      { accountNumber: "" }
-    ];
-  }
-
-  const txs = await Transaction.find(txQuery);
-  const totalIncome = txs
-    .filter((t) => t.type === "income" && t.status !== "Cancelled")
-    .reduce((acc, t) => acc + Number(t.amount || 0), 0);
-  const totalExpenses = txs
-    .filter((t) => t.type === "expense" && t.status !== "Cancelled")
-    .reduce((acc, t) => acc + Number(t.amount || 0), 0);
-
-  return Math.max(0, base + totalIncome - totalExpenses);
 }
 
 // =============================================================================

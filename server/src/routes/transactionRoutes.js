@@ -8,6 +8,7 @@ import {
   deleteTransaction
 } from "../data/transactionStore.js";
 import { Transaction } from "../models/Transaction.js";
+import { Account } from "../models/Account.js";
 import { isDbConnected } from "../config/db.js";
 import {
   validateTransactionId,
@@ -191,9 +192,19 @@ router.post("/", requireAuth, ensureActiveAccount, validateTransactionCreate, as
       const userId = req.user._id || req.user.id;
       const uniqueSuffix = `${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
       const transactionId = `TX-${uniqueSuffix}`;
+      const account = await Account.findOne({
+        user: userId,
+        isPrimary: true,
+        accountStatus: "Active"
+      }) || await Account.findOne({
+        user: userId,
+        accountStatus: "Active"
+      }).sort({ createdAt: 1 });
 
       const createdTx = await Transaction.create({
         user: userId,
+        account: account?._id || null,
+        accountNumber: account?.accountNumber || req.user.accountNumber || "",
         transactionId: transactionId,
         title: req.validatedBody.title,
         category: req.validatedBody.category,
@@ -269,6 +280,18 @@ router.patch("/:id", requireAuth, ensureActiveAccount, validateTransactionId, va
           error: {
             message: "Access Denied: You do not have permission to modify another user's transaction.",
             statusCode: 403,
+            id
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (existingTx.allocationType === "savings_goal") {
+        return res.status(409).json({
+          success: false,
+          error: {
+            message: "Internal savings allocations cannot be edited.",
+            statusCode: 409,
             id
           },
           timestamp: new Date().toISOString()
@@ -358,6 +381,18 @@ router.put("/:id", requireAuth, ensureActiveAccount, validateTransactionId, vali
         });
       }
 
+      if (existingTx.allocationType === "savings_goal") {
+        return res.status(409).json({
+          success: false,
+          error: {
+            message: "Internal savings allocations cannot be edited.",
+            statusCode: 409,
+            id
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
       const { id: _, userId: __, balance: ___, accountBalance: ____, ...allowedUpdates } = req.body;
 
       const updated = await Transaction.findOneAndUpdate(idQuery, allowedUpdates, {
@@ -435,6 +470,18 @@ router.delete("/:id", requireAuth, validateTransactionId, async (req, res, next)
           error: {
             message: "Access Denied: You do not have permission to delete another user's transaction.",
             statusCode: 403,
+            id
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (existingTx.allocationType === "savings_goal") {
+        return res.status(409).json({
+          success: false,
+          error: {
+            message: "Internal savings allocations cannot be deleted.",
+            statusCode: 409,
             id
           },
           timestamp: new Date().toISOString()
