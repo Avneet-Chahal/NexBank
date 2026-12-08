@@ -4,6 +4,12 @@ import DataSourceBadge from "../Dashboard/components/DataSourceBadge";
 import { fetchDashboardData, formatCurrency } from "../../services/dashboardService";
 import { fetchAccounts, downloadPdfStatement } from "../../services/accountService";
 import { getAuthToken } from "../../services/authService";
+import {
+  isCreditTransaction,
+  isDebitTransaction,
+  isEligibleFinancialTransaction,
+  isReversedTransaction
+} from "../../../shared/financialTransactionRules.js";
 import "./Statements.css";
 
 export function StatementsPage({ user, onNavigate, onLogout }) {
@@ -117,7 +123,13 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
 
     // 2. Type Filter
     if (typeFilter !== "all") {
-      list = list.filter((t) => t.type && t.type.toLowerCase() === typeFilter.toLowerCase());
+      list = list.filter((transaction) =>
+        typeFilter === "income"
+          ? isCreditTransaction(transaction)
+          : typeFilter === "expense"
+          ? isDebitTransaction(transaction)
+          : transaction.type && transaction.type.toLowerCase() === typeFilter.toLowerCase()
+      );
     }
 
     // 3. Date Filter
@@ -141,7 +153,7 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
   const totalCredits = useMemo(
     () =>
       filteredTransactions
-        .filter((t) => t.type === "income" && t.status !== "Cancelled")
+        .filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t))
         .reduce((sum, t) => sum + Number(t.amount || 0), 0),
     [filteredTransactions]
   );
@@ -149,7 +161,7 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
   const totalDebits = useMemo(
     () =>
       filteredTransactions
-        .filter((t) => t.type === "expense" && t.status !== "Cancelled")
+        .filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t))
         .reduce((sum, t) => sum + Number(t.amount || 0), 0),
     [filteredTransactions]
   );
@@ -173,11 +185,11 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
     }
 
     const priorIncome = priorList
-      .filter((t) => t.type === "income" && t.status !== "Cancelled")
+      .filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t))
       .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
     const priorExpense = priorList
-      .filter((t) => t.type === "expense" && t.status !== "Cancelled")
+      .filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t))
       .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
     return Math.max(0, baseAccountBalance + priorIncome - priorExpense);
@@ -485,7 +497,7 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
             </div>
             <div className="summary-card__value text-success">+{formatCurrency(totalCredits)}</div>
             <span className="summary-card__sub">
-              {filteredTransactions.filter((t) => t.type === "income").length} inward deposits
+              {filteredTransactions.filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t)).length} inward deposits
             </span>
           </div>
 
@@ -501,7 +513,7 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
             </div>
             <div className="summary-card__value text-danger">-{formatCurrency(totalDebits)}</div>
             <span className="summary-card__sub">
-              {filteredTransactions.filter((t) => t.type === "expense").length} outward payments
+              {filteredTransactions.filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t)).length} outward payments
             </span>
           </div>
 
@@ -525,7 +537,8 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
           <div className="statement-table-header">
             <h2 className="statement-table-title">Transaction Records</h2>
             <span className="statement-table-count">
-              Showing {filteredTransactions.length} verified entries
+              Showing {filteredTransactions.length - filteredTransactions.filter(isReversedTransaction).length} non-reversed entries ·{" "}
+              {filteredTransactions.filter(isReversedTransaction).length} reversed audit records
             </span>
           </div>
 
@@ -551,11 +564,14 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
                 </thead>
                 <tbody>
                   {filteredTransactions.map((tx) => {
-                    const isCredit = tx.type === "income";
+                    const isCredit = isCreditTransaction(tx);
+                    const isReversed = isReversedTransaction(tx);
                     const txRef = tx.transactionId || tx.id || tx._id;
-                    const status = tx.status || "Completed";
+                    const status = isReversed ? "Reversed" : tx.status || "Completed";
                     const normalizedStatus = status.toLowerCase();
-                    const statusClass = normalizedStatus.includes("pend")
+                    const statusClass = isReversed
+                      ? "reversed"
+                      : normalizedStatus.includes("pend")
                       ? "pending"
                       : normalizedStatus.includes("fail") || normalizedStatus.includes("cancel")
                       ? "failed"
@@ -651,11 +667,13 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
               </div>
 
               <div className="receipt-modal-amount">
-                <span className={receiptTx.type === "income" ? "text-success" : "text-danger"}>
-                  {receiptTx.type === "income" ? "+" : "-"}
+                <span className={isCreditTransaction(receiptTx) ? "text-success" : "text-danger"}>
+                  {isCreditTransaction(receiptTx) ? "+" : "-"}
                   {formatCurrency(receiptTx.amount)}
                 </span>
-                <span className="receipt-settled-tag">Settled &bull; Authoritative</span>
+                <span className="receipt-settled-tag">
+                  {isReversedTransaction(receiptTx) ? "Reversed · Audit Record" : "Settled · Authoritative"}
+                </span>
               </div>
 
               <div className="receipt-modal-body">

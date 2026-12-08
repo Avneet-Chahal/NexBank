@@ -204,6 +204,12 @@
   gap: 14px;
   min-width: 220px;
 }
+.sub-card-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
 .sub-icon-avatar {
   width: 44px;
   height: 44px;
@@ -232,6 +238,33 @@
 .status-badge--paused { background: #fef3c7; color: #92400e; }
 .status-badge--cancelled { background: #fee2e2; color: #991b1b; }
 .sub-category-meta { font-size: 0.76rem; color: var(--navy-400); margin-top: 3px; display: block; }
+.sub-account-meta { font-size: 0.72rem; color: var(--navy-500); margin-top: 4px; }
+.subscription-account-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  color: #92400e;
+  font-size: 0.72rem;
+}
+.subscription-account-link select,
+.subscription-account-link button {
+  border: 1px solid var(--navy-200);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--navy-800);
+  padding: 4px 7px;
+  font: inherit;
+}
+.subscription-account-link button {
+  cursor: pointer;
+  font-weight: 700;
+}
+.subscription-account-link button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 
 .sub-card-center {
   text-align: center;
@@ -273,6 +306,10 @@
   transition: all 0.15s ease;
 }
 .btn-log-payment:hover { background: #d1fae5; }
+.btn-log-payment:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 
 .btn-pause-sub {
   background: var(--navy-50);

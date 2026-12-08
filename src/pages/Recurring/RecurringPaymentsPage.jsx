@@ -24,6 +24,8 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
   const [accounts, setAccounts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState("");
+  const [payingSubscriptionIds, setPayingSubscriptionIds] = useState([]);
+  const [selectedAccountIds, setSelectedAccountIds] = useState({});
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -34,7 +36,7 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
     category: "Subscriptions",
     nextDueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
     paymentMethod: "Debit Card",
-    accountNumber: "NB8577145",
+    accountId: "",
     cardId: "",
     autoReminder: true,
     reminderDaysBefore: 3
@@ -67,7 +69,17 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
     try {
       const [cardsRes, accountsRes] = await Promise.all([fetchCards(), fetchAccounts()]);
       if (cardsRes?.cards) setCards(cardsRes.cards);
-      if (accountsRes?.accounts) setAccounts(accountsRes.accounts);
+      if (accountsRes?.accounts) {
+        const availableAccounts = accountsRes.accounts.filter((account) =>
+          !account.isExternal && account.accountStatus === "Active"
+        );
+        setAccounts(availableAccounts);
+        const defaultAccount = availableAccounts.find((account) => account.isPrimary) || availableAccounts[0];
+        setForm((current) => ({
+          ...current,
+          accountId: current.accountId || defaultAccount?._id || defaultAccount?.id || ""
+        }));
+      }
     } catch (err) {
       console.warn("Meta loading warning:", err);
     }
@@ -86,7 +98,7 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
         category: "Subscriptions",
         nextDueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
         paymentMethod: "Debit Card",
-        accountNumber: "NB8577145",
+        accountId: accounts.find((account) => account.isPrimary)?._id || accounts[0]?._id || "",
         cardId: "",
         autoReminder: true,
         reminderDaysBefore: 3
@@ -111,6 +123,28 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
     }
   };
 
+  const handleLinkAccount = async (sub) => {
+    const subscriptionId = sub._id || sub.id;
+    const accountId = selectedAccountIds[subscriptionId];
+    if (!accountId) {
+      alert("Select an active NexBank account before saving.");
+      return;
+    }
+
+    try {
+      await updateRecurringPayment(subscriptionId, { accountId });
+      setSelectedAccountIds((current) => {
+        const next = { ...current };
+        delete next[subscriptionId];
+        return next;
+      });
+      showToast(`Payment account saved for ${sub.name}.`);
+      loadSubscriptions();
+    } catch (err) {
+      alert("Failed to save payment account: " + err.message);
+    }
+  };
+
   const handleDelete = async (sub) => {
     if (!window.confirm(`Are you sure you want to delete ${sub.name}?`)) return;
     try {
@@ -123,13 +157,19 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
   };
 
   const handleLogPayment = async (sub) => {
+    const subscriptionId = sub._id || sub.id;
+    if (payingSubscriptionIds.includes(subscriptionId) || sub.status !== "Active") return;
+    setPayingSubscriptionIds((current) => [...current, subscriptionId]);
     try {
-      const updated = await logRecurringPayment(sub._id || sub.id);
-      showToast(`Payment recorded for ${sub.name}. Next due date: ${new Date(updated.nextDueDate).toLocaleDateString()}`);
+      const result = await logRecurringPayment(subscriptionId, sub.nextDueDate);
+      const updated = result?.data || result;
+      showToast(`${result?.idempotent ? "Payment was already recorded" : "Payment recorded"} for ${sub.name}. Next due date: ${new Date(updated.nextDueDate).toLocaleDateString()}`);
       loadSubscriptions();
       window.dispatchEvent(new Event("nexbank_transaction_updated"));
     } catch (err) {
       alert("Payment log error: " + err.message);
+    } finally {
+      setPayingSubscriptionIds((current) => current.filter((id) => id !== subscriptionId));
     }
   };
 
@@ -179,7 +219,7 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
             <line x1="12" y1="8" x2="12.01" y2="8" />
           </svg>
           <span>
-            <strong>Simulated Expense Tracking:</strong> Records below represent proactive budget tracking and upcoming reminders. NexBank will not perform unauthorized real-world payment network debits without explicit customer simulation authorization.
+            <strong>Simulated Ledger Payment:</strong> Selecting Log Paid records a consumer expense in NexBank and deducts it from the linked account balance. No external payment network is charged.
           </span>
         </div>
 
@@ -238,6 +278,14 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                   {subscriptions.map((sub) => {
                     const isPaused = sub.status === "Paused";
                     const isCancelled = sub.status === "Cancelled";
+                    const subscriptionAccountId = sub.account && typeof sub.account === "object"
+                      ? sub.account._id || sub.account.id
+                      : sub.account;
+                    const linkedAccount = subscriptionAccountId
+                      ? accounts.find((account) =>
+                        String(account._id || account.id) === String(subscriptionAccountId)
+                      )
+                      : null;
                     const dueDate = new Date(sub.nextDueDate);
                     const daysLeft = Math.ceil((dueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 
@@ -250,7 +298,7 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                           <div className="sub-icon-avatar">
                             {sub.name.slice(0, 2).toUpperCase()}
                           </div>
-                          <div>
+                          <div className="sub-card-details">
                             <div className="sub-title-row">
                               <h3 className="sub-merchant-name">{sub.name}</h3>
                               <span className={`sub-status-badge status-badge--${sub.status.toLowerCase()}`}>
@@ -260,6 +308,37 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                             <span className="sub-category-meta">
                               {sub.category} &bull; {sub.paymentMethod} &bull; Frequency: {sub.frequency}
                             </span>
+                            {linkedAccount ? (
+                              <span className="sub-account-meta">
+                                Payment account: {linkedAccount.nickname || linkedAccount.accountType} ({linkedAccount.maskedAccountNumber || linkedAccount.accountNumber})
+                              </span>
+                            ) : (
+                              <div className="subscription-account-link">
+                                <span>Choose an active owned account before payment.</span>
+                                <select
+                                  aria-label={`Payment account for ${sub.name}`}
+                                  value={selectedAccountIds[sub._id || sub.id] || ""}
+                                  onChange={(event) => setSelectedAccountIds((current) => ({
+                                    ...current,
+                                    [sub._id || sub.id]: event.target.value
+                                  }))}
+                                >
+                                  <option value="">Select account</option>
+                                  {accounts.map((account) => (
+                                    <option key={account._id || account.id} value={account._id || account.id}>
+                                      {account.nickname || account.accountType} ({account.maskedAccountNumber || account.accountNumber})
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => handleLinkAccount(sub)}
+                                  disabled={!selectedAccountIds[sub._id || sub.id]}
+                                >
+                                  Save account
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -282,9 +361,10 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                               type="button"
                               className="btn-log-payment"
                               onClick={() => handleLogPayment(sub)}
-                              title="Simulate recording payment occurrence"
+                              disabled={!linkedAccount || isPaused || isCancelled || payingSubscriptionIds.includes(sub._id || sub.id)}
+                              title={!linkedAccount ? "Select and save an active owned account first" : "Simulate recording payment occurrence"}
                             >
-                              Log Paid
+                              {payingSubscriptionIds.includes(sub._id || sub.id) ? "Processing..." : "Log Paid"}
                             </button>
                             <button
                               type="button"
@@ -453,6 +533,22 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                   </div>
 
                   <div className="form-group">
+                    <label>Payment Account</label>
+                    <select
+                      value={form.accountId}
+                      onChange={(e) => setForm({ ...form, accountId: e.target.value })}
+                      required
+                    >
+                      <option value="" disabled>Select an account</option>
+                      {accounts.map((account) => (
+                        <option key={account._id || account.id} value={account._id || account.id}>
+                          {account.nickname || account.accountType} ({account.maskedAccountNumber || account.accountNumber})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
                     <label>Reminder Schedule</label>
                     <select
                       value={form.reminderDaysBefore}
@@ -467,7 +563,7 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                 </div>
 
                 <div className="modal-disclaimer-box">
-                  <strong>Expense Tracking Only:</strong> This record adds reminders and projects your monthly commitment. No external card rails are charged automatically.
+                  <strong>Expense Tracking Only:</strong> Creating this record adds reminders; selecting Log Paid later records an internal NexBank ledger expense. No external card rails are charged.
                 </div>
 
                 <div className="modal-actions-row">

@@ -204,7 +204,9 @@ export function calculateFinancialInsights({ transactions = [], budgets = [], no
   return {
     summary: {
       totalIncome: roundMoney(totalIncome),
+      incomeCount: incomeTransactions.length,
       totalExpense: roundMoney(totalExpense),
+      expenseCount: expenseTransactions.length,
       netSavings: roundMoney(netSavings),
       savingsRate: totalIncome > 0
         ? Math.round((netSavings / totalIncome) * 1000) / 10

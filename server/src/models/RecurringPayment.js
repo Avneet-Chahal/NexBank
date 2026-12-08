@@ -46,6 +46,10 @@ const recurringPaymentSchema = new mongoose.Schema(
       type: Date,
       required: [true, "Next due date is required"]
     },
+    lastPaidDate: {
+      type: Date,
+      default: null
+    },
     status: {
       type: String,
       enum: ["Active", "Paused", "Cancelled"],

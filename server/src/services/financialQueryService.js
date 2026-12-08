@@ -5,6 +5,7 @@ import Budget from "../models/Budget.js";
 import SavingsGoal from "../models/SavingsGoal.js";
 import RecurringPayment from "../models/RecurringPayment.js";
 import { isDbConnected } from "../config/db.js";
+import { getActiveTransactionQuery } from "../utils/activeTransactionQuery.js";
 
 /**
  * NexBank Phase 8 – Financial Query Engine
@@ -292,7 +293,8 @@ export async function calculateCategorySpending(userId, dateRange = null, limit 
   const matchStage = {
     user: new mongoose.Types.ObjectId(userId),
     type: { $in: ["debit", "expense"] },
-    date: { $gte: range.start, $lte: range.end }
+    date: { $gte: range.start, $lte: range.end },
+    ...getActiveTransactionQuery()
   };
 
   const results = await Transaction.aggregate([
@@ -338,7 +340,8 @@ export async function calculateMonthlyCashflow(userId, dateRange = null) {
   const range = dateRange || parseNaturalDateRange();
   const matchStage = {
     user: new mongoose.Types.ObjectId(userId),
-    date: { $gte: range.start, $lte: range.end }
+    date: { $gte: range.start, $lte: range.end },
+    ...getActiveTransactionQuery()
   };
 
   const results = await Transaction.aggregate([

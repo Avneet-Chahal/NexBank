@@ -6,6 +6,7 @@ import {
   downloadPdfReport
 } from "../../services/reportService";
 import { formatCurrency } from "../../services/dashboardService";
+import { getFinancialTransactionTypeLabel } from "../../../shared/financialTransactionRules.js";
 import "./FinancialReports.css";
 
 const MONTH_NAMES = [
@@ -68,7 +69,7 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
     }
   };
 
-  const summary = report?.summary || { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: 0, transactionCount: 0 };
+  const summary = report?.summary || { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: null, transactionCount: 0 };
   const categories = report?.categoryBreakdown || [];
   const budgets = report?.budgetPerformance || [];
   const transactions = report?.transactions || [];
@@ -209,9 +210,9 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
               </div>
 
               <div className="exec-stat-box">
-                <span className="exec-stat-label">Total Period Outflow</span>
+                <span className="exec-stat-label">Consumer Expenses</span>
                 <div className="exec-stat-val exec-stat-val--expense">{formatCurrency(summary.totalExpense)}</div>
-                <span className="exec-stat-sub">{summary.expenseCount || 0} debited transactions</span>
+                <span className="exec-stat-sub">{summary.expenseCount || 0} consumer expense transactions</span>
               </div>
 
               <div className="exec-stat-box">
@@ -224,7 +225,9 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
 
               <div className="exec-stat-box">
                 <span className="exec-stat-label">Period Savings Rate</span>
-                <div className="exec-stat-val exec-stat-val--rate">{summary.savingsRate}%</div>
+                <div className="exec-stat-val exec-stat-val--rate">
+                  {summary.savingsRate === null ? "N/A" : `${summary.savingsRate}%`}
+                </div>
                 <span className="exec-stat-sub">Share of gross income preserved</span>
               </div>
             </section>
@@ -335,7 +338,7 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
                     </thead>
                     <tbody>
                       {transactions.map((tx) => {
-                        const isIncome = (tx.type || "").toLowerCase() === "income";
+                        const isIncome = ["income", "credit"].includes((tx.type || "").toLowerCase());
                         return (
                           <tr key={tx._id || tx.id}>
                             <td>{new Date(tx.date || tx.createdAt).toLocaleDateString()}</td>
@@ -344,7 +347,7 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
                             <td>{tx.category}</td>
                             <td>
                               <span className={`type-tag type-tag--${isIncome ? "income" : "expense"}`}>
-                                {tx.type}
+                                {getFinancialTransactionTypeLabel(tx)}
                               </span>
                             </td>
                             <td>{tx.paymentMethod || "Debit Card"}</td>

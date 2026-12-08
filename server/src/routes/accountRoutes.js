@@ -17,6 +17,12 @@ import { Notification } from "../models/Notification.js";
 import { Transfer } from "../models/Transfer.js";
 import { isDbConnected } from "../config/db.js";
 import { computeAccountBalance } from "../services/accountBalanceService.js";
+import {
+  isCreditTransaction,
+  isDebitTransaction,
+  isEligibleFinancialTransaction,
+  isReversedTransaction
+} from "../../../shared/financialTransactionRules.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,6 +33,14 @@ function escapeCsvField(field) {
   if (field === null || field === undefined) return '""';
   const str = String(field).replace(/"/g, '""');
   return `"${str}"`;
+}
+
+function getStatementTypeValues(type) {
+  const normalizedType = String(type || "").toLowerCase();
+  if (!normalizedType || normalizedType === "all") return [];
+  if (normalizedType === "income" || normalizedType === "credit") return ["income", "credit"];
+  if (normalizedType === "expense" || normalizedType === "debit") return ["expense", "debit"];
+  return normalizedType ? [normalizedType] : [];
 }
 
 /**
@@ -161,7 +175,8 @@ router.get("/statement/export", requireAuth, async (req, res, next) => {
 
     if (isDbConnected() && req.user && req.user._id) {
       const query = { user: req.user._id };
-      if (type && type !== "all") query.type = type.toLowerCase();
+      const statementTypes = getStatementTypeValues(type);
+      if (statementTypes.length) query.type = { $in: statementTypes };
       if (from || to) {
         query.date = {};
         if (from) query.date.$gte = new Date(from);
@@ -171,9 +186,18 @@ router.get("/statement/export", requireAuth, async (req, res, next) => {
     } else {
       userTransactions = getAllTransactions({
         userId,
-        type: type && type !== "all" ? type : undefined,
         sortBy: "newest"
       });
+      if (type && type !== "all") {
+        const normalizedType = type.toLowerCase();
+        userTransactions = userTransactions.filter((transaction) =>
+          normalizedType === "income"
+            ? isCreditTransaction(transaction)
+            : normalizedType === "expense"
+            ? isDebitTransaction(transaction)
+            : String(transaction.type || "").toLowerCase() === normalizedType
+        );
+      }
 
       if (from || to) {
         const fromTs = from ? new Date(from).getTime() : null;
@@ -1102,9 +1126,8 @@ router.get("/:accountId/statement", requireAuth, async (req, res, next) => {
         ];
       }
 
-      if (type && type !== "all") {
-        txQuery.type = type.toLowerCase();
-      }
+      const statementTypes = getStatementTypeValues(type);
+      if (statementTypes.length) txQuery.type = { $in: statementTypes };
 
       if (from || to) {
         txQuery.date = {};
@@ -1115,11 +1138,11 @@ router.get("/:accountId/statement", requireAuth, async (req, res, next) => {
       const transactions = await Transaction.find(txQuery).sort({ date: 1 });
 
       const totalCredits = transactions
-        .filter((t) => t.type === "income" && t.status !== "Cancelled")
+        .filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t))
         .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
       const totalDebits = transactions
-        .filter((t) => t.type === "expense" && t.status !== "Cancelled")
+        .filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t))
         .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
       // Compute opening balance before 'from' date
@@ -1138,10 +1161,10 @@ router.get("/:accountId/statement", requireAuth, async (req, res, next) => {
         }
         const priorTxs = await Transaction.find(priorQuery);
         const priorIncome = priorTxs
-          .filter((t) => t.type === "income" && t.status !== "Cancelled")
+          .filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t))
           .reduce((sum, t) => sum + Number(t.amount || 0), 0);
         const priorExpense = priorTxs
-          .filter((t) => t.type === "expense" && t.status !== "Cancelled")
+          .filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t))
           .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
         openingBalance = Math.max(0, openingBalance + priorIncome - priorExpense);
@@ -1227,7 +1250,8 @@ router.get("/:accountId/statement/pdf", requireAuth, async (req, res, next) => {
           ];
         }
 
-        if (type && type !== "all") txQuery.type = type.toLowerCase();
+        const statementTypes = getStatementTypeValues(type);
+        if (statementTypes.length) txQuery.type = { $in: statementTypes };
         if (from || to) {
           txQuery.date = {};
           if (from) txQuery.date.$gte = new Date(from);
@@ -1237,11 +1261,11 @@ router.get("/:accountId/statement/pdf", requireAuth, async (req, res, next) => {
         transactions = await Transaction.find(txQuery).sort({ date: 1 });
 
         totalCredits = transactions
-          .filter((t) => t.type === "income" && t.status !== "Cancelled")
+          .filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t))
           .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
         totalDebits = transactions
-          .filter((t) => t.type === "expense" && t.status !== "Cancelled")
+          .filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t))
           .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
         openingBalance = account.balance || 0;
@@ -1255,8 +1279,12 @@ router.get("/:accountId/statement/pdf", requireAuth, async (req, res, next) => {
             ];
           }
           const priorTxs = await Transaction.find(priorQuery);
-          const priorIncome = priorTxs.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
-          const priorExpense = priorTxs.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+          const priorIncome = priorTxs
+            .filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t))
+            .reduce((s, t) => s + t.amount, 0);
+          const priorExpense = priorTxs
+            .filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t))
+            .reduce((s, t) => s + t.amount, 0);
           openingBalance = Math.max(0, openingBalance + priorIncome - priorExpense);
         }
 
@@ -1347,8 +1375,9 @@ router.get("/:accountId/statement/pdf", requireAuth, async (req, res, next) => {
 
       const txDate = tx.date ? new Date(tx.date).toLocaleDateString("en-IN") : "";
       const txRef = (tx.transactionId || tx._id || "").toString().slice(0, 14);
-      const desc = `${(tx.title || "").slice(0, 26)} (${tx.category || "General"})`;
-      const isCredit = tx.type === "income";
+      const reversalLabel = isReversedTransaction(tx) ? " [Reversed]" : "";
+      const desc = `${(tx.title || "").slice(0, 26)} (${tx.category || "General"})${reversalLabel}`;
+      const isCredit = isCreditTransaction(tx);
       const amtStr = `${isCredit ? "+" : "-"}Rs. ${Number(tx.amount || 0).toFixed(2)}`;
 
       doc.fillColor("#334155").text(txDate, 46, rowY);

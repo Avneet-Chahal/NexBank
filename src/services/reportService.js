@@ -24,7 +24,7 @@ export async function fetchFinancialReport(period = "monthly", year, month) {
 
   return {
     label: `Financial Report (${period})`,
-    summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: 0, transactionCount: 0 },
+    summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: null, transactionCount: 0 },
     categoryBreakdown: [],
     budgetPerformance: [],
     transactions: []
