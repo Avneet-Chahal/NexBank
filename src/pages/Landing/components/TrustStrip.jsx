@@ -3,15 +3,14 @@ import React from "react";
 /**
  * TrustStrip Component
  * 
- * Visually integrated horizontal trust bar at the base of the dark hero section.
- * Reassures customers of institution-level security, instant settlement, constant support, and privacy.
+ * Visually integrated overview bar at the base of the dark hero section.
  */
 export function TrustStrip() {
   const items = [
     {
       id: "sec",
-      label: "Bank Grade Security",
-      detail: "256-Bit SSL",
+      label: "Account Security",
+      detail: "Password hashing",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -20,8 +19,8 @@ export function TrustStrip() {
     },
     {
       id: "speed",
-      label: "Instant Transactions",
-      detail: "Sub-Second UPI",
+      label: "In-App Workflows",
+      detail: "Simulated activity",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
@@ -30,8 +29,8 @@ export function TrustStrip() {
     },
     {
       id: "support",
-      label: "24/7 Support",
-      detail: "Live Banking Desk",
+      label: "Support & Help",
+      detail: "Contact form and FAQs",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
           <path d="M3 18v-6a9 9 0 0118 0v6" />
@@ -41,8 +40,8 @@ export function TrustStrip() {
     },
     {
       id: "priv",
-      label: "Your Privacy",
-      detail: "Zero Data Sharing",
+      label: "Account Access",
+      detail: "User-scoped records",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />

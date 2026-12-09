@@ -3,37 +3,33 @@ import React from "react";
 /**
  * AboutSection Component ("About Us")
  * 
- * Enterprise digital banking background, institutional statistics, and core values:
- * - 1M+ Active Customers
- * - ₹500Cr+ Monthly Volume
- * - 99.99% Uptime Guarantee
- * - 24/7 Global Infrastructure
+ * Overview of the platform's implemented tools and technical layers.
  */
 export function AboutSection() {
   const stats = [
     {
       id: "users",
-      value: "1M+",
-      label: "Active Customers",
-      detail: "Across personal & business accounts"
+      value: "01",
+      label: "Customer tools",
+      detail: "Accounts, preferences, and activity"
     },
     {
       id: "volume",
-      value: "₹500Cr+",
-      label: "Monthly Volume",
-      detail: "Processed securely in real-time"
+      value: "02",
+      label: "Transfer workflows",
+      detail: "Saved payees and in-app review"
     },
     {
       id: "uptime",
-      value: "99.99%",
-      label: "System Uptime",
-      detail: "Reliable cloud infrastructure"
+      value: "03",
+      label: "Planning tools",
+      detail: "Budgets, goals, and statements"
     },
     {
       id: "rating",
-      value: "4.9 / 5",
-      label: "Customer Rating",
-      detail: "Rated by verified users"
+      value: "04",
+      label: "Technology layers",
+      detail: "React, Node.js, MongoDB, NexShield"
     }
   ];
 
@@ -45,10 +41,10 @@ export function AboutSection() {
         <div className="section-header">
           <span className="section-header__eyebrow">ABOUT NEXBANK</span>
           <h2 className="section-header__title">
-            Pioneering the Next Era of Digital Banking
+            A practical way to explore digital banking
           </h2>
           <p className="section-header__description">
-            Founded with the vision to make banking seamless, transparent, and ultra-secure. We blend advanced financial technology with human-centric design to deliver an unmatched digital banking experience.
+            NexBank is an academic full-stack project that connects customer-facing tools, API workflows, and financial data concepts in one place.
           </p>
         </div>
 
@@ -73,7 +69,7 @@ export function AboutSection() {
             </div>
             <div>
               <h3 className="about-pillar-item__title">Technology First</h3>
-              <p className="about-pillar-item__desc">Modern cloud-native core banking architecture designed for zero latency and continuous resilience.</p>
+              <p className="about-pillar-item__desc">Frontend and backend components connect customer interfaces with API-driven workflows.</p>
             </div>
           </div>
 
@@ -88,7 +84,7 @@ export function AboutSection() {
             </div>
             <div>
               <h3 className="about-pillar-item__title">Customer Centric</h3>
-              <p className="about-pillar-item__desc">Every feature, transfer flow, and security measure is engineered around customer clarity and convenience.</p>
+              <p className="about-pillar-item__desc">Explore account tools, simulated transfers, and the application's implemented security controls.</p>
             </div>
           </div>
         </div>

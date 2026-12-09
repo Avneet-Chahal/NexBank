@@ -12,6 +12,7 @@ import ticketRoutes from '../src/routes/ticketRoutes.js';
 import accountRoutes from '../src/routes/accountRoutes.js';
 import userRoutes from '../src/routes/userRoutes.js';
 import { errorHandler } from '../src/middleware/errorMiddleware.js';
+import { getUserTickets } from '../src/data/ticketStore.js';
 
 const app = express();
 app.use(express.json());
@@ -199,6 +200,12 @@ async function runTests() {
     assert(inquirySuccessRes.status === 201, 'POST /api/tickets/inquiry creates an inquiry ticket (201)');
     assert(inquirySuccessRes.body.data && inquirySuccessRes.body.data.referenceNumber, 'Inquiry response contains a reference number');
     assert(inquirySuccessRes.body.data.referenceNumber.startsWith('INQ-') || inquirySuccessRes.body.data.referenceNumber.startsWith('TKT-'), 'Inquiry reference has proper prefix');
+    if (inquirySuccessRes.body.data.referenceNumber.startsWith('TKT-')) {
+      assert(
+        getUserTickets('NX-8801').some((ticket) => ticket.id === inquirySuccessRes.body.data.referenceNumber),
+        'Offline public inquiry is stored in the support-ticket data store'
+      );
+    }
 
     // 6. Statement CSV Streaming Export Test
     const exportRes = await request('GET', '/api/accounts/statement/export?format=csv', null, { Authorization: `Bearer ${token}` });

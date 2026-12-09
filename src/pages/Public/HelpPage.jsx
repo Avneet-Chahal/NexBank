@@ -1,316 +1,302 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import PublicNavbar from "../../components/common/PublicNavbar";
 import PublicFooter from "../../components/common/PublicFooter";
-import PageHero from "../../components/public/PageHero";
+import Breadcrumbs from "../../components/public/Breadcrumbs";
 import FAQAccordion from "../../components/public/FAQAccordion";
 import "./Help.css";
 
-/**
- * NexBank Help Centre & Searchable FAQs Portal
- * 
- * Provides:
- * - Real-time instant FAQ search
- * - Category-based filtering (Accounts, Transfers, Cards, Budgets, Security, etc.)
- * - Expandable accordion questions & answers
- * - Empty state with query reset
- * - Support desk CTA
- */
+const FAQ_DATA = [
+  {
+    id: "accounts-overview",
+    category: "Accounts",
+    question: "Where can I view account details and balances?",
+    answer:
+      "Sign in and open the Accounts area to review your demo account list, details, balances, and supported preferences. All balances shown in NexBank are simulated."
+  },
+  {
+    id: "accounts-academic",
+    category: "Accounts",
+    question: "Is NexBank a real bank?",
+    answer:
+      "No. NexBank is an academic full-stack banking simulation, not a licensed bank. It does not accept deposits or provide live banking services."
+  },
+  {
+    id: "transactions-history",
+    category: "Transactions",
+    question: "Where can I review transaction history?",
+    answer:
+      "Review recent activity in the customer portal or open Statements to filter by account, date range, type, and status. Statements can be exported as CSV or PDF."
+  },
+  {
+    id: "transactions-real",
+    category: "Transactions",
+    question: "Do transaction records represent real payments?",
+    answer:
+      "No. Transactions in NexBank are demo records. They do not represent real card purchases, deposits, or payments settled through a financial institution."
+  },
+  {
+    id: "transfers-real",
+    category: "Transfers",
+    question: "Are transfers sent to real bank accounts?",
+    answer:
+      "No. The transfer screens demonstrate an in-app workflow and show simulated history. No funds are sent or settled through real banking networks."
+  },
+  {
+    id: "transfers-beneficiaries",
+    category: "Transfers",
+    question: "Can I save and reuse beneficiaries?",
+    answer:
+      "Yes. You can manage saved payees in the Transfers area and select them during a simulated transfer. Saving a payee does not initiate a payment."
+  },
+  {
+    id: "cards-virtual",
+    category: "Cards",
+    question: "Are NexBank cards physical or usable for real purchases?",
+    answer:
+      "No. The Cards area displays virtual card records for the academic simulation. No physical cards are issued and no real card network is connected."
+  },
+  {
+    id: "cards-controls",
+    category: "Cards",
+    question: "What card controls can I try in the demo?",
+    answer:
+      "The Cards area includes freeze and unfreeze controls, plus supported channel and spending-limit settings. These controls affect demo card records only; they do not control a real payment card."
+  },
+  {
+    id: "budgets-tracking",
+    category: "Budgets",
+    question: "How does the Budget Planner track spending?",
+    answer:
+      "A budget is associated with a category and month. Its spent amount is calculated from eligible expense transactions in that category and month, and the page shows the remaining amount and progress."
+  },
+  {
+    id: "budgets-edit",
+    category: "Budgets",
+    question: "Can I change or remove a budget?",
+    answer:
+      "Yes. In Budget Planner, you can create or update a category budget for a month and remove a budget. These are planning tools using NexBank demo data."
+  },
+  {
+    id: "goals-purpose",
+    category: "Savings Goals",
+    question: "What can I track with Savings Goals?",
+    answer:
+      "Create a goal with a name, target amount, and target date, then review its saved amount and progress in the customer portal."
+  },
+  {
+    id: "goals-contributions",
+    category: "Savings Goals",
+    question: "Are savings-goal contributions real deposits?",
+    answer:
+      "No. Contributions allocate demo account funds to update goal progress and require a connected account ledger. If that ledger is unavailable, the contribution cannot be processed."
+  },
+  {
+    id: "security-passwords",
+    category: "Security",
+    question: "How does NexBank handle passwords and sign-ins?",
+    answer:
+      "Passwords are hashed with bcrypt before storage. The server signs and verifies JWTs for protected routes; JWTs are signed, not encrypted. Their lifetime is configurable and defaults to 24 hours."
+  },
+  {
+    id: "security-nexshield",
+    category: "Security",
+    question: "Does NexShield block suspicious transactions?",
+    answer:
+      "No. NexShield provides on-demand anomaly analysis of eligible transaction history. Its scores are not fraud probabilities and do not block, reject, or alter transactions; records with too little comparable history may remain unscored."
+  },
+  {
+    id: "support-contact",
+    category: "Support",
+    question: "How can I submit a support inquiry?",
+    answer:
+      "Use the Contact Us form to submit a question about the NexBank demo. When the support service accepts it, the form displays the reference returned by the support-ticket workflow."
+  },
+  {
+    id: "support-channels",
+    category: "Support",
+    question: "Can I call a support number or visit a branch?",
+    answer:
+      "No. NexBank is an academic simulation and does not provide live customer care, phone support, or branch services. Use Help & FAQs or the Contact Us form for demo questions; no response-time guarantee is offered."
+  }
+];
+
+const CATEGORIES = [
+  { key: "all", label: "All topics" },
+  { key: "Accounts", label: "Accounts" },
+  { key: "Transactions", label: "Transactions" },
+  { key: "Transfers", label: "Transfers" },
+  { key: "Cards", label: "Cards" },
+  { key: "Budgets", label: "Budgets" },
+  { key: "Savings Goals", label: "Savings goals" },
+  { key: "Security", label: "Security" },
+  { key: "Support", label: "Support" }
+];
+
 export function HelpPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const FAQ_DATA = [
-    // 1. Accounts
-    {
-      id: "faq-acc-1",
-      category: "Accounts",
-      question: "How do I open a new Digital Savings Account with NexBank?",
-      answer: "You can open an account in under 3 minutes by clicking 'Open Account' in the top navigation. Provide your full name, email, mobile number, and create a secure password. Your account number and virtual debit card are provisioned immediately upon registration."
-    },
-    {
-      id: "faq-acc-2",
-      category: "Accounts",
-      question: "Is there a Minimum Average Balance (MAB) required for Digital Accounts?",
-      answer: "No. The NexBank Digital Savings Account has zero minimum balance requirements (Zero MAB). You can maintain any balance without incurring maintenance penalties."
-    },
-    {
-      id: "faq-acc-3",
-      category: "Accounts",
-      question: "Where can I find my NexBank Account Number and IFSC Code?",
-      answer: "Once signed in, your Account Number is displayed on your Dashboard balance card and Profile page. The default branch IFSC code for our digital clearing hub is NXBK0001001."
-    },
-    {
-      id: "faq-acc-4",
-      category: "Accounts",
-      question: "How do I update my registered mobile number or email address?",
-      answer: "Navigate to your Profile & Settings tab from the top navigation. Under 'Personal Information', click 'Edit Profile' to update your mobile number. Email updates require security verification with our support desk."
-    },
+  const filteredFaqs = useMemo(
+    () =>
+      FAQ_DATA.filter((item) => {
+        const matchesCategory =
+          selectedCategory === "all" || item.category === selectedCategory;
+        const matchesSearch =
+          !normalizedQuery ||
+          item.question.toLowerCase().includes(normalizedQuery) ||
+          item.answer.toLowerCase().includes(normalizedQuery) ||
+          item.category.toLowerCase().includes(normalizedQuery);
 
-    // 2. Transactions
-    {
-      id: "faq-tx-1",
-      category: "Transactions",
-      question: "How quickly are transaction records reflected on my dashboard?",
-      answer: "All transactions are synchronized in real-time with the core banking ledger. As soon as an income or expense transaction is recorded, your authoritative balance updates immediately."
-    },
-    {
-      id: "faq-tx-2",
-      category: "Transactions",
-      question: "How can I filter and download my historical transaction records?",
-      answer: "Use the Transaction Explorer on the Dashboard to filter by transaction type (Income/Expense), category, or custom date ranges. You can also visit the Statements tab to stream an RFC-compliant CSV statement export directly to your computer."
-    },
-    {
-      id: "faq-tx-3",
-      category: "Transactions",
-      question: "What should I do if a transaction is recorded with incorrect details?",
-      answer: "You can click the 'Edit' action on any transaction row in your Dashboard to adjust its title, category, or payment method. You can also delete erroneous records with full ledger reconciliation."
-    },
+        return matchesCategory && matchesSearch;
+      }),
+    [normalizedQuery, selectedCategory]
+  );
 
-    // 3. Fund Transfers
-    {
-      id: "faq-tr-1",
-      category: "Fund Transfers",
-      question: "What transfer modes does NexBank support?",
-      answer: "NexBank supports Intra-Bank transfers (instant, zero fee between NexBank customers), IMPS (Immediate Payment Service, 24x7 instant settlement), and NEFT/RTGS for scheduled and high-value transfers."
-    },
-    {
-      id: "faq-tr-2",
-      category: "Fund Transfers",
-      question: "What is a beneficiary cooling period and why is it required?",
-      answer: "To prevent unauthorized transfers from newly compromised accounts, newly registered beneficiaries have an automated 30-minute cooling period before maximum transfer limits are unlocked. This adheres to RBI digital banking guidelines."
-    },
-    {
-      id: "faq-tr-3",
-      category: "Fund Transfers",
-      question: "What is a UTR number?",
-      answer: "A Unique Transaction Reference (UTR) is a 16-to-22 character alphanumeric reference code generated for every inter-bank transfer (e.g. UTR-20261101-884219). It serves as legal proof of settlement across banking channels."
-    },
-
-    // 4. Cards
-    {
-      id: "faq-card-1",
-      category: "Cards",
-      question: "How do I freeze or lock my virtual debit card if misplaced?",
-      answer: "Navigate to the 'Cards' page in your NetBanking portal. Toggle the 'Freeze Card' switch. Your card will immediately reject all online and contactless transactions until you choose to unfreeze it."
-    },
-    {
-      id: "faq-card-2",
-      category: "Cards",
-      question: "Can I adjust daily spending limits on my virtual card?",
-      answer: "Yes. In the Cards management console, you can use the interactive Monthly Spending Limit slider to set any custom threshold up to ₹1,00,000. You can also toggle contactless NFC and international permissions individually."
-    },
-    {
-      id: "faq-card-3",
-      category: "Cards",
-      question: "How do I safely view my Card CVV number?",
-      answer: "By default, your virtual card displays masked CVV digits. Click 'View CVV' to reveal the 3-digit security code. For security, never disclose your CVV or PIN to anyone."
-    },
-
-    // 5. Savings and Budgets
-    {
-      id: "faq-sav-1",
-      category: "Savings and Budgets",
-      question: "How does the 10-day Savings Goal milestone reminder work?",
-      answer: "When a goal's target completion date is within 10 days, our automated background scheduler detects the milestone using UTC boundary calculations and posts a persistent in-app notification to keep you on track."
-    },
-    {
-      id: "faq-sav-2",
-      category: "Savings and Budgets",
-      question: "How are budget spending amounts calculated?",
-      answer: "Budgets automatically aggregate actual expenses recorded in that specific category during the selected month. A progress bar visualizes spent percentage with yellow warnings at 80% and red alerts when exceeded."
-    },
-    {
-      id: "faq-sav-3",
-      category: "Savings and Budgets",
-      question: "Can I make simulated contributions toward my savings goals?",
-      answer: "Yes. From the Savings Goals page, click 'Contribute' on any goal card to deposit funds. When the goal reaches 100%, the system triggers a completion badge and celebratory notification."
-    },
-
-    // 6. Security
-    {
-      id: "faq-sec-1",
-      category: "Security",
-      question: "How are my passwords protected by NexBank?",
-      answer: "Passwords are salted and hashed using Bcrypt with 10 random salt rounds before storage. The database never stores plaintext passwords, and password fields are excluded by default from API queries."
-    },
-    {
-      id: "faq-sec-2",
-      category: "Security",
-      question: "How does JWT authentication keep my session secure?",
-      answer: "Upon successful login, a cryptographically signed JSON Web Token (JWT) is issued with a 24-hour expiration. Each request verifies token integrity in Express middleware before granting access."
-    },
-    {
-      id: "faq-sec-3",
-      category: "Security",
-      question: "What should I do if I suspect an unauthorized login?",
-      answer: "Immediately check your notification drawer for recent login events. Go to Profile & Settings, change your password, and contact our 24x7 Security Grievance desk."
-    },
-
-    // 7. Login and Registration
-    {
-      id: "faq-log-1",
-      category: "Login and Registration",
-      question: "I forgot my NetBanking password. How can I reset it?",
-      answer: "On the Sign In page, click 'Forgot Password?'. Enter your registered email address to verify your account identity and follow the reset instructions."
-    },
-    {
-      id: "faq-log-2",
-      category: "Login and Registration",
-      question: "What is the Demo Login credential for reviewing the platform?",
-      answer: "You can sign in using our default verified demo customer: Email: demo@nexbank.com | Password: Demo@123. This account includes populated historical ledgers, budgets, and virtual cards."
-    },
-
-    // 8. Support
-    {
-      id: "faq-sup-1",
-      category: "Support",
-      question: "How do I raise a formal customer support ticket?",
-      answer: "Navigate to the 'Support' tab in your banking portal. Click 'Submit Ticket', select your issue category (e.g. Card Dispute, Technical Bug), enter the details and optional transaction reference. You will receive real-time updates as agents review your ticket."
-    },
-    {
-      id: "faq-sup-2",
-      category: "Support",
-      question: "How long does it take for a support ticket to be resolved?",
-      answer: "High-priority card and transaction queries are evaluated within 2 to 4 hours. General inquiries and verification requests are processed within 24 business hours."
-    }
-  ];
-
-  // Search and Category Filtering logic
-  const filteredFaqs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    return FAQ_DATA.filter((item) => {
-      const matchesCategory =
-        selectedCategory === "all" ||
-        item.category.toLowerCase() === selectedCategory.toLowerCase();
-
-      const matchesSearch =
-        q === "" ||
-        item.question.toLowerCase().includes(q) ||
-        item.answer.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q);
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [searchQuery, selectedCategory]);
-
-  const categories = [
-    { key: "all", label: "All Topics" },
-    { key: "Accounts", label: "Accounts" },
-    { key: "Transactions", label: "Transactions" },
-    { key: "Fund Transfers", label: "Fund Transfers" },
-    { key: "Cards", label: "Debit Cards" },
-    { key: "Savings and Budgets", label: "Savings & Budgets" },
-    { key: "Security", label: "Security & Safety" },
-    { key: "Login and Registration", label: "Login & Access" },
-    { key: "Support", label: "Support Tickets" }
-  ];
+  const resetFilters = () => {
+    setSearchQuery("");
+    setSelectedCategory("all");
+  };
 
   return (
     <div className="nex-help-page">
       <PublicNavbar activePage="help" />
+      <main>
+        <section className="nex-help-hero" aria-labelledby="nex-help-title">
+          <div className="nex-help-hero__glow" aria-hidden="true" />
+          <div className="nex-help-hero__inner">
+            <div className="nex-help-hero__copy">
+              <Breadcrumbs items={[{ label: "Help & FAQs" }]} />
+              <span className="nex-help-eyebrow">Help Centre</span>
+              <h1 id="nex-help-title">
+                Help, made
+                <span> easy to find.</span>
+              </h1>
+              <p>
+                Clear answers about NexBank accounts, simulated activity,
+                customer tools, and how NexBank works.
+              </p>
+              <div className="nex-help-hero__actions">
+                <Link className="nex-help-button nex-help-button--primary" to="/contact">
+                  Contact Us
+                </Link>
+                <Link className="nex-help-button nex-help-button--secondary" to="/signin">
+                  Sign In
+                </Link>
+              </div>
+            </div>
 
-      {/* Page Hero */}
-      <PageHero
-        badge="Self-Service Knowledge Desk"
-        title="Frequently Asked Questions"
-        subtitle="Find instant answers to common questions about your accounts, virtual cards, fund transfers, security architecture, and digital banking services."
-        breadcrumbs={[{ label: "Help & FAQs" }]}
-      />
+            <div className="nex-help-hero-card" aria-label="Help centre information">
+              <div className="nex-help-hero-card__top">
+                <span className="nex-help-hero-card__eyebrow">NEXBANK · HELP CENTRE</span>
+                <span className="nex-help-hero-card__mark" aria-hidden="true">?</span>
+              </div>
+              <h2>Find the right next step.</h2>
+              <div className="nex-help-hero-card__topics">
+                <div><span>01</span><strong>Search answers</strong><small>Explore common questions</small></div>
+                <div><span>02</span><strong>Choose a topic</strong><small>Filter by platform area</small></div>
+                <div><span>03</span><strong>Contact the team</strong><small>Use the support inquiry form</small></div>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <main className="nex-help-content">
-        <div className="nex-help-container">
+        <section className="nex-help-content" aria-label="Searchable help questions">
+          <div className="nex-help-container">
+            <div className="nex-help-search-card">
+              <label className="nex-help-search-label" htmlFor="nex-help-search">
+                Search Help &amp; FAQs
+              </label>
+              <div className="nex-help-search-box">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  width="20"
+                  height="20"
+                  className="nex-search-icon"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m16 16 4 4" />
+                </svg>
+                <input
+                  id="nex-help-search"
+                  type="search"
+                  className="nex-help-search-input"
+                  placeholder="Search accounts, transfers, cards, security..."
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="nex-search-clear-btn"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                )}
+              </div>
 
-          {/* Search Bar */}
-          <div className="nex-help-search-card">
-            <div className="nex-help-search-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="20" height="20" className="nex-search-icon">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input
-                type="text"
-                className="nex-help-search-input"
-                placeholder="Search by keyword (e.g. 'cooling period', 'IFSC', 'freeze card', 'Bcrypt')..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                aria-label="Search FAQs"
-              />
-              {searchQuery && (
+              <div className="nex-help-category-group" role="group" aria-label="Filter FAQs by category">
+                {CATEGORIES.map((category) => (
+                  <button
+                    key={category.key}
+                    type="button"
+                    className={`nex-cat-pill ${selectedCategory === category.key ? "nex-cat-pill--active" : ""}`}
+                    onClick={() => setSelectedCategory(category.key)}
+                    aria-pressed={selectedCategory === category.key}
+                  >
+                    {category.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="nex-help-status-row">
+              <p className="nex-help-count" role="status" aria-live="polite">
+                {filteredFaqs.length} {filteredFaqs.length === 1 ? "answer" : "answers"}
+                {normalizedQuery ? ` for "${searchQuery.trim()}"` : ""}
+                {selectedCategory !== "all" ? ` in ${selectedCategory}` : ""}
+              </p>
+              {(searchQuery || selectedCategory !== "all") && (
                 <button
                   type="button"
-                  className="nex-search-clear-btn"
-                  onClick={() => setSearchQuery("")}
-                  title="Clear search query"
+                  className="nex-reset-filters-btn"
+                  onClick={resetFilters}
                 >
-                  ✕
+                  Clear search and filters
                 </button>
               )}
             </div>
 
-            {/* Category Filter Pills */}
-            <div className="nex-faq-category-pills">
-              {categories.map((cat) => (
-                <button
-                  key={cat.key}
-                  type="button"
-                  className={`nex-cat-pill ${selectedCategory === cat.key ? "nex-cat-pill--active" : ""}`}
-                  onClick={() => setSelectedCategory(cat.key)}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Search Counter */}
-          <div className="nex-help-status-row">
-            <span className="nex-help-count">
-              Showing <strong>{filteredFaqs.length}</strong> {filteredFaqs.length === 1 ? "result" : "results"}
-              {searchQuery ? ` matching "${searchQuery}"` : ""}
-            </span>
-            {(searchQuery || selectedCategory !== "all") && (
-              <button
-                type="button"
-                className="nex-reset-filters-btn"
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedCategory("all");
-                }}
-              >
-                Reset All Filters
-              </button>
-            )}
-          </div>
-
-          {/* FAQs Accordion */}
-          <div className="nex-help-accordion-wrap">
             <FAQAccordion items={filteredFaqs} />
-          </div>
 
-          {/* Contact Support CTA Card */}
-          <div className="nex-help-contact-cta">
-            <div className="nex-cta-icon">💬</div>
-            <div className="nex-cta-content">
-              <h3 className="nex-cta-title">Couldn&apos;t find what you were looking for?</h3>
-              <p className="nex-cta-desc">
-                Our customer assistance team is available 24/7. Submit a ticket or send an inquiry to get dedicated help.
-              </p>
-            </div>
-            <div className="nex-cta-actions">
-              <Link to="/contact" className="nex-btn nex-btn--primary">
-                Contact Customer Care
-              </Link>
-              <Link to="/signin" className="nex-btn nex-btn--outline" style={{ background: "white" }}>
-                Sign In to File Ticket
-              </Link>
-            </div>
+            <section className="nex-help-contact-cta" aria-labelledby="nex-help-contact-title">
+              <div className="nex-help-contact-cta__copy">
+                <span className="nex-help-eyebrow">Still need help?</span>
+                <h2 id="nex-help-contact-title">We can help with NexBank.</h2>
+                <p>
+                  Send a support inquiry through Contact Us, or sign in to
+                  explore the customer tools.
+                </p>
+              </div>
+              <div className="nex-help-contact-cta__actions">
+                <Link className="nex-help-button nex-help-button--primary" to="/contact">
+                  Contact Us
+                </Link>
+                <Link className="nex-help-button nex-help-button--outline" to="/signin">
+                  Sign In
+                </Link>
+              </div>
+            </section>
           </div>
-
-        </div>
+        </section>
       </main>
-
       <PublicFooter />
     </div>
   );

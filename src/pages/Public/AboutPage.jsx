@@ -2,262 +2,279 @@ import React from "react";
 import { Link } from "react-router-dom";
 import PublicNavbar from "../../components/common/PublicNavbar";
 import PublicFooter from "../../components/common/PublicFooter";
-import PageHero from "../../components/public/PageHero";
+import Breadcrumbs from "../../components/public/Breadcrumbs";
 import "./About.css";
 
-/**
- * NexBank Institutional About Page
- * 
- * Provides:
- * - Institutional Mission, Vision & Guiding Principles
- * - 4 Core Pillars of NexBank
- * - Engineering & High-Availability Technology Architecture
- * - Milestone Metrics & Institutional Numbers (Simulator Context)
- * - Transparent Regulatory & Educational Banking Simulator Disclaimer
- * - Direct CTAs to open an account or contact support
- */
+const capabilities = [
+  {
+    icon: "account",
+    number: "01",
+    title: "Account workspace",
+    description:
+      "Explore account summaries, account details, balances, preferences, and recent activity in one customer portal."
+  },
+  {
+    icon: "transfer",
+    number: "02",
+    title: "Simulated transfers",
+    description:
+      "Walk through transfer and saved-payee flows, review the details, and see the resulting activity."
+  },
+  {
+    icon: "bill",
+    number: "03",
+    title: "Bills and statements",
+    description:
+      "Try a simulated bill-payment flow and explore account statements with filters and PDF or CSV exports."
+  },
+  {
+    icon: "goals",
+    number: "04",
+    title: "Personal finance tools",
+    description:
+      "Use budgeting, savings goals, reports, and account insights to explore everyday money-management workflows."
+  },
+  {
+    icon: "insights",
+    number: "05",
+    title: "NexShield analysis",
+    description:
+      "Run an on-demand analysis of eligible transaction history to review statistical anomalies. Scores are not fraud probabilities."
+  }
+];
+
+const technologyLayers = [
+  {
+    label: "Frontend",
+    title: "React + Vite",
+    description: "React 18, React Router, and responsive CSS power the public site and customer portal."
+  },
+  {
+    label: "Backend",
+    title: "Node.js + Express",
+    description: "A JavaScript REST API supports authentication and the application's simulated banking workflows."
+  },
+  {
+    label: "Data",
+    title: "MongoDB + Mongoose",
+    description: "MongoDB data models support customer accounts, transaction history, payees, and activity records."
+  },
+  {
+    label: "NexShield service",
+    title: "Python + FastAPI",
+    description: "A separate Python service uses scikit-learn's Isolation Forest for transaction anomaly analysis."
+  }
+];
+
+function AboutIcon({ name }) {
+  const common = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    viewBox: "0 0 24 24",
+    "aria-hidden": "true"
+  };
+
+  if (name === "account") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 10h18M7 15h4" />
+      </svg>
+    );
+  }
+
+  if (name === "transfer") {
+    return (
+      <svg {...common}>
+        <path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4 4-4-4 4-4" />
+      </svg>
+    );
+  }
+
+  if (name === "bill") {
+    return (
+      <svg {...common}>
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+        <path d="M9 8h6m-6 4h6m-6 4h3" />
+      </svg>
+    );
+  }
+
+  if (name === "goals") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="8.5" />
+        <circle cx="12" cy="12" r="4.5" />
+        <path d="m12 12 7-7m-3 0h3v3" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg {...common}>
+      <path d="M4 19V5M4 19h17" />
+      <path d="m7 15 4-4 3 2 6-7" />
+      <path d="M16 6h4v4" />
+    </svg>
+  );
+}
+
 export function AboutPage() {
-  const CORE_PILLARS = [
-    {
-      icon: "🛡️",
-      title: "Uncompromising Security",
-      desc: "Architected around strict zero-trust standards, cryptographic hashing, and automated fraud monitoring to protect customer funds and privacy at every turn."
-    },
-    {
-      icon: "⚡",
-      title: "Real-Time Ledger Precision",
-      desc: "Every transaction, transfer, and balance calculation is processed synchronously on authoritative double-entry principles, ensuring absolute financial accuracy."
-    },
-    {
-      icon: "🌐",
-      title: "Radical Transparency",
-      desc: "Zero hidden maintenance fees, no surprise penal charges, and transparent interest calculators. What you see is precisely what you receive."
-    },
-    {
-      icon: "🤝",
-      title: "Customer-First Support",
-      desc: "Dedicated 24/7 ticket resolution desk, rapid response escalation workflows, and proactive suspicious activity alerts designed for total peace of mind."
-    }
-  ];
-
-  const MILESTONES = [
-    { metric: "99.98%", label: "Platform Uptime SLA", sub: "Continuous high-availability banking services" },
-    { metric: "₹0", label: "Hidden Maintenance Fees", sub: "True zero-balance digital savings accounts" },
-    { metric: "< 3 Min", label: "Instant Onboarding", sub: "Frictionless paperless registration & setup" },
-    { metric: "24 / 7", label: "Instant Clearing", sub: "Continuous IMPS & internal settlement engine" }
-  ];
-
-  const LEADERSHIP_VALUES = [
-    {
-      title: "Integrity Above Growth",
-      desc: "We never compromise customer data security or financial correctness for short-term vanity metrics. Every line of code is verified for reliability."
-    },
-    {
-      title: "Financial Literacy for All",
-      desc: "We build intuitive budget trackers, expense analytics, and goal calculators to help users master their personal finances effortlessly."
-    },
-    {
-      title: "Engineered for Reliability",
-      desc: "Built on resilient modern web technologies, modular React component architecture, and hardened backend APIs designed to scale seamlessly."
-    }
-  ];
-
   return (
     <div className="nex-about-page">
       <PublicNavbar />
-
-      <PageHero
-        badge="Institutional Overview"
-        title="Pioneering the Next Era of Digital Banking"
-        subtitle="NexBank was founded on a singular conviction: banking should be transparent, instantaneous, secure, and accessible to everyone without punitive fees or bureaucratic hurdles."
-        breadcrumbs={[
-          { label: "Home", to: "/" },
-          { label: "About Us" }
-        ]}
-      />
-
-      <main className="nex-about-main">
-        {/* Section 1: Mission & Vision */}
-        <section className="nex-about-section">
-          <div className="nex-about-container">
-            <div className="nex-about-grid">
-              <div className="nex-about-text-col">
-                <span className="nex-badge nex-badge--primary">Our Mission</span>
-                <h2 className="nex-about-heading">Transforming Daily Banking Into an Empowering Experience</h2>
-                <p className="nex-about-lead">
-                  Modern banking has long been burdened by opaque fee schedules, complex branch processes, and legacy technology bottlenecks. NexBank re-imagines digital retail banking from first principles.
-                </p>
-                <p className="nex-about-p">
-                  By pairing high-performance cloud infrastructure with intuitive design inspired by leading global and Indian financial institutions, we deliver instantaneous fund transfers, authoritative real-time balances, and intelligent financial insights.
-                </p>
-                <div className="nex-about-highlights">
-                  <div className="nex-highlight-item">
-                    <span className="nex-highlight-check">✓</span>
-                    <span>100% digital self-service banking with zero branch visits required</span>
-                  </div>
-                  <div className="nex-highlight-item">
-                    <span className="nex-highlight-check">✓</span>
-                    <span>Integrated budgeting, expense categorisation, and goal savings</span>
-                  </div>
-                  <div className="nex-highlight-item">
-                    <span className="nex-highlight-check">✓</span>
-                    <span>State-of-the-art tokenised authentication and transaction tracking</span>
-                  </div>
-                </div>
+      <main>
+        <section className="nex-about-hero" aria-labelledby="nex-about-title">
+          <div className="nex-about-hero__glow" aria-hidden="true" />
+          <div className="nex-about-hero__inner">
+            <div className="nex-about-hero__copy">
+              <Breadcrumbs items={[{ label: "About Us" }]} />
+              <span className="nex-about-eyebrow">Academic project · full-stack platform</span>
+              <h1 id="nex-about-title">
+                Digital banking workflows,
+                <span> built to be explored.</span>
+              </h1>
+              <p>
+                NexBank is an academic full-stack digital banking project.
+                It brings customer-facing tools, backend services, and financial
+                data workflows together in one connected platform.
+              </p>
+              <div className="nex-about-hero__actions">
+                <a className="nex-about-button nex-about-button--primary" href="#capabilities">
+                  Explore platform capabilities
+                </a>
+                <a className="nex-about-button nex-about-button--secondary" href="#technology">
+                  View the technology
+                </a>
               </div>
+            </div>
 
-              <div className="nex-about-card-col">
-                <div className="nex-mission-card">
-                  <div className="nex-mission-card-header">
-                    <div className="nex-mission-logo-chip">NexBank</div>
-                    <span className="nex-mission-year">Est. 2026</span>
-                  </div>
-                  <blockquote className="nex-mission-quote">
-                    &ldquo;Our vision is to build the most dependable, delightfully transparent digital banking platform — where every customer commands total control over their financial future.&rdquo;
-                  </blockquote>
-                  <div className="nex-mission-footer">
-                    <strong>The NexBank Engineering & Product Team</strong>
-                    <span>Digital Core Architecture</span>
-                  </div>
+            <div className="nex-about-preview" role="img" aria-label="Illustration of the NexBank platform connecting customer tools, application services, and data">
+              <div className="nex-about-preview__header">
+                <span className="nex-about-preview__brand"><i aria-hidden="true">N</i> NexBank</span>
+                <span className="nex-about-preview__label">PLATFORM WORKFLOW</span>
+              </div>
+              <div className="nex-about-preview__title">
+                <span>CONNECTED PLATFORM</span>
+                <strong>From interface to service</strong>
+              </div>
+              <div className="nex-about-preview__flow">
+                <div className="nex-about-preview__node">
+                  <span className="nex-about-preview__node-icon"><AboutIcon name="account" /></span>
+                  <strong>Customer tools</strong>
+                  <small>Accounts · activity</small>
+                </div>
+                <span className="nex-about-preview__connector" aria-hidden="true" />
+                <div className="nex-about-preview__node">
+                  <span className="nex-about-preview__node-icon nex-about-preview__node-icon--light"><AboutIcon name="transfer" /></span>
+                  <strong>App services</strong>
+                  <small>Workflows · API</small>
+                </div>
+                <span className="nex-about-preview__connector" aria-hidden="true" />
+                <div className="nex-about-preview__node">
+                  <span className="nex-about-preview__node-icon nex-about-preview__node-icon--light"><AboutIcon name="insights" /></span>
+                  <strong>Data tools</strong>
+                  <small>Records · analysis</small>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Section 2: Core Pillars */}
-        <section className="nex-about-section nex-about-section--alt">
-          <div className="nex-about-container">
-            <div className="nex-section-header">
-              <span className="nex-badge nex-badge--primary">Guiding Principles</span>
-              <h2 className="nex-section-title">The Four Pillars of NexBank</h2>
-              <p className="nex-section-subtitle">
-                Every feature, API endpoint, and ledger entry is governed by these unyielding architectural foundations.
+        <section className="nex-about-purpose" aria-labelledby="nex-about-purpose-title">
+          <div className="nex-about-section__inner nex-about-purpose__grid">
+            <div className="nex-about-purpose__copy">
+              <span className="nex-about-eyebrow">Purpose &amp; vision</span>
+              <h2 id="nex-about-purpose-title">A practical way to learn how digital banking fits together.</h2>
+              <p>
+                The project brings common banking interfaces and software
+                workflows into a single academic project. It is designed to make
+                the relationship between the customer experience, API services,
+                and financial records easier to understand.
               </p>
             </div>
+            <div className="nex-about-vision">
+              <span className="nex-about-vision__mark" aria-hidden="true">
+                <AboutIcon name="goals" />
+              </span>
+              <span className="nex-about-vision__label">PROJECT VISION</span>
+              <h3>Make complex workflows clear, connected, and safe to explore.</h3>
+              <p>
+                The project shows how customer-facing tools and application
+                services connect across common digital workflows.
+              </p>
+            </div>
+          </div>
+        </section>
 
-            <div className="nex-pillars-grid">
-              {CORE_PILLARS.map((pillar, index) => (
-                <div key={index} className="nex-pillar-card">
-                  <div className="nex-pillar-icon">{pillar.icon}</div>
-                  <h3 className="nex-pillar-title">{pillar.title}</h3>
-                  <p className="nex-pillar-desc">{pillar.desc}</p>
-                </div>
+        <section className="nex-about-capabilities" id="capabilities" aria-labelledby="nex-about-capabilities-title">
+          <div className="nex-about-section__inner">
+            <div className="nex-about-section__heading">
+              <span className="nex-about-eyebrow">Inside the platform</span>
+              <h2 id="nex-about-capabilities-title">A connected set of platform capabilities</h2>
+              <p>
+                Explore the workflows available in NexBank.
+              </p>
+            </div>
+            <div className="nex-about-capabilities__grid">
+              {capabilities.map((capability) => (
+                <article className="nex-about-capability" key={capability.number}>
+                  <div className="nex-about-capability__top">
+                    <span className="nex-about-capability__icon">
+                      <AboutIcon name={capability.icon} />
+                    </span>
+                    <span className="nex-about-capability__number">{capability.number}</span>
+                  </div>
+                  <h3>{capability.title}</h3>
+                  <p>{capability.description}</p>
+                </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Section 3: Key Metrics */}
-        <section className="nex-about-section">
-          <div className="nex-about-container">
-            <div className="nex-metrics-banner">
-              <div className="nex-metrics-grid">
-                {MILESTONES.map((item, idx) => (
-                  <div key={idx} className="nex-metric-cell">
-                    <div className="nex-metric-value">{item.metric}</div>
-                    <div className="nex-metric-label">{item.label}</div>
-                    <div className="nex-metric-sub">{item.sub}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Section 4: Architecture & Engineering */}
-        <section className="nex-about-section nex-about-section--alt">
-          <div className="nex-about-container">
-            <div className="nex-section-header">
-              <span className="nex-badge nex-badge--primary">Engineering Excellence</span>
-              <h2 className="nex-section-title">Built with Enterprise-Grade Technology</h2>
-              <p className="nex-section-subtitle">
-                A decoupled, modern full-stack web architecture engineered for deterministic reliability, speed, and defense-in-depth security.
+        <section className="nex-about-technology" id="technology" aria-labelledby="nex-about-technology-title">
+          <div className="nex-about-section__inner">
+            <div className="nex-about-section__heading">
+              <span className="nex-about-eyebrow">Technology stack</span>
+              <h2 id="nex-about-technology-title">Built across a modern full-stack toolset</h2>
+              <p>
+                The application combines a React frontend, a Node.js API, a
+                MongoDB data layer, and a separate service for NexShield analysis.
               </p>
             </div>
-
-            <div className="nex-tech-grid">
-              <div className="nex-tech-card">
-                <div className="nex-tech-tag">Frontend Architecture</div>
-                <h3>React &amp; Vite Platform</h3>
-                <p>
-                  High-speed single page application powered by React 18, React Router DOM v7, Context API state management, and optimized CSS design tokens delivering sub-second page transitions.
-                </p>
-              </div>
-
-              <div className="nex-tech-card">
-                <div className="nex-tech-tag">Backend Services</div>
-                <h3>Express &amp; Node.js Engine</h3>
-                <p>
-                  RESTful microservices handling user authentication, double-entry financial transactions, categorized ledger entries, and automated support ticket routing with robust input sanitation.
-                </p>
-              </div>
-
-              <div className="nex-tech-card">
-                <div className="nex-tech-tag">Data Persistence</div>
-                <h3>MongoDB Atlas Database</h3>
-                <p>
-                  ACID-compliant document schema models with index-optimized lookups, strict validation rules, and automated timestamping for auditable ledger records and user state.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Section 5: Institutional Values */}
-        <section className="nex-about-section">
-          <div className="nex-about-container">
-            <div className="nex-section-header">
-              <span className="nex-badge nex-badge--primary">Our Ethos</span>
-              <h2 className="nex-section-title">How We Build and Govern</h2>
-            </div>
-
-            <div className="nex-values-grid">
-              {LEADERSHIP_VALUES.map((val, idx) => (
-                <div key={idx} className="nex-value-card">
-                  <div className="nex-value-number">0{idx + 1}</div>
-                  <h3 className="nex-value-title">{val.title}</h3>
-                  <p className="nex-value-desc">{val.desc}</p>
-                </div>
+            <div className="nex-about-technology__grid">
+              {technologyLayers.map((layer, index) => (
+                <article className="nex-about-tech-card" key={layer.label}>
+                  <span className="nex-about-tech-card__index">0{index + 1}</span>
+                  <span className="nex-about-tech-card__label">{layer.label}</span>
+                  <h3>{layer.title}</h3>
+                  <p>{layer.description}</p>
+                </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Section 6: Regulatory & Educational Simulator Notice */}
-        <section className="nex-about-section">
-          <div className="nex-about-container">
-            <div className="nex-simulator-notice">
-              <div className="nex-notice-icon">ℹ️</div>
-              <div className="nex-notice-body">
-                <h4>Transparency &amp; Educational Simulator Notice</h4>
-                <p>
-                  NexBank is a full-stack digital banking web application and design showcase. All account balances, deposit calculators, interest rates, transactions, branch addresses, and payment rails operate within a simulated sandbox environment. No actual banking license or live financial clearing network is represented.
-                </p>
-              </div>
-            </div>
+        <section className="nex-about-cta" aria-labelledby="nex-about-cta-title">
+          <div className="nex-about-cta__copy">
+            <span className="nex-about-eyebrow">Explore NexBank</span>
+            <h2 id="nex-about-cta-title">Explore the platform.</h2>
+            <p>Browse the available tools and learn what NexBank includes.</p>
           </div>
-        </section>
-
-        {/* Section 7: Bottom CTA */}
-        <section className="nex-about-section nex-about-section--cta">
-          <div className="nex-about-container">
-            <div className="nex-about-cta-banner">
-              <h2>Join the Future of Digital Banking</h2>
-              <p>Experience seamless accounts, zero balance maintenance, and real-time expense tracking today.</p>
-              <div className="nex-about-cta-actions">
-                <Link to="/register" className="nex-btn nex-btn--primary">
-                  Open Digital Account
-                </Link>
-                <Link to="/contact" className="nex-btn nex-btn--outline" style={{ background: "white" }}>
-                  Contact Our Team
-                </Link>
-              </div>
-            </div>
+          <div className="nex-about-cta__actions">
+            <Link className="nex-about-button nex-about-button--primary" to="/services">
+              Explore services
+            </Link>
+            <Link className="nex-about-button nex-about-button--outline" to="/products">
+              View products
+            </Link>
           </div>
         </section>
       </main>
-
       <PublicFooter />
     </div>
   );

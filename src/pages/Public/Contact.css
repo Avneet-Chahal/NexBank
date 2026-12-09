@@ -1,359 +1,620 @@
-/**
- * NexBank – Contact Us Page Styling
- */
-
 .nex-contact-page {
-  background-color: var(--navy-50);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  color: #17243b;
+  background: #f7f9fc;
+}
+
+.nex-contact-page main {
+  flex: 1;
+}
+
+.nex-contact-eyebrow {
+  display: inline-block;
+  color: #2563eb;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.nex-contact-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 86% 16%, rgba(37, 99, 235, 0.3), transparent 34%),
+    linear-gradient(120deg, #07162f 0%, #0b2145 58%, #102d5c 100%);
+}
+
+.nex-contact-hero__glow {
+  position: absolute;
+  z-index: -1;
+  width: 31rem;
+  height: 31rem;
+  right: -11rem;
+  bottom: -21rem;
+  border: 1px solid rgba(147, 197, 253, 0.14);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3rem rgba(147, 197, 253, 0.035), 0 0 0 6rem rgba(147, 197, 253, 0.025);
+}
+
+.nex-contact-hero__inner {
+  width: min(1180px, calc(100% - 48px));
+  min-height: 540px;
+  margin: 0 auto;
+  padding: 48px 0 62px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(370px, 0.88fr);
+  align-items: center;
+  gap: clamp(42px, 7vw, 90px);
+}
+
+.nex-contact-hero__copy {
+  max-width: 580px;
+}
+
+.nex-contact-hero .nex-breadcrumbs {
+  margin-bottom: 30px;
+}
+
+.nex-contact-hero .nex-breadcrumbs__link,
+.nex-contact-hero .nex-breadcrumbs__separator,
+.nex-contact-hero .nex-breadcrumbs__current {
+  color: rgba(219, 234, 254, 0.76);
+}
+
+.nex-contact-hero .nex-breadcrumbs__link:hover {
+  color: #fff;
+}
+
+.nex-contact-hero .nex-contact-eyebrow {
+  color: #93c5fd;
+}
+
+.nex-contact-hero h1 {
+  max-width: 600px;
+  margin: 18px 0 20px;
+  color: #fff;
+  font-size: clamp(2.7rem, 5vw, 4.45rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1.04;
+}
+
+.nex-contact-hero h1 span {
+  display: block;
+  color: #93c5fd;
+}
+
+.nex-contact-hero__copy > p {
+  max-width: 530px;
+  margin: 0;
+  color: #c6d4e8;
+  font-size: 1.08rem;
+  line-height: 1.75;
+}
+
+.nex-contact-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.nex-contact-button {
+  min-height: 48px;
+  padding: 0 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.nex-contact-button:hover {
+  transform: translateY(-1px);
+}
+
+.nex-contact-button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.nex-contact-button--primary {
+  color: #fff;
+  background: #2563eb;
+}
+
+.nex-contact-button--primary:hover {
+  color: #fff;
+  background: #1d4ed8;
+}
+
+.nex-contact-button--secondary {
+  color: #e7efff;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(219, 234, 254, 0.24);
+}
+
+.nex-contact-button--secondary:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(219, 234, 254, 0.4);
+}
+
+.nex-contact-flow {
+  width: 100%;
+  padding: 25px;
+  border: 1px solid rgba(191, 219, 254, 0.2);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.055));
+  box-shadow: 0 30px 75px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(12px);
+}
+
+.nex-contact-flow__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nex-contact-flow__eyebrow {
+  color: #93c5fd;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.nex-contact-flow__icon {
+  width: 39px;
+  height: 39px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #bfdbfe;
+  border: 1px solid rgba(191, 219, 254, 0.2);
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.18);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.nex-contact-flow h2 {
+  margin: 13px 0 20px;
+  color: #fff;
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+}
+
+.nex-contact-flow__steps {
+  display: grid;
+  gap: 10px;
+}
+
+.nex-contact-flow__step {
+  min-height: 69px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  border: 1px solid rgba(219, 234, 254, 0.1);
+  border-radius: 11px;
+  background: rgba(4, 17, 39, 0.35);
+}
+
+.nex-contact-flow__step > span {
+  color: #93c5fd;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.nex-contact-flow__step strong,
+.nex-contact-flow__step small {
+  display: block;
+}
+
+.nex-contact-flow__step strong {
+  color: #f8fafc;
+  font-size: 0.88rem;
+}
+
+.nex-contact-flow__step small {
+  margin-top: 4px;
+  color: #a9bdd9;
+  font-size: 0.75rem;
+}
+
+.nex-contact-flow__note {
+  margin: 15px 2px 0;
+  color: #a9bdd9;
+  font-size: 0.76rem;
+  line-height: 1.55;
 }
 
 .nex-contact-content {
-  flex: 1;
-  padding: 4rem 1.5rem;
+  padding: 78px 24px 86px;
 }
 
 .nex-contact-container {
-  max-width: 1200px;
+  width: min(1180px, 100%);
   margin: 0 auto;
 }
 
-/* Main Grid */
+.nex-contact-section-heading {
+  max-width: 700px;
+  margin: 0 auto 36px;
+  text-align: center;
+}
+
+.nex-contact-section-heading h2 {
+  margin: 11px 0 10px;
+  color: #14213a;
+  font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.nex-contact-section-heading p {
+  margin: 0;
+  color: #607087;
+  font-size: 0.98rem;
+  line-height: 1.7;
+}
+
 .nex-contact-main-grid {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 3rem;
-  margin-bottom: 5rem;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.75fr);
+  align-items: start;
+  gap: 22px;
 }
 
-.nex-column-header {
-  margin-bottom: 2rem;
+.nex-contact-form-panel,
+.nex-contact-info {
+  border: 1px solid #e1e8f1;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 10px 32px rgba(15, 35, 67, 0.05);
 }
 
-.nex-column-title {
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--navy-900);
-  margin-top: 0.5rem;
-  margin-bottom: 0.5rem;
+.nex-contact-form-panel {
+  min-width: 0;
+  padding: clamp(22px, 3vw, 35px);
+  scroll-margin-top: 28px;
 }
 
-.nex-column-desc {
-  font-size: 0.95rem;
-  color: var(--navy-600);
+.nex-contact-form-panel .nex-contact-form-wrap {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.nex-contact-form-panel .nex-contact-form {
+  gap: 19px;
+}
+
+.nex-contact-form-panel .nex-contact-form__row {
+  gap: 17px;
+}
+
+.nex-contact-form-panel .nex-contact-form__row--single {
+  grid-template-columns: 1fr;
+}
+
+.nex-contact-form-panel .nex-form-group {
+  gap: 7px;
+}
+
+.nex-contact-form-panel .nex-form-label {
+  color: #253650;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.nex-contact-form-panel .nex-form-input,
+.nex-contact-form-panel .nex-form-select,
+.nex-contact-form-panel .nex-form-textarea {
+  min-height: 47px;
+  padding: 12px 14px;
+  color: #17243b;
+  border: 1px solid #d5deea;
+  border-radius: 9px;
+  background: #fff;
+  font-size: 0.9rem;
+  box-shadow: none;
+}
+
+.nex-contact-form-panel .nex-form-textarea {
+  min-height: 140px;
+  resize: vertical;
   line-height: 1.6;
 }
 
-/* Right Info Card */
-.nex-info-card {
-  background: var(--white);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-xl);
-  padding: 2.5rem;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
+.nex-contact-form-panel .nex-form-input:focus,
+.nex-contact-form-panel .nex-form-select:focus,
+.nex-contact-form-panel .nex-form-textarea:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
-.nex-info-card__title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: var(--navy-900);
+.nex-contact-form-panel .nex-form-input--error {
+  border-color: #dc2626 !important;
 }
 
-.nex-info-card__desc {
-  font-size: 0.9rem;
-  color: var(--navy-600);
-  margin-top: -1rem;
-  line-height: 1.5;
+.nex-contact-form-panel .nex-form-error {
+  color: #b91c1c;
+  font-size: 0.78rem;
 }
 
-.nex-info-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+.nex-contact-form-panel .nex-required {
+  color: #dc2626;
 }
 
-.nex-info-item {
-  display: flex;
-  gap: 1rem;
+.nex-contact-form-panel .nex-contact-form__submit-wrap {
   align-items: flex-start;
+  justify-content: flex-start;
+  gap: 13px;
+  margin-top: 2px;
 }
 
-.nex-info-item__icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  background: var(--primary-50);
-  color: var(--primary-500);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.nex-contact-form-panel .nex-btn--primary {
+  min-height: 48px;
+  padding: 0 20px;
+  color: #fff;
+  border: 0;
+  border-radius: 9px;
+  background: #2563eb;
+  font-weight: 750;
 }
 
-.nex-info-item__lbl {
-  display: block;
-  font-size: 0.775rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: var(--navy-500);
-  letter-spacing: 0.03em;
-  margin-bottom: 0.2rem;
+.nex-contact-form-panel .nex-btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
 }
 
-.nex-info-item__val {
-  display: block;
-  font-size: 1rem;
-  color: var(--navy-900);
+.nex-contact-form-panel .nex-btn--primary:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 
-.nex-info-item__note {
-  display: block;
-  font-size: 0.8rem;
-  color: var(--navy-500);
-  margin-top: 0.15rem;
+.nex-contact-form-panel .nex-contact-form__note {
+  max-width: 370px;
+  color: #64748b;
+  font-size: 0.77rem;
+  line-height: 1.55;
 }
 
-.nex-grievance-box {
-  background: var(--navy-50);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-md);
-  padding: 1.25rem;
-  border-left: 3px solid var(--primary-500);
+.nex-contact-form-panel .nex-contact-alert {
+  gap: 12px;
+  padding: 15px;
+  border-radius: 10px;
+  animation: none;
 }
 
-.nex-grievance-title {
-  font-size: 0.925rem;
-  font-weight: 700;
-  color: var(--navy-900);
-  margin-bottom: 0.35rem;
+.nex-contact-form-panel .nex-contact-alert--success {
+  color: #173a72;
+  border: 1px solid #c9dcf7;
+  background: #edf5ff;
 }
 
-.nex-grievance-desc {
-  font-size: 0.825rem;
-  color: var(--navy-600);
-  line-height: 1.5;
-  margin-bottom: 0.5rem;
+.nex-contact-form-panel .nex-contact-alert--error {
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
 }
 
-.nex-grievance-email {
-  font-size: 0.825rem;
-  font-weight: 600;
-  color: var(--primary-600);
+.nex-contact-form-panel .nex-contact-alert__title {
+  margin: 0 0 4px;
+  font-size: 0.98rem;
 }
 
-/* Branch Locator Section */
-.nex-locator-section {
-  background: var(--white);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-xl);
-  padding: 3.5rem;
-  box-shadow: var(--shadow-sm);
-}
-
-.nex-city-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  margin-bottom: 2.5rem;
-  justify-content: center;
-}
-
-.nex-city-pill {
-  padding: 0.5rem 1.2rem;
-  background: var(--navy-50);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-full);
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--navy-700);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.nex-city-pill:hover {
-  border-color: var(--primary-500);
-  color: var(--primary-500);
-}
-
-.nex-city-pill--active {
-  background: var(--primary-gradient);
-  color: var(--white);
-  border-color: transparent;
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
-}
-
-.nex-branches-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 1.75rem;
-  margin-bottom: 1.75rem;
-}
-
-.nex-branch-card {
-  background: var(--navy-50);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-lg);
-  padding: 1.75rem;
-  display: flex;
-  flex-direction: column;
-  transition: all var(--transition-fast);
-}
-
-.nex-branch-card:hover {
-  border-color: var(--primary-500);
-  background: var(--white);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
-}
-
-.nex-branch-card__top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.75rem;
-}
-
-.nex-branch-city {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--primary-600);
-  letter-spacing: 0.05em;
-}
-
-.nex-branch-ifsc {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  background: var(--white);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-sm);
-  color: var(--navy-700);
-  font-family: monospace;
-}
-
-.nex-branch-name {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--navy-900);
-  margin-bottom: 0.5rem;
-}
-
-.nex-branch-address {
-  font-size: 0.875rem;
-  color: var(--navy-600);
-  line-height: 1.5;
-  margin-bottom: 1.25rem;
-}
-
-.nex-branch-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.75rem;
-  background: var(--white);
-  border-radius: var(--radius-sm);
-  margin-bottom: 1.25rem;
-}
-
-.nex-meta-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-}
-
-.nex-meta-lbl {
-  color: var(--navy-500);
-}
-
-.nex-meta-val {
-  color: var(--navy-800);
-  font-weight: 600;
-}
-
-.nex-branch-services {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: auto;
-}
-
-.nex-service-tag {
-  font-size: 0.725rem;
-  padding: 0.2rem 0.5rem;
-  background: var(--primary-50);
-  color: var(--primary-700);
-  border-radius: var(--radius-full);
-  font-weight: 600;
-}
-
-.nex-locator-disclaimer {
-  font-size: 0.775rem;
-  color: var(--navy-400);
-  text-align: center;
+.nex-contact-form-panel .nex-contact-alert__text,
+.nex-contact-form-panel .nex-contact-alert__ref {
   margin: 0;
+  line-height: 1.55;
 }
 
-@media (max-width: 900px) {
+.nex-contact-info {
+  padding: 25px;
+}
+
+.nex-contact-info h3 {
+  margin: 10px 0 9px;
+  color: #17243b;
+  font-size: 1.25rem;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.nex-contact-info > p {
+  margin: 0 0 22px;
+  color: #607087;
+  font-size: 0.87rem;
+  line-height: 1.65;
+}
+
+.nex-contact-info__item {
+  padding: 15px 0;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 11px;
+  border-top: 1px solid #e9eef5;
+}
+
+.nex-contact-info__number {
+  color: #2563eb;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.nex-contact-info__item strong,
+.nex-contact-info__item span {
+  display: block;
+}
+
+.nex-contact-info__item strong {
+  margin-bottom: 4px;
+  color: #253650;
+  font-size: 0.86rem;
+}
+
+.nex-contact-info__item div span {
+  color: #687990;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.nex-contact-info__help-link {
+  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #1d4ed8;
+  font-size: 0.86rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.nex-contact-info__help-link:hover {
+  color: #1e40af;
+  text-decoration: underline;
+}
+
+.nex-contact-info__help-link:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.3);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+@media (max-width: 950px) {
+  .nex-contact-hero__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 0.9fr);
+    gap: 34px;
+  }
+
+  .nex-contact-main-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+  }
+}
+
+@media (max-width: 780px) {
+  .nex-contact-hero__inner {
+    width: min(650px, calc(100% - 36px));
+    min-height: auto;
+    padding: 36px 0 50px;
+    grid-template-columns: 1fr;
+    gap: 35px;
+  }
+
+  .nex-contact-hero .nex-breadcrumbs {
+    margin-bottom: 24px;
+  }
+
+  .nex-contact-hero h1 {
+    font-size: clamp(2.6rem, 8vw, 3.6rem);
+  }
+
+  .nex-contact-flow {
+    max-width: 580px;
+  }
+
+  .nex-contact-content {
+    padding: 65px 18px 72px;
+  }
+
   .nex-contact-main-grid {
     grid-template-columns: 1fr;
   }
-  .nex-locator-section {
-    padding: 2rem 1.5rem;
+
+  .nex-contact-info {
+    order: -1;
   }
 }
 
-.nex-contact-page {
-  background: #f1f3f6;
-}
+@media (max-width: 560px) {
+  .nex-contact-hero__inner {
+    width: calc(100% - 32px);
+  }
 
-.nex-contact-content {
-  padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2rem);
-}
+  .nex-contact-hero h1 {
+    font-size: 2.55rem;
+  }
 
-.nex-contact-container {
-  max-width: 1240px;
-}
+  .nex-contact-hero__copy > p {
+    font-size: 0.98rem;
+  }
 
-.nex-contact-main-grid {
-  gap: clamp(1.5rem, 3vw, 3rem);
-}
+  .nex-contact-hero__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
 
-.nex-info-card,
-.nex-locator-section {
-  border-color: #e0e5ec;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.055);
-}
+  .nex-contact-button {
+    width: 100%;
+  }
 
-.nex-info-item__icon {
-  background: #fff1e6;
-  color: #c75e22;
-}
+  .nex-contact-flow {
+    padding: 19px 16px;
+  }
 
-.nex-branch-card {
-  border-color: #e0e5ec;
-}
-
-.nex-branch-card:hover {
-  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.09);
-}
-
-.nex-city-pill:focus-visible {
-  outline: 3px solid rgba(37, 99, 235, 0.28);
-  outline-offset: 2px;
-}
-
-@media (max-width: 640px) {
   .nex-contact-content {
-    padding: 2.25rem 1rem;
+    padding: 56px 16px 62px;
   }
 
-  .nex-info-card,
-  .nex-locator-section {
-    padding: 1.35rem;
+  .nex-contact-section-heading {
+    margin-bottom: 27px;
+    text-align: left;
+  }
+
+  .nex-contact-section-heading h2 {
+    font-size: 2rem;
+  }
+
+  .nex-contact-form-panel {
+    padding: 19px 16px;
+  }
+
+  .nex-contact-form-panel .nex-contact-form__row {
+    grid-template-columns: 1fr;
+    gap: 19px;
+  }
+
+  .nex-contact-form-panel .nex-contact-form__submit-wrap {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .nex-contact-form-panel .nex-btn--primary {
+    width: 100%;
+  }
+
+  .nex-contact-info {
+    padding: 20px 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nex-contact-button {
+    transition: none;
+  }
+
+  .nex-contact-button:hover {
+    transform: none;
   }
 }

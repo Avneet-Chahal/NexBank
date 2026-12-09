@@ -10,7 +10,7 @@ import "./publicComponents.css";
  * @param {string} props.title
  * @param {string} props.description
  * @param {Array<string>} props.capabilities
- * @param {string} [props.speed="24x7 Instant"]
+ * @param {string} [props.speed]
  * @param {string} [props.portalLink="/dashboard"]
  * @param {string} [props.portalText="Access in Portal"]
  */
@@ -19,7 +19,7 @@ export function ServiceCard({
   title,
   description,
   capabilities = [],
-  speed = "24x7 Instant",
+  speed,
   portalLink = "/dashboard",
   portalText = "Access Service"
 }) {

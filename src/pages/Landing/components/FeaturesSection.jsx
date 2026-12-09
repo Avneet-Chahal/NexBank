@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
 /**
  * FeaturesSection Component ("Why Choose NexBank")
@@ -6,7 +7,7 @@ import React from "react";
  * Clean light section showcasing the core banking feature cards:
  * 1. Smart Banking
  * 2. Secure & Safe
- * 3. Instant Transfers
+ * 3. Transfer Workflows
  * 4. Bill Payments
  */
 export function FeaturesSection() {
@@ -14,7 +15,8 @@ export function FeaturesSection() {
     {
       id: "smart-banking",
       title: "Smart Banking",
-      description: "AI-powered insights to help you make smarter financial decisions.",
+      description: "Explore account activity, budgets, statements, and NexAI insights in the customer portal.",
+      href: "/services",
       badgeColor: "blue",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="24" height="24">
@@ -27,7 +29,8 @@ export function FeaturesSection() {
     {
       id: "secure-safe",
       title: "Secure & Safe",
-      description: "Bank-grade security with biometric authentication and encryption.",
+      description: "Learn about password hashing, signed sessions, and account ownership checks.",
+      href: "/security",
       badgeColor: "emerald",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="24" height="24">
@@ -37,9 +40,10 @@ export function FeaturesSection() {
       )
     },
     {
-      id: "instant-transfers",
-      title: "Instant Transfers",
-      description: "Send and receive money instantly, 24/7, anywhere in the world.",
+      id: "transfer-workflows",
+      title: "Transfer Workflows",
+      description: "Explore simulated transfer workflows and saved payees; no money is sent.",
+      href: "/services",
       badgeColor: "amber",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="24" height="24">
@@ -50,7 +54,8 @@ export function FeaturesSection() {
     {
       id: "bill-payments",
       title: "Bill Payments",
-      description: "Pay all your bills, recharge, and manage automatic payments.",
+      description: "Review simulated bill-payment workflows and their activity records.",
+      href: "/services",
       badgeColor: "rose",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="24" height="24">
@@ -73,7 +78,7 @@ export function FeaturesSection() {
             Everything You Need, All in One Place
           </h2>
           <p className="section-header__description">
-            From everyday banking to wealth management, we provide comprehensive solutions designed for your success.
+            Explore account tools, simulated transfers, planning features, and transaction insights in the NexBank portal.
           </p>
         </div>
 
@@ -88,12 +93,12 @@ export function FeaturesSection() {
               <p className="feature-card__desc">{item.description}</p>
               
               <div className="feature-card__footer">
-                <span className="feature-card__learn-more">
-                  Learn more
+                <Link className="feature-card__learn-more" to={item.href}>
+                  Learn More
                   <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14">
                     <path fillRule="evenodd" d="M12.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-2.293-2.293a1 1 0 010-1.414z" clipRule="evenodd" />
                   </svg>
-                </span>
+                </Link>
               </div>
             </div>
           ))}

@@ -33,8 +33,8 @@ export function HeroVisual3D() {
             </svg>
           </div>
           <div className="floating-card__content">
-            <span className="floating-card__title">NexShield™ Protected</span>
-            <span className="floating-card__subtitle">256-Bit Live Vault</span>
+            <span className="floating-card__title">NexShield analysis</span>
+            <span className="floating-card__subtitle">Historical anomaly scoring</span>
           </div>
         </div>
 
@@ -45,8 +45,8 @@ export function HeroVisual3D() {
             </svg>
           </div>
           <div className="floating-card__content">
-            <span className="floating-card__title">Instant Settlement</span>
-            <span className="floating-card__subtitle">Real-time Processing</span>
+            <span className="floating-card__title">In-app transfers</span>
+            <span className="floating-card__subtitle">Simulated workflow</span>
           </div>
         </div>
       </div>

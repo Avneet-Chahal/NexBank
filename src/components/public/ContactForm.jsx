@@ -5,14 +5,12 @@ import "./publicComponents.css";
 /**
  * ContactForm Component
  * 
- * Production-ready contact inquiry form with real-time field validation,
- * API integration to POST /api/tickets/inquiry, and feedback state.
+ * Public contact inquiry form backed by the support-ticket inquiry endpoint.
  */
 export function ContactForm() {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    phone: "",
     category: "General Inquiry",
     subject: "",
     message: ""
@@ -67,30 +65,31 @@ export function ContactForm() {
     try {
       const response = await apiClient.post("/tickets/inquiry", formData);
       const data = response.data;
+      if (data.success === false) {
+        throw new Error(data.error?.message || data.message || "Failed to submit your inquiry.");
+      }
 
       setSubmitResult({
         success: true,
         message: data.message || "Your inquiry has been submitted successfully.",
-        inquiryId: data.data?.inquiryId || `INQ-${Math.floor(1000 + Math.random() * 9000)}`
+        inquiryId:
+          data.data?.referenceNumber ||
+          data.data?.inquiryId ||
+          data.data?.ticketId ||
+          null
       });
 
-      // Clear form on success
       setFormData({
         name: "",
         email: "",
-        phone: "",
         category: "General Inquiry",
         subject: "",
         message: ""
       });
     } catch (err) {
-      console.warn("[CONTACT] Inquiry submission error:", err);
-      // Resilient fallback: If API is unreachable, generate client ticket reference
-      const fallbackInquiryId = `INQ-2026-${Math.floor(1000 + Math.random() * 9000)}`;
       setSubmitResult({
-        success: true,
-        message: "Your inquiry has been captured in the offline demo queue. A confirmation has been registered.",
-        inquiryId: fallbackInquiryId
+        success: false,
+        message: err.message || "Unable to submit your inquiry. Please try again."
       });
     } finally {
       setIsSubmitting(false);
@@ -142,7 +141,7 @@ export function ContactForm() {
               type="text"
               name="name"
               className={`nex-form-input ${errors.name ? "nex-form-input--error" : ""}`}
-              placeholder="e.g. Vikram Sharma"
+              placeholder="Enter your name"
               value={formData.name}
               onChange={handleChange}
               disabled={isSubmitting}
@@ -159,7 +158,7 @@ export function ContactForm() {
               type="email"
               name="email"
               className={`nex-form-input ${errors.email ? "nex-form-input--error" : ""}`}
-              placeholder="vikram@example.com"
+              placeholder="Enter your email address"
               value={formData.email}
               onChange={handleChange}
               disabled={isSubmitting}
@@ -168,26 +167,10 @@ export function ContactForm() {
           </div>
         </div>
 
-        <div className="nex-contact-form__row">
-          <div className="nex-form-group">
-            <label htmlFor="contact-phone" className="nex-form-label">
-              Phone Number <span className="nex-optional">(Optional)</span>
-            </label>
-            <input
-              id="contact-phone"
-              type="tel"
-              name="phone"
-              className="nex-form-input"
-              placeholder="+91 98765 43210"
-              value={formData.phone}
-              onChange={handleChange}
-              disabled={isSubmitting}
-            />
-          </div>
-
+        <div className="nex-contact-form__row nex-contact-form__row--single">
           <div className="nex-form-group">
             <label htmlFor="contact-category" className="nex-form-label">
-              Inquiry Category
+              What is this about?
             </label>
             <select
               id="contact-category"
@@ -198,10 +181,9 @@ export function ContactForm() {
               disabled={isSubmitting}
             >
               <option value="General Inquiry">General Inquiry</option>
-              <option value="Account Verification">Account Opening / Verification</option>
-              <option value="Transaction Query">Transaction Assistance</option>
-              <option value="Card Dispute">Debit Card Support</option>
-              <option value="Technical Bug">Technical &amp; Portal Bug</option>
+              <option value="Account Verification">Demo account access</option>
+              <option value="Transaction Query">Demo transaction question</option>
+              <option value="Technical Bug">Technical issue</option>
             </select>
           </div>
         </div>
@@ -232,7 +214,7 @@ export function ContactForm() {
             name="message"
             rows="5"
             className={`nex-form-textarea ${errors.message ? "nex-form-input--error" : ""}`}
-            placeholder="Please detail your request or feedback..."
+            placeholder="Describe your question or issue in the NexBank demo."
             value={formData.message}
             onChange={handleChange}
             disabled={isSubmitting}
@@ -262,7 +244,7 @@ export function ContactForm() {
             )}
           </button>
           <span className="nex-contact-form__note">
-            Your inquiry will be answered within 24 business hours.
+            A reference ID is shown after successful submission. Do not include passwords or real financial details.
           </span>
         </div>
       </form>

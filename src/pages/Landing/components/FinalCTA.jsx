@@ -4,8 +4,8 @@ import React from "react";
  * FinalCTA Component
  * 
  * High-conversion final call-to-action banner:
- * - Heading: "Ready to Experience Better Banking?"
- * - Supporting text: "Open your NexBank account today and take control of your financial future."
+ * - Heading: "Ready to Explore NexBank?"
+ * - Supporting text introduces the customer tools available in the platform.
  * - Buttons: "Sign In" and "Create Account"
  * 
  * @param {object} props
@@ -21,11 +21,11 @@ export function FinalCTA({ onNavigate }) {
 
           <div className="final-cta-card__content">
             <h2 className="final-cta-card__title">
-              Ready to Experience Better Banking?
+              Ready to Explore NexBank?
             </h2>
 
             <p className="final-cta-card__subtitle">
-              Open your NexBank account today and take control of your financial future.
+              Sign in to explore NexBank's customer tools and workflows.
             </p>
 
             <div className="final-cta-card__buttons">

@@ -2,10 +2,72 @@ import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import PublicNavbar from "../../components/common/PublicNavbar";
 import PublicFooter from "../../components/common/PublicFooter";
-import PageHero from "../../components/public/PageHero";
+import Breadcrumbs from "../../components/public/Breadcrumbs";
 import ProductCard from "../../components/public/ProductCard";
 import { formatCurrency } from "../../services/dashboardService";
 import "./Products.css";
+
+const productCategories = [
+  {
+    id: "savings",
+    number: "01",
+    title: "Savings Accounts",
+    description: "Explore simulated account tiers and everyday banking features.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M3 10h18M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18M12 3l9 5H3l9-5Z" />
+      </svg>
+    )
+  },
+  {
+    id: "current",
+    number: "02",
+    title: "Current Accounts",
+    description: "See example business-account tiers and features.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 10h18M7 15h4" />
+      </svg>
+    )
+  },
+  {
+    id: "fd",
+    number: "03",
+    title: "Fixed Deposits",
+    description: "Adjust a sample amount and tenure to estimate maturity.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 6v12m3-9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 2 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2" />
+      </svg>
+    )
+  },
+  {
+    id: "rd",
+    number: "04",
+    title: "Recurring Deposits",
+    description: "Explore example monthly contributions and maturity estimates.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M20 7v5h-5M4 17v-5h5" />
+        <path d="M5.5 9A7 7 0 0 1 17 6l3 2M4 16l3 2a7 7 0 0 0 11.5-3" />
+      </svg>
+    )
+  },
+  {
+    id: "loans",
+    number: "05",
+    title: "Loans & EMI",
+    description: "Adjust example loan scenarios and view estimated repayments.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M4 19V5m0 14h16" />
+        <path d="m7 15 3-4 3 2 5-7" />
+      </svg>
+    )
+  }
+];
 
 /**
  * NexBank Products Page
@@ -148,67 +210,82 @@ export function ProductsPage() {
     <div className="nex-products-page">
       <PublicNavbar activePage="products" />
 
-      {/* Page Hero */}
-      <PageHero
-        badge="Retail &amp; Business Banking"
-        title="Comprehensive Banking Products"
-        subtitle="Designed for every stage of your financial life. From zero-balance digital savings accounts to high-yield fixed deposits and flexible loans."
-        breadcrumbs={[{ label: "Products" }]}
-        actions={
-          <>
-            <Link to="/register" className="nex-btn nex-btn--primary">
-              Open an Account in 3 Mins
-            </Link>
-            <a href="#calculators" className="nex-btn nex-btn--outline" style={{ borderColor: "rgba(255,255,255,0.3)", color: "white" }}>
-              Explore Calculators
-            </a>
-          </>
-        }
-      />
+      <section className="nex-products-hero">
+        <div className="nex-products-hero__container">
+          <div className="nex-products-hero__copy">
+            <Breadcrumbs items={[{ label: "Products" }]} />
+            <span className="nex-products-hero__eyebrow">
+              <span aria-hidden="true" />
+              Product explorer
+            </span>
+            <h1 className="nex-products-hero__title">
+              Explore banking products, <span>built for learning.</span>
+            </h1>
+            <p className="nex-products-hero__subtitle">
+              Browse account examples and interactive deposit and EMI calculators. Every product detail and rate is illustrative.
+            </p>
+            <div className="nex-products-hero__actions">
+              <a href="#product-categories" className="nex-btn nex-btn--primary nex-btn--lg">
+                Explore categories <span aria-hidden="true">↓</span>
+              </a>
+              <a href="#product-details" className="nex-products-hero__text-link">
+                View examples &amp; calculators
+              </a>
+            </div>
+          </div>
 
-      {/* Product Navigation Tabs */}
-      <section className="nex-prod-nav-bar">
-        <div className="nex-prod-nav-bar__container">
-          <button
-            type="button"
-            className={`nex-prod-tab ${activeTab === "savings" ? "nex-prod-tab--active" : ""}`}
-            onClick={() => setActiveTab("savings")}
-          >
-            Savings Accounts
-          </button>
-          <button
-            type="button"
-            className={`nex-prod-tab ${activeTab === "current" ? "nex-prod-tab--active" : ""}`}
-            onClick={() => setActiveTab("current")}
-          >
-            Current Accounts
-          </button>
-          <button
-            type="button"
-            className={`nex-prod-tab ${activeTab === "fd" ? "nex-prod-tab--active" : ""}`}
-            onClick={() => setActiveTab("fd")}
-          >
-            Fixed Deposits (FD)
-          </button>
-          <button
-            type="button"
-            className={`nex-prod-tab ${activeTab === "rd" ? "nex-prod-tab--active" : ""}`}
-            onClick={() => setActiveTab("rd")}
-          >
-            Recurring Deposits (RD)
-          </button>
-          <button
-            type="button"
-            className={`nex-prod-tab ${activeTab === "loans" ? "nex-prod-tab--active" : ""}`}
-            onClick={() => setActiveTab("loans")}
-          >
-            Loans &amp; EMI
-          </button>
+          <div className="nex-products-hero__visual" aria-label="Illustration of the product explorer">
+            <div className="nex-products-preview">
+              <div className="nex-products-preview__header">
+                <span className="nex-products-preview__mark" aria-hidden="true">N</span>
+                <span className="nex-products-preview__brand">NexBank <small>PRODUCT EXPLORER</small></span>
+              </div>
+              <div className="nex-products-preview__intro">
+                <span>Explore at your pace</span>
+                <strong>Five product categories</strong>
+                <small>Examples, comparisons, and calculators</small>
+              </div>
+              <div className="nex-products-preview__rows">
+                <div><span>01</span><strong>Accounts</strong><small>Savings &amp; current</small></div>
+                <div><span>02</span><strong>Deposits</strong><small>FD &amp; RD estimates</small></div>
+                <div><span>03</span><strong>Loans</strong><small>Illustrative EMI</small></div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Main Content Area */}
-      <main className="nex-products-content">
+      <section className="nex-product-categories" id="product-categories" aria-labelledby="nex-product-categories-title">
+        <div className="nex-products-container">
+          <div className="nex-products-section-heading">
+            <span className="nex-products-section-heading__eyebrow">Product categories</span>
+            <h2 id="nex-product-categories-title">Choose a product category</h2>
+            <p>Select a category to view its examples, comparisons, or interactive calculator.</p>
+          </div>
+          <div className="nex-product-categories__grid">
+            {productCategories.map((category) => (
+              <button
+                type="button"
+                key={category.id}
+                className={`nex-product-category ${activeTab === category.id ? "nex-product-category--active" : ""}`}
+                aria-pressed={activeTab === category.id}
+                aria-controls="product-details"
+                onClick={() => setActiveTab(category.id)}
+              >
+                <span className="nex-product-category__top">
+                  <span className="nex-product-category__icon">{category.icon}</span>
+                  <span className="nex-product-category__number">{category.number}</span>
+                </span>
+                <span className="nex-product-category__title">{category.title}</span>
+                <span className="nex-product-category__description">{category.description}</span>
+                <span className="nex-product-category__action">Explore <span aria-hidden="true">↗</span></span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <main className="nex-products-content" id="product-details">
         <div className="nex-products-container">
 
           {/* =================================================================
@@ -220,14 +297,13 @@ export function ProductsPage() {
                 <span className="nex-section-badge">Personal Banking</span>
                 <h2 className="nex-section-title">Savings Accounts Tailored for You</h2>
                 <p className="nex-section-desc">
-                  Grow your wealth with competitive interest rates, complimentary virtual debit cards, and 24x7 instant fund transfers through IMPS and NEFT.
+                  Explore fictional account tiers and the everyday features represented in this banking simulation.
                 </p>
               </div>
 
               <div className="nex-cards-grid">
                 <ProductCard
                   title="Digital Savings Account"
-                  tag="Paperless 3-Min Setup"
                   highlight="Up to 4.00% p.a. • Zero MAB"
                   description="Instant digital onboarding for tech-savvy individuals. Generates virtual debit card immediately upon verification."
                   features={[
@@ -238,14 +314,13 @@ export function ProductsPage() {
                     "Download monthly statements in CSV and PDF"
                   ]}
                   eligibility="Indian Resident, Age 18+ with PAN and Aadhaar"
-                  ctaText="Open Digital Account"
+                  ctaText="Explore account"
                   ctaLink="/register"
                   featured
                 />
 
                 <ProductCard
                   title="Regular Savings Account"
-                  tag="Everyday Banking"
                   highlight="3.50% - 4.00% p.a."
                   description="Our flagship day-to-day savings account with complete checkbook, locker discounts, and full mobile NetBanking suite."
                   features={[
@@ -256,13 +331,12 @@ export function ProductsPage() {
                     "Annual interest credited quarterly directly to ledger"
                   ]}
                   eligibility="Indian Resident individual or joint applicants"
-                  ctaText="Apply Now"
+                  ctaText="Explore account"
                   ctaLink="/register"
                 />
 
                 <ProductCard
                   title="Premier Privilege Savings"
-                  tag="Wealth Tier"
                   highlight="4.75% p.a. • Priority Service"
                   description="Exclusive banking designed for high-net-worth professionals with family banking benefits and lifestyle privileges."
                   features={[
@@ -273,65 +347,11 @@ export function ProductsPage() {
                     "50% discount on safe deposit locker rentals"
                   ]}
                   eligibility="Minimum Relationship Value (MRV) of ₹1,00,000+"
-                  ctaText="Explore Premier Tier"
+                  ctaText="Explore account"
                   ctaLink="/register"
                 />
               </div>
 
-              {/* Comparison Matrix */}
-              <div className="nex-comparison-table-wrap">
-                <h3 className="nex-table-heading">Savings Account Feature Comparison</h3>
-                <div className="nex-table-scroll">
-                  <table className="nex-comparison-table">
-                    <thead>
-                      <tr>
-                        <th>Features &amp; Benefits</th>
-                        <th>Digital Savings</th>
-                        <th>Regular Savings</th>
-                        <th>Premier Privilege</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>Illustrative Interest Rate</td>
-                        <td><strong>4.00% p.a.</strong></td>
-                        <td>3.50% - 4.00% p.a.</td>
-                        <td><strong>4.75% p.a.</strong></td>
-                      </tr>
-                      <tr>
-                        <td>Minimum Balance Requirement</td>
-                        <td><span className="nex-badge-pill nex-badge-pill--green">Zero Balance</span></td>
-                        <td>₹2,500 (Metro)</td>
-                        <td>₹1,00,000 MRV</td>
-                      </tr>
-                      <tr>
-                        <td>Virtual Debit Card</td>
-                        <td>Free Instant Visa</td>
-                        <td>Included</td>
-                        <td>Visa Infinite Metal Edition</td>
-                      </tr>
-                      <tr>
-                        <td>Daily ATM Withdrawal Limit</td>
-                        <td>₹25,000</td>
-                        <td>₹50,000</td>
-                        <td>₹1,00,000</td>
-                      </tr>
-                      <tr>
-                        <td>IMPS / NEFT / RTGS Online Charges</td>
-                        <td>Free 24x7</td>
-                        <td>Free 24x7</td>
-                        <td>Free 24x7</td>
-                      </tr>
-                      <tr>
-                        <td>Automated Goal Milestones</td>
-                        <td>Included</td>
-                        <td>Included</td>
-                        <td>Priority Alerts</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
             </div>
           )}
 
@@ -342,16 +362,15 @@ export function ProductsPage() {
             <div className="nex-section-block">
               <div className="nex-section-header">
                 <span className="nex-section-badge">Business Banking</span>
-                <h2 className="nex-section-title">Built for Growing Businesses &amp; Enterprises</h2>
+                <h2 className="nex-section-title">Current Account Examples</h2>
                 <p className="nex-section-desc">
-                  Seamless cash flow management, multi-user authorizations, instant bulk supplier payouts, and dedicated corporate support.
+                  Review sample business-account features for this educational product simulation.
                 </p>
               </div>
 
               <div className="nex-cards-grid">
                 <ProductCard
                   title="NexBusiness Current Account"
-                  tag="SMEs &amp; Startups"
                   highlight="Monthly Avg Balance ₹10,000"
                   description="Engineered for small enterprises, freelancers, and retail merchants needing smooth digital payment clearing."
                   features={[
@@ -362,14 +381,13 @@ export function ProductsPage() {
                     "Integrated QR code generation for counter collections"
                   ]}
                   eligibility="Sole Proprietorships, Partnerships, LLPs"
-                  ctaText="Open Business Account"
+                  ctaText="Explore account"
                   ctaLink="/register"
                   featured
                 />
 
                 <ProductCard
                   title="Corporate Advantage Current"
-                  tag="Mid &amp; Large Corporates"
                   highlight="High Volume Liquidity"
                   description="Comprehensive enterprise liquidity solution with multi-tier approval workflows and customized credit arrangements."
                   features={[
@@ -380,8 +398,8 @@ export function ProductsPage() {
                     "Overdraft (OD) facility against verified receivables"
                   ]}
                   eligibility="Private Limited, Public Limited &amp; Trust entities"
-                  ctaText="Contact Corporate Team"
-                  ctaLink="/contact"
+                  ctaText="Explore account"
+                  ctaLink="/register"
                 />
               </div>
             </div>
@@ -393,10 +411,10 @@ export function ProductsPage() {
           {activeTab === "fd" && (
             <div className="nex-section-block" id="calculators">
               <div className="nex-section-header">
-                <span className="nex-section-badge">Term Deposits</span>
-                <h2 className="nex-section-title">Fixed Deposits with Guaranteed Compounding</h2>
+                <span className="nex-section-badge">Illustrative calculator</span>
+                <h2 className="nex-section-title">Fixed Deposit Calculator</h2>
                 <p className="nex-section-desc">
-                  Lock in high returns with safety and quarterly compounding. Choose flexible tenures ranging from 7 days to 10 years.
+                  Adjust a sample deposit amount and tenure to explore an estimated maturity value using illustrative rates.
                 </p>
               </div>
 
@@ -485,7 +503,7 @@ export function ProductsPage() {
                 <div className="nex-calc-results">
                   <div className="nex-result-card">
                     <div className="nex-result-rate-badge">
-                      <span>Applied Rate: </span>
+                      <span>Illustrative Rate: </span>
                       <strong>{fdCalculation.rate.toFixed(2)}% p.a.</strong>
                       <span className="nex-rate-comp"> (Quarterly Compounded)</span>
                     </div>
@@ -497,7 +515,7 @@ export function ProductsPage() {
 
                     <div className="nex-result-row">
                       <span className="nex-result-lbl">Estimated Interest Earned</span>
-                      <span className="nex-result-num nex-result-num--green">
+                      <span className="nex-result-num nex-result-num--primary">
                         +{formatCurrency(fdCalculation.interestEarned)}
                       </span>
                     </div>
@@ -514,7 +532,7 @@ export function ProductsPage() {
 
                     <div className="nex-result-actions">
                       <Link to="/signin" className="nex-btn nex-btn--primary nex-btn--full">
-                        Sign In to Book FD Online
+                        Sign in to explore
                       </Link>
                     </div>
 
@@ -533,10 +551,10 @@ export function ProductsPage() {
           {activeTab === "rd" && (
             <div className="nex-section-block">
               <div className="nex-section-header">
-                <span className="nex-section-badge">Systematic Savings</span>
+                <span className="nex-section-badge">Illustrative calculator</span>
                 <h2 className="nex-section-title">Recurring Deposits (RD)</h2>
                 <p className="nex-section-desc">
-                  Build a disciplined savings habit by depositing a fixed amount each month. Enjoy guaranteed returns compounded quarterly.
+                  Explore sample monthly contributions and estimated maturity values with this educational calculator.
                 </p>
               </div>
 
@@ -611,7 +629,7 @@ export function ProductsPage() {
 
                     <div className="nex-result-row">
                       <span className="nex-result-lbl">Total Interest Earned</span>
-                      <span className="nex-result-num nex-result-num--green">
+                      <span className="nex-result-num nex-result-num--primary">
                         +{formatCurrency(rdCalculation.interestEarned)}
                       </span>
                     </div>
@@ -628,7 +646,7 @@ export function ProductsPage() {
 
                     <div className="nex-result-actions">
                       <Link to="/signin" className="nex-btn nex-btn--primary nex-btn--full">
-                        Start RD in NetBanking
+                        Sign in to explore
                       </Link>
                     </div>
 
@@ -647,10 +665,10 @@ export function ProductsPage() {
           {activeTab === "loans" && (
             <div className="nex-section-block">
               <div className="nex-section-header">
-                <span className="nex-section-badge">Credit Solutions</span>
-                <h2 className="nex-section-title">Loans &amp; Interactive EMI Calculator</h2>
+                <span className="nex-section-badge">Illustrative calculator</span>
+                <h2 className="nex-section-title">Loans &amp; EMI Calculator</h2>
                 <p className="nex-section-desc">
-                  Whether buying your dream home, financing higher education, or funding personal milestones, calculate your exact monthly EMI instantly.
+                  Adjust sample loan scenarios and view estimated repayments using the illustrative rate shown.
                 </p>
               </div>
 
@@ -790,12 +808,12 @@ export function ProductsPage() {
 
                     <div className="nex-result-actions">
                       <Link to="/signin" className="nex-btn nex-btn--primary nex-btn--full">
-                        Sign In to Apply for Loan
+                        Sign in to explore
                       </Link>
                     </div>
 
                     <p className="nex-calc-disclaimer">
-                      *Standard monthly reducing balance calculation formula. Illustrative simulation only.
+                      *Estimated using the standard monthly reducing-balance formula.
                     </p>
                   </div>
                 </div>
