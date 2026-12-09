@@ -734,7 +734,14 @@
   font-size: 0.86rem;
   font-weight: 700;
   color: #2563EB;
+  text-decoration: none;
   transition: gap var(--transition-fast), color var(--transition-fast);
+}
+
+.feature-card__learn-more:focus-visible,
+.support-channel-card__btn:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
 }
 
 .feature-card:hover .feature-card__learn-more {
@@ -1152,7 +1159,7 @@
   color: #2563EB;
   font-size: 0.91rem;
   font-weight: 700;
-  cursor: default;
+  cursor: pointer;
   user-select: none;
   transition: all var(--transition-fast);
   text-decoration: none;
@@ -1321,156 +1328,7 @@
 }
 
 /* ==========================================================================
-   9. Corporate Footer
-   ========================================================================== */
-.landing-footer {
-  background-color: #070D1B;
-  color: var(--white);
-  padding: 72px 24px 32px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.landing-footer__container {
-  max-width: 1280px;
-  margin: 0 auto;
-}
-
-.landing-footer__grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 48px;
-  margin-bottom: 56px;
-}
-
-@media (min-width: 1024px) {
-  .landing-footer__grid {
-    grid-template-columns: 1.3fr 1fr;
-    gap: 72px;
-  }
-}
-
-.landing-footer__brand-col {
-  display: flex;
-  flex-direction: column;
-}
-
-.landing-footer__logo-wrap {
-  cursor: pointer;
-  margin-bottom: 20px;
-  width: fit-content;
-}
-
-.landing-footer__desc {
-  font-size: 0.95rem;
-  color: #94A3B8;
-  line-height: 1.65;
-  max-width: 480px;
-  margin-bottom: 24px;
-}
-
-.landing-footer__security-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #64748B;
-}
-
-.landing-footer__badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #34D399;
-}
-
-/* Links Grid */
-.landing-footer__links-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 32px;
-}
-
-.landing-footer__group-title {
-  font-size: 0.88rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--white);
-  margin-bottom: 20px;
-}
-
-.landing-footer__link-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.landing-footer__link {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: 0.92rem;
-  color: #94A3B8;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: left;
-  transition: color var(--transition-fast);
-}
-
-.landing-footer__link:hover {
-  color: #60A5FA;
-}
-
-.landing-footer__text-link {
-  font-size: 0.92rem;
-  color: #94A3B8;
-  font-weight: 500;
-  cursor: pointer;
-  transition: color var(--transition-fast);
-}
-
-.landing-footer__text-link:hover {
-  color: #60A5FA;
-}
-
-.landing-footer__link:focus-visible,
-.landing-footer__text-link:focus-visible {
-  outline: 2px solid #60A5FA;
-  outline-offset: 2px;
-  border-radius: 2px;
-  color: #FFFFFF;
-}
-
-/* Bottom Strip */
-.landing-footer__bottom {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 32px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.85rem;
-  color: #64748B;
-}
-
-@media (min-width: 768px) {
-  .landing-footer__bottom {
-    flex-direction: row;
-  }
-}
-
-.landing-footer__encryption-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #94A3B8;
-}
-
-/* ==========================================================================
-   10. Medium Screen & Laptop Responsive Polish
+   9. Medium Screen & Laptop Responsive Polish
    ========================================================================== */
 .public-subpage-wrap {
   display: flex;

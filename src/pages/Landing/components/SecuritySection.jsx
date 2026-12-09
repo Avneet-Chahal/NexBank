@@ -1,20 +1,14 @@
 import React from "react";
 
 /**
- * SecuritySection Component ("Your Money. Your Security. Our Priority.")
- * 
- * Dark-navy visual panel with glowing security highlights:
- * - 256-bit Encryption
- * - Multi-Factor Authentication
- * - Real-Time Fraud Monitoring
- * - Enterprise security certification badges
+ * SecuritySection Component
  */
 export function SecuritySection() {
   const securityPoints = [
     {
       id: "sec-enc",
-      title: "256-bit Encryption",
-      description: "Protected financial data and secure communication across all banking channels.",
+      title: "Password Hashing",
+      description: "Passwords are hashed with bcrypt before storage.",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="22" height="22">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -24,8 +18,8 @@ export function SecuritySection() {
     },
     {
       id: "sec-mfa",
-      title: "Multi-Factor Authentication",
-      description: "Additional biometric and time-based OTP protection for every transaction.",
+      title: "Signed Sessions",
+      description: "Protected API routes verify signed JWTs for authenticated access.",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="22" height="22">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -35,8 +29,8 @@ export function SecuritySection() {
     },
     {
       id: "sec-fraud",
-      title: "Real-Time Fraud Monitoring",
-      description: "Continuous automated heuristic monitoring for anomalous and suspicious activity.",
+      title: "Transaction Pattern Analysis",
+      description: "NexShield analyzes eligible transaction history on demand; it does not block or reject transactions.",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="22" height="22">
           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -58,13 +52,13 @@ export function SecuritySection() {
           <div className="security-panel__header">
             <div className="security-panel__badge">
               <span className="security-panel__badge-dot" />
-              <span>NEXSHIELD™ CORE SECURITY</span>
+              <span>APPLICATION SECURITY</span>
             </div>
             <h2 className="security-panel__title">
-              Your Money. Your Security. <span className="security-panel__highlight">Our Priority.</span>
+              Security practices. <span className="security-panel__highlight">Clearly explained.</span>
             </h2>
             <p className="security-panel__subtitle">
-              We employ military-grade security infrastructure so you can manage your wealth with peace of mind.
+              Review the security controls implemented in the NexBank application.
             </p>
           </div>
 
@@ -81,23 +75,23 @@ export function SecuritySection() {
             ))}
           </div>
 
-          {/* Institutional Compliance Badges Bar */}
+          {/* Implemented security controls */}
           <div className="security-panel__footer">
             <div className="compliance-badge">
               <span className="compliance-badge__dot" />
-              <span>ISO 27001 Certified</span>
+              <span>bcrypt password hashing</span>
             </div>
             <div className="compliance-badge">
               <span className="compliance-badge__dot" />
-              <span>SOC-2 Type II Validated</span>
+              <span>Signed JWT verification</span>
             </div>
             <div className="compliance-badge">
               <span className="compliance-badge__dot" />
-              <span>PCI-DSS Level 1 Compliant</span>
+              <span>User-scoped records</span>
             </div>
             <div className="compliance-badge">
               <span className="compliance-badge__dot" />
-              <span>RBI Guidelines Aligned</span>
+              <span>On-demand anomaly analysis</span>
             </div>
           </div>
 

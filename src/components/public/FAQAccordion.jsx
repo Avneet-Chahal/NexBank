@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import "./publicComponents.css";
 
 /**
@@ -12,6 +12,15 @@ import "./publicComponents.css";
 export function FAQAccordion({ items = [] }) {
   const [openIds, setOpenIds] = useState(() => (items.length > 0 ? [items[0].id] : []));
 
+  useEffect(() => {
+    const availableIds = new Set(items.map((item) => item.id));
+    setOpenIds((currentIds) => {
+      const retainedIds = currentIds.filter((id) => availableIds.has(id));
+      if (retainedIds.length > 0 || items.length === 0) return retainedIds;
+      return [items[0].id];
+    });
+  }, [items]);
+
   const toggleItem = (id) => {
     setOpenIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -20,8 +29,13 @@ export function FAQAccordion({ items = [] }) {
 
   if (!items || items.length === 0) {
     return (
-      <div className="nex-faq-empty">
-        <div className="nex-faq-empty__icon">🔍</div>
+      <div className="nex-faq-empty" role="status">
+        <div className="nex-faq-empty__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" width="30" height="30">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m16 16 4 4M8 11h6" />
+          </svg>
+        </div>
         <h4 className="nex-faq-empty__title">No matching questions found</h4>
         <p className="nex-faq-empty__desc">
           Try adjusting your search query or selecting a different category from above.
@@ -70,16 +84,15 @@ export function FAQAccordion({ items = [] }) {
               </svg>
             </button>
 
-            {isOpen && (
-              <div
-                id={panelId}
-                className="nex-faq-item__content"
-                role="region"
-                aria-labelledby={headerId}
-              >
-                <div className="nex-faq-item__answer">{item.answer}</div>
-              </div>
-            )}
+            <div
+              id={panelId}
+              className="nex-faq-item__content"
+              role="region"
+              aria-labelledby={headerId}
+              hidden={!isOpen}
+            >
+              <div className="nex-faq-item__answer">{item.answer}</div>
+            </div>
           </div>
         );
       })}

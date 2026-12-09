@@ -5,7 +5,7 @@ import HeroVisual3D from "./HeroVisual3D";
  * HeroSection Component
  * 
  * Large premium hero section featuring:
- * - Trust badge pill ("✓ Trusted by 1M+ Customers")
+ * - Project badge and high-impact headline
  * - High-impact typography with "Tomorrow" gradient accent
  * - Direct action CTAs ("Sign In →" and "Create Account")
  * - 4 Value indicator highlights
@@ -22,14 +22,14 @@ export function HeroSection({ onNavigate }) {
         {/* Left Column: Hero Content & CTAs */}
         <div className="hero-content">
           
-          {/* Trust Badge */}
+          {/* Project Badge */}
           <div className="hero-badge">
             <span className="hero-badge__icon">
               <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14">
                 <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
               </svg>
             </span>
-            <span className="hero-badge__text">Trusted by 1M+ Customers</span>
+            <span className="hero-badge__text">Full-stack digital banking project</span>
           </div>
 
           {/* Main Headline */}
@@ -40,7 +40,7 @@ export function HeroSection({ onNavigate }) {
 
           {/* Supporting Text */}
           <p className="hero-description">
-            Experience the future of digital banking with NexBank. Smart, secure, and simple banking that fits your life.
+            Explore a modern interface for account tools, transfers, financial planning, and transaction insights.
           </p>
 
           {/* Primary & Secondary Action CTAs */}
@@ -84,8 +84,8 @@ export function HeroSection({ onNavigate }) {
                 </svg>
               </div>
               <div className="trust-indicator-item__text">
-                <span className="trust-indicator-item__title">Bank Grade Security</span>
-                <span className="trust-indicator-item__subtitle">256-bit Encryption</span>
+                <span className="trust-indicator-item__title">Account Security</span>
+                <span className="trust-indicator-item__subtitle">bcrypt password hashing</span>
               </div>
             </div>
 
@@ -97,8 +97,8 @@ export function HeroSection({ onNavigate }) {
                 </svg>
               </div>
               <div className="trust-indicator-item__text">
-                <span className="trust-indicator-item__title">Instant Transactions</span>
-                <span className="trust-indicator-item__subtitle">In Real-time</span>
+                <span className="trust-indicator-item__title">In-App Workflows</span>
+                <span className="trust-indicator-item__subtitle">Simulated activity</span>
               </div>
             </div>
 
@@ -111,8 +111,8 @@ export function HeroSection({ onNavigate }) {
                 </svg>
               </div>
               <div className="trust-indicator-item__text">
-                <span className="trust-indicator-item__title">24/7 Support</span>
-                <span className="trust-indicator-item__subtitle">We are here</span>
+                <span className="trust-indicator-item__title">Support &amp; Help</span>
+                <span className="trust-indicator-item__subtitle">Contact form and FAQs</span>
               </div>
             </div>
 
@@ -125,8 +125,8 @@ export function HeroSection({ onNavigate }) {
                 </svg>
               </div>
               <div className="trust-indicator-item__text">
-                <span className="trust-indicator-item__title">Your Privacy</span>
-                <span className="trust-indicator-item__subtitle">Our Priority</span>
+                <span className="trust-indicator-item__title">Account Access</span>
+                <span className="trust-indicator-item__subtitle">User-scoped records</span>
               </div>
             </div>
 

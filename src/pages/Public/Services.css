@@ -1,230 +1,634 @@
-/**
- * NexBank – Services Page Styling
- */
-
 .nex-services-page {
-  background-color: var(--navy-50);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background: #f5f7fa;
 }
 
-.nex-services-content {
+.nex-services-page > main {
   flex: 1;
-  padding: 4rem 1.5rem;
 }
 
-.nex-services-container {
-  max-width: 1200px;
+.nex-services-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(3.75rem, 7vw, 6rem) clamp(1.25rem, 4vw, 3rem);
+  background:
+    radial-gradient(ellipse at 82% 25%, rgba(37, 99, 235, 0.28), transparent 34%),
+    radial-gradient(ellipse at 18% 100%, rgba(37, 99, 235, 0.18), transparent 42%),
+    linear-gradient(128deg, #070d1b 0%, #0f172a 68%, #172554 100%);
+  color: #fff;
+}
+
+.nex-services-hero::before {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.2) 0.6px, transparent 0.6px);
+  background-size: 16px 16px;
+  content: "";
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+.nex-services-hero__container {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 1240px);
   margin: 0 auto;
-}
-
-.nex-services-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-  gap: 2rem;
-  margin-bottom: 5rem;
-}
-
-/* Forex Section */
-.nex-forex-section {
-  background: var(--white);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-xl);
-  padding: 3rem;
-  box-shadow: var(--shadow-card);
-}
-
-.nex-forex-header {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3rem;
+  grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.85fr);
   align-items: center;
-  margin-bottom: 3rem;
+  gap: clamp(2.5rem, 6vw, 6rem);
 }
 
-.nex-forex-title {
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--navy-900);
-  margin-top: 0.5rem;
-  margin-bottom: 0.75rem;
+.nex-services-hero__copy {
+  min-width: 0;
 }
 
-.nex-forex-desc {
-  font-size: 0.95rem;
-  color: var(--navy-600);
-  line-height: 1.6;
+.nex-services-hero .nex-breadcrumbs {
+  margin-bottom: 1.75rem;
 }
 
-.nex-forex-calc {
-  background: var(--navy-50);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-lg);
-  padding: 1.75rem;
+.nex-services-hero .nex-breadcrumbs__link,
+.nex-services-hero .nex-breadcrumbs__separator {
+  color: #9aa8b6;
+}
+
+.nex-services-hero .nex-breadcrumbs__link:hover {
+  color: #fff;
+}
+
+.nex-services-hero .nex-breadcrumbs__current {
+  color: #e2e8f0;
+}
+
+.nex-services-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+  color: #93c5fd;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.nex-services-hero__eyebrow > span {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.18);
+}
+
+.nex-services-hero__title {
+  max-width: 700px;
+  margin: 0;
+  color: #f8fafc;
+  font-family: var(--font-heading);
+  font-size: clamp(2.65rem, 5vw, 4.7rem);
+  font-weight: 760;
+  letter-spacing: -0.06em;
+  line-height: 1.04;
+}
+
+.nex-services-hero__title span {
+  color: #60a5fa;
+}
+
+.nex-services-hero__subtitle {
+  max-width: 610px;
+  margin: 1.25rem 0 0;
+  color: #c1cbd4;
+  font-size: clamp(0.98rem, 1.35vw, 1.1rem);
+  line-height: 1.75;
+}
+
+.nex-services-hero__actions {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 1.25rem;
+  margin-top: 1.85rem;
 }
 
-.nex-forex-calc-row {
+.nex-services-hero .nex-services-hero__actions .nex-btn--primary {
+  background: #2563eb;
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.28);
+}
+
+.nex-services-hero .nex-services-hero__actions .nex-btn--primary:hover {
+  background: #1d4ed8;
+}
+
+.nex-services-hero__text-link {
+  color: #e2e8f0;
+  font-size: 0.88rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.nex-services-hero__text-link:hover {
+  color: #93c5fd;
+}
+
+.nex-services-hero__text-link:focus-visible {
+  outline: 3px solid rgba(96, 165, 250, 0.65);
+  outline-offset: 3px;
+}
+
+.nex-services-hero__visual {
+  min-width: 0;
+  perspective: 1200px;
+}
+
+.nex-services-dashboard {
+  overflow: hidden;
+  max-width: 490px;
+  margin: 0 auto;
+  padding: 1.2rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 1.35rem;
+  background: linear-gradient(150deg, rgba(28, 43, 59, 0.95), rgba(15, 25, 38, 0.98));
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transform: rotateY(-5deg) rotateX(2deg);
+  animation: servicesPreviewRise 650ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.nex-services-dashboard__topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.nex-services-dashboard__mark {
+  width: 2rem;
+  height: 2rem;
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 1rem;
-}
-
-.nex-forex-input-wrap,
-.nex-forex-select-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.nex-forex-lbl {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--navy-700);
-}
-
-.nex-forex-input,
-.nex-forex-select {
-  padding: 0.65rem 0.85rem;
-  border: 1.5px solid var(--navy-200);
-  border-radius: var(--radius-md);
+  place-items: center;
+  border-radius: 0.6rem;
+  background: linear-gradient(145deg, #60a5fa, #2563eb);
+  color: #fff;
   font-size: 0.95rem;
-  font-family: var(--font-sans);
-  outline: none;
-  background: var(--white);
-  color: var(--navy-900);
+  font-weight: 800;
 }
 
-.nex-forex-input:focus,
-.nex-forex-select:focus {
-  border-color: var(--primary-500);
+.nex-services-dashboard__brand {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.12rem;
+  color: #f4f7fa;
+  font-size: 0.84rem;
+  font-weight: 700;
 }
 
-.nex-forex-result-box {
-  padding: 1rem;
-  background: var(--white);
-  border: 1px solid var(--primary-100);
-  border-radius: var(--radius-md);
+.nex-services-dashboard__brand small {
+  color: #91a1af;
+  font-size: 0.54rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.nex-services-dashboard__badge {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  border-radius: 99px;
+  color: #93c5fd;
+  font-size: 0.56rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+
+.nex-services-dashboard__account {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.35rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.8rem;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
 }
 
-.nex-forex-approx {
-  font-size: 0.8rem;
-  color: var(--navy-500);
-}
-
-.nex-forex-inr-val {
-  font-size: 1.6rem;
-  font-weight: 800;
-  color: var(--primary-600);
-}
-
-.nex-forex-rate-note {
-  font-size: 0.75rem;
-  color: var(--navy-400);
-}
-
-.nex-forex-table-wrap {
-  overflow-x: auto;
-  margin-bottom: 1.5rem;
-}
-
-.nex-forex-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.nex-forex-table th,
-.nex-forex-table td {
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--navy-100);
-  font-size: 0.925rem;
-}
-
-.nex-forex-table th {
-  background: var(--navy-50);
-  color: var(--navy-900);
+.nex-services-dashboard__account > span {
+  color: #aab8c3;
+  font-size: 0.61rem;
   font-weight: 700;
-  font-size: 0.85rem;
+  letter-spacing: 0.09em;
 }
 
-.nex-forex-table td {
-  color: var(--navy-700);
+.nex-services-dashboard__account > strong {
+  color: #f4f7fa;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
-.nex-curr-cell {
+.nex-services-dashboard__account > small {
+  color: #91a1af;
+  font-size: 0.65rem;
+}
+
+.nex-services-dashboard__account-footer {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.45rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #c2cbd2;
+  font-size: 0.65rem;
+}
+
+.nex-services-dashboard__quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+}
+
+.nex-services-dashboard__quick-actions > div {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1.55rem 1fr;
+  align-items: center;
+  gap: 0.3rem 0.45rem;
+  padding: 0.7rem 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.nex-services-dashboard__action-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  border-radius: 0.45rem;
+  background: rgba(37, 99, 235, 0.18);
+  color: #93c5fd;
+  font-size: 0.8rem;
+}
+
+.nex-services-dashboard__quick-actions strong {
+  overflow: hidden;
+  color: #edf2f6;
+  font-size: 0.65rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nex-services-dashboard__quick-actions small {
+  color: #97a5b0;
+  font-size: 0.57rem;
+}
+
+.nex-services-dashboard__activity {
+  margin-top: 0.8rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 0.75rem;
+  background: rgba(5, 10, 17, 0.18);
+}
+
+.nex-services-dashboard__activity-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.nex-services-dashboard__activity-heading strong {
+  color: #edf2f6;
+  font-size: 0.7rem;
+}
+
+.nex-services-dashboard__activity-heading span {
+  color: #97a5b0;
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.nex-services-dashboard__activity > div:not(.nex-services-dashboard__activity-heading) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  padding: 0.42rem 0;
+  color: #c5ced5;
+  font-size: 0.65rem;
 }
 
-.nex-curr-flag {
-  font-size: 1.2rem;
-}
-
-.nex-forex-disclaimer {
-  font-size: 0.775rem;
-  color: var(--navy-400);
-  line-height: 1.5;
-  margin: 0;
-}
-
-@media (max-width: 900px) {
-  .nex-forex-header {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-  }
-  .nex-forex-section {
-    padding: 1.5rem;
-  }
-}
-
-.nex-services-page {
-  background: #f1f3f6;
+.nex-services-dashboard__activity i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: #60a5fa;
 }
 
 .nex-services-content {
-  padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2rem);
+  padding: clamp(2.75rem, 5vw, 4.5rem) clamp(1.25rem, 4vw, 3rem) clamp(3.5rem, 6vw, 5.5rem);
 }
 
 .nex-services-container {
-  max-width: 1240px;
+  width: min(100%, 1240px);
+  margin: 0 auto;
+}
+
+.nex-services-section-heading {
+  max-width: 720px;
+  margin: 0 auto 2rem;
+  text-align: center;
+}
+
+.nex-services-section-heading__eyebrow {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  color: #2563eb;
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.nex-services-section-heading h2 {
+  margin: 0;
+  color: #182531;
+  font-family: var(--font-heading);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+.nex-services-section-heading p {
+  margin: 0.7rem 0 0;
+  color: #687681;
+  font-size: 0.9rem;
+  line-height: 1.6;
 }
 
 .nex-services-grid {
-  gap: clamp(1.15rem, 2.2vw, 2rem);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 1.4rem);
 }
 
-.nex-forex-section {
-  border-color: #e0e5ec;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.055);
+.nex-services-grid__item {
+  min-width: 0;
+  display: flex;
+  animation: serviceCardEnter 500ms ease both;
 }
 
-.nex-forex-calc {
-  border-color: #e1e5eb;
-  background: #f4f6f8;
+.nex-services-grid__item:nth-child(2) { animation-delay: 45ms; }
+.nex-services-grid__item:nth-child(3) { animation-delay: 90ms; }
+.nex-services-grid__item:nth-child(4) { animation-delay: 135ms; }
+.nex-services-grid__item:nth-child(5) { animation-delay: 180ms; }
+.nex-services-grid__item:nth-child(6) { animation-delay: 225ms; }
+
+.nex-services-page .nex-service-card {
+  width: 100%;
+  min-height: 100%;
+  padding: 1.55rem;
+  border-color: #e0e5e8;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(15, 30, 42, 0.05);
 }
 
-.nex-forex-result-box {
-  border-color: #f0d7c6;
+.nex-services-page .nex-service-card:hover {
+  transform: translateY(-4px);
+  border-color: #93c5fd;
+  box-shadow: 0 18px 38px rgba(20, 35, 44, 0.1);
+}
+
+.nex-services-page .nex-service-card__icon {
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 0.8rem;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.nex-services-page .nex-service-card__icon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.nex-services-page .nex-service-card__speed {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.65rem;
+  letter-spacing: 0.02em;
+}
+
+.nex-services-page .nex-service-card__title {
+  color: #20303a;
+  font-size: 1.16rem;
+  letter-spacing: -0.025em;
+}
+
+.nex-services-page .nex-service-card__desc {
+  color: #687681;
+  line-height: 1.65;
+}
+
+.nex-services-page .nex-service-card__cap-list {
+  gap: 0.62rem;
+}
+
+.nex-services-page .nex-service-card__cap-item {
+  align-items: flex-start;
+  color: #52616b;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.nex-services-page .nex-service-card__cap-bullet {
+  flex: 0 0 auto;
+  margin-top: 0.42rem;
+  background: #2563eb;
+}
+
+.nex-services-page .nex-service-card__action {
+  border-color: #e8ecee;
+}
+
+.nex-services-page .nex-service-card__link {
+  color: #2563eb;
+}
+
+.nex-services-page .nex-service-card__link:hover {
+  color: #1d4ed8;
+}
+
+.nex-services-page .nex-btn--primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.nex-services-page .nex-btn--primary:hover {
+  background: #1d4ed8;
+}
+
+.nex-services-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  padding: clamp(1.5rem, 4vw, 2.7rem);
+  border: 1px solid #bfdbfe;
+  border-radius: 1.1rem;
+  background:
+    radial-gradient(ellipse at 90% 10%, rgba(37, 99, 235, 0.12), transparent 35%),
+    linear-gradient(120deg, #fff 0%, #eff6ff 100%);
+}
+
+.nex-services-cta__eyebrow {
+  color: #2563eb;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.nex-services-cta h2 {
+  margin: 0.45rem 0 0;
+  color: #1c2a34;
+  font-family: var(--font-heading);
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.nex-services-cta p {
+  margin: 0.55rem 0 0;
+  color: #687681;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.nex-services-cta .nex-btn {
+  flex: 0 0 auto;
+}
+
+.nex-services-page .nex-btn:focus-visible,
+.nex-services-page .nex-service-card__link:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.35);
+  outline-offset: 3px;
+}
+
+@keyframes serviceCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes servicesPreviewRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotateY(-5deg) rotateX(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotateY(-5deg) rotateX(2deg);
+  }
+}
+
+@media (max-width: 1050px) {
+  .nex-services-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 880px) {
+  .nex-services-hero__container {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+
+  .nex-services-dashboard {
+    width: min(100%, 560px);
+  }
 }
 
 @media (max-width: 640px) {
-  .nex-services-content {
-    padding: 2.25rem 1rem;
+  .nex-services-hero {
+    padding: 3rem 1rem 2.75rem;
   }
 
-  .nex-forex-section {
-    padding: 1.25rem;
+  .nex-services-hero__title {
+    font-size: clamp(2.35rem, 10vw, 3.2rem);
   }
 
-  .nex-forex-calc-row {
+  .nex-services-hero__actions {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .nex-services-hero__actions .nex-btn {
+    width: 100%;
+  }
+
+  .nex-services-hero__text-link {
+    text-align: center;
+  }
+
+  .nex-services-dashboard {
+    padding: 1rem;
+    transform: none;
+  }
+
+  .nex-services-dashboard__quick-actions > div {
     grid-template-columns: 1fr;
+  }
+
+  .nex-services-dashboard__action-icon {
+    grid-row: auto;
+  }
+
+  .nex-services-dashboard__quick-actions strong,
+  .nex-services-dashboard__quick-actions small {
+    white-space: normal;
+  }
+
+  .nex-services-content {
+    padding: 2.5rem 1rem 3.5rem;
+  }
+
+  .nex-services-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nex-services-cta {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .nex-services-cta .nex-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nex-services-dashboard,
+  .nex-services-grid__item,
+  .nex-services-page .nex-service-card {
+    animation: none;
+    transition: none;
   }
 }

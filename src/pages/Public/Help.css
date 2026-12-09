@@ -1,369 +1,571 @@
-/* NexBank Help Centre Styles */
-
 .nex-help-page {
+  --help-navy: #0a1e3d;
+  --help-blue: #1d5ed2;
+  --help-blue-dark: #1549a8;
+  --help-blue-light: #eaf2ff;
+  --help-text: #18263d;
+  --help-muted: #607087;
+  --help-line: #e2eaf4;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: #f8fafc;
+  background: #f6f9fd;
+  color: var(--help-text);
 }
 
-.nex-help-main {
+.nex-help-page main {
   flex: 1;
-  padding: 3rem 0 5rem;
 }
 
-.nex-help-container {
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 0 1.5rem;
-}
-
-/* Toolbar & Filter Bar */
-.nex-help-toolbar {
-  background: white;
-  border-radius: 16px;
-  padding: 2rem;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-  border: 1px solid #e2e8f0;
-  margin-bottom: 2rem;
-}
-
-.nex-search-box-wrap {
+.nex-help-hero {
   position: relative;
-  display: flex;
-  align-items: center;
-  margin-bottom: 1.5rem;
+  overflow: hidden;
+  padding: clamp(2.5rem, 6vw, 5.25rem) 1.5rem;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 82% 18%, rgba(52, 126, 255, 0.26), transparent 35%),
+    linear-gradient(118deg, #07182f 0%, #0a2857 56%, #103d80 100%);
 }
 
-.nex-search-icon {
+.nex-help-hero__glow {
   position: absolute;
-  left: 1.25rem;
-  font-size: 1.2rem;
-  color: #94a3b8;
+  top: -14rem;
+  right: -9rem;
+  width: 37rem;
+  height: 37rem;
+  border: 1px solid rgba(164, 198, 255, 0.12);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3rem rgba(164, 198, 255, 0.025), 0 0 0 7rem rgba(164, 198, 255, 0.02);
   pointer-events: none;
 }
 
-.nex-faq-search-input {
-  width: 100%;
-  padding: 1rem 3.5rem 1rem 3.25rem;
-  font-size: 1.05rem;
-  font-family: inherit;
-  color: #0f172a;
-  background: #f1f5f9;
-  border: 2px solid transparent;
-  border-radius: 12px;
-  transition: all 0.2s ease;
-  outline: none;
-}
-
-.nex-faq-search-input:focus {
-  background: white;
-  border-color: #2563EB;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
-}
-
-.nex-search-clear-btn {
-  position: absolute;
-  right: 1.25rem;
-  background: #e2e8f0;
-  border: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  font-size: 0.8rem;
-  color: #475569;
-  cursor: pointer;
-  display: flex;
+.nex-help-hero__inner {
+  position: relative;
+  z-index: 1;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.8fr);
   align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s;
+  gap: clamp(2.5rem, 7vw, 6rem);
 }
 
-.nex-search-clear-btn:hover {
-  background: #cbd5e1;
-  color: #0f172a;
+.nex-help-hero .nex-breadcrumbs {
+  margin-bottom: 2rem;
 }
 
-/* Category Filter Pills */
-.nex-faq-category-pills {
+.nex-help-hero .nex-breadcrumbs__current {
+  color: #c9d9f1;
+}
+
+.nex-help-eyebrow {
+  display: inline-block;
+  color: #a9c8ff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.nex-help-hero__copy h1 {
+  max-width: 650px;
+  margin: 0.85rem 0 1.15rem;
+  color: #fff;
+  font-size: clamp(2.75rem, 5.4vw, 4.65rem);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+
+.nex-help-hero__copy h1 span {
+  color: #91baff;
+}
+
+.nex-help-hero__copy > p {
+  max-width: 560px;
+  margin: 0;
+  color: #c2d0e4;
+  font-size: clamp(1rem, 1.5vw, 1.13rem);
+  line-height: 1.75;
+}
+
+.nex-help-hero__actions,
+.nex-help-contact-cta__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.8rem;
+  margin-top: 1.8rem;
 }
 
-.nex-cat-pill {
-  padding: 0.5rem 1.15rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #475569;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 9999px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  font-family: inherit;
-}
-
-.nex-cat-pill:hover {
-  background: #e2e8f0;
-  color: #0f172a;
-  border-color: #cbd5e1;
-}
-
-.nex-cat-pill--active {
-  background: #2563EB !important;
-  color: #ffffff !important;
-  border-color: #2563EB !important;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
-}
-
-/* Status Row */
-.nex-help-status-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-  padding: 0 0.5rem;
-}
-
-.nex-help-count {
-  font-size: 0.95rem;
-  color: #64748b;
-}
-
-.nex-help-count strong {
-  color: #0f172a;
-  font-weight: 600;
-}
-
-.nex-reset-filters-btn {
-  background: none;
-  border: none;
-  color: #2563EB;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0.25rem 0.5rem;
-  border-radius: 6px;
-  transition: all 0.2s;
-  font-family: inherit;
-}
-
-.nex-reset-filters-btn:hover {
-  background: rgba(37, 99, 235, 0.08);
-  text-decoration: underline;
-}
-
-/* Accordion Container */
-.nex-help-accordion-wrap {
-  margin-bottom: 3.5rem;
-}
-
-/* Contact Support CTA */
-.nex-help-contact-cta {
-  background: linear-gradient(135deg, #0A192F 0%, #172A45 100%);
-  color: white;
-  border-radius: 16px;
-  padding: 2.5rem;
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-  box-shadow: 0 10px 30px rgba(10, 25, 47, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.nex-cta-icon {
-  font-size: 2.75rem;
-  flex-shrink: 0;
-  width: 64px;
-  height: 64px;
-  background: rgba(37, 99, 235, 0.2);
-  border-radius: 16px;
-  display: flex;
+.nex-help-button {
+  min-height: 46px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0.7rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
 
-.nex-cta-content {
-  flex: 1;
+.nex-help-button:hover {
+  transform: translateY(-1px);
 }
 
-.nex-cta-title {
-  font-size: 1.35rem;
-  font-weight: 700;
-  margin-bottom: 0.5rem;
-  color: #ffffff;
+.nex-help-button:focus-visible,
+.nex-help-page button:focus-visible,
+.nex-help-page input:focus-visible {
+  outline: 3px solid #78aaff;
+  outline-offset: 3px;
 }
 
-.nex-cta-desc {
-  font-size: 0.95rem;
-  color: #94a3b8;
-  line-height: 1.5;
-  margin: 0;
+.nex-help-button--primary {
+  color: #fff;
+  background: #286de2;
+  border-color: #286de2;
 }
 
-.nex-cta-actions {
+.nex-help-button--primary:hover {
+  color: #fff;
+  background: #1d5ac4;
+  border-color: #1d5ac4;
+}
+
+.nex-help-button--secondary {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(218, 231, 251, 0.35);
+}
+
+.nex-help-button--secondary:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(218, 231, 251, 0.65);
+}
+
+.nex-help-button--outline {
+  color: var(--help-blue-dark);
+  background: #fff;
+  border-color: #cbd9ed;
+}
+
+.nex-help-button--outline:hover {
+  color: #0d3d8e;
+  background: #f4f8ff;
+  border-color: #9cb8e4;
+}
+
+.nex-help-hero-card {
+  padding: clamp(1.35rem, 3vw, 2rem);
+  border: 1px solid rgba(219, 232, 255, 0.19);
+  border-radius: 18px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.055));
+  box-shadow: 0 24px 70px rgba(0, 10, 28, 0.24);
+  backdrop-filter: blur(12px);
+}
+
+.nex-help-hero-card__top {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
 }
 
-.nex-cta-actions .nex-btn {
-  text-align: center;
-  white-space: nowrap;
-  padding: 0.75rem 1.5rem;
+.nex-help-hero-card__eyebrow {
+  color: #b7cbea;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.nex-help-hero-card__mark {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(173, 204, 255, 0.38);
+  border-radius: 50%;
+  color: #c5dbff;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.nex-help-hero-card h2 {
+  margin: 1.35rem 0 1.1rem;
+  color: #fff;
+  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+  letter-spacing: -0.025em;
+}
+
+.nex-help-hero-card__topics {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.nex-help-hero-card__topics > div {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  align-items: baseline;
+  column-gap: 0.65rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid rgba(226, 237, 255, 0.13);
+}
+
+.nex-help-hero-card__topics span {
+  grid-row: span 2;
+  color: #83b1ff;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.nex-help-hero-card__topics strong {
+  color: #f4f8ff;
   font-size: 0.9rem;
   font-weight: 600;
 }
 
-/* Responsive adjustments */
-@media (max-width: 868px) {
-  .nex-help-contact-cta {
-    flex-direction: column;
-    text-align: center;
-    padding: 2rem;
-  }
-
-  .nex-cta-actions {
-    width: 100%;
-  }
-
-  .nex-cta-actions .nex-btn {
-    width: 100%;
-  }
+.nex-help-hero-card__topics small {
+  margin-top: 0.15rem;
+  color: #b8c8df;
+  font-size: 0.79rem;
 }
 
-@media (max-width: 576px) {
-  .nex-help-toolbar {
-    padding: 1.25rem;
-  }
-
-  .nex-faq-search-input {
-    font-size: 0.95rem;
-    padding: 0.85rem 2.75rem 0.85rem 2.75rem;
-  }
-
-  .nex-search-icon {
-    left: 0.9rem;
-    font-size: 1rem;
-  }
-
-  .nex-help-status-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-}
-
-.nex-help-page {
-  background: #f1f3f6;
+.nex-help-hero-card > p {
+  margin: 1.05rem 0 0;
+  color: #9db1cd;
+  font-size: 0.75rem;
 }
 
 .nex-help-content {
-  flex: 1;
-  padding: clamp(2rem, 4.5vw, 4rem) 0 clamp(3rem, 6vw, 5rem);
+  padding: clamp(2.5rem, 5vw, 4.5rem) 1.5rem clamp(3rem, 6vw, 5rem);
 }
 
 .nex-help-container {
-  max-width: 1040px;
+  width: min(100%, 980px);
+  margin: 0 auto;
 }
 
 .nex-help-search-card {
+  padding: clamp(1.15rem, 3vw, 1.75rem);
+  border: 1px solid var(--help-line);
+  border-radius: 16px;
   background: #fff;
-  border: 1px solid #e0e5ec;
-  border-radius: 20px;
-  padding: clamp(1.25rem, 3vw, 2rem);
-  margin-bottom: 1.75rem;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.055);
+  box-shadow: 0 12px 34px rgba(19, 51, 94, 0.055);
+}
+
+.nex-help-search-label {
+  display: block;
+  margin-bottom: 0.75rem;
+  color: var(--help-navy);
+  font-size: 1.02rem;
+  font-weight: 700;
 }
 
 .nex-help-search-box {
   position: relative;
   display: flex;
   align-items: center;
-  margin-bottom: 1.25rem;
 }
 
 .nex-help-search-box .nex-search-icon {
   position: absolute;
   left: 1rem;
-  color: #8a94a5;
+  color: #72839a;
   pointer-events: none;
 }
 
 .nex-help-search-input {
   width: 100%;
   min-height: 54px;
-  padding: 0.85rem 3rem;
-  border: 1px solid #dfe4ea;
-  border-radius: 12px;
-  background: #f7f8fa;
-  color: #172033;
-  font: inherit;
+  padding: 0.8rem 3rem;
+  border: 1px solid #d6e0ed;
+  border-radius: 10px;
   outline: none;
-  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+  color: var(--help-text);
+  background: #f8fafd;
+  font: inherit;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
 .nex-help-search-input::placeholder {
-  color: #8a94a5;
+  color: #8290a3;
 }
 
 .nex-help-search-input:focus {
+  border-color: #3c78dc;
   background: #fff;
-  border-color: #2563EB;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 4px rgba(48, 111, 218, 0.12);
 }
 
 .nex-help-search-box .nex-search-clear-btn {
-  right: 0.85rem;
+  position: absolute;
+  right: 0.8rem;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #53647b;
+  background: #eaf0f8;
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
-.nex-faq-category-pills {
+.nex-help-search-box .nex-search-clear-btn:hover {
+  color: #174995;
+  background: #dce9fb;
+}
+
+.nex-help-category-group {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
+  margin-top: 1.1rem;
 }
 
-.nex-cat-pill {
-  color: #566174;
-  background: #f5f6f8;
-  border-color: #e1e5eb;
+.nex-help-page .nex-cat-pill {
+  padding: 0.52rem 0.85rem;
+  border: 1px solid #dce5f0;
+  border-radius: 999px;
+  color: #4c5d73;
+  background: #fff;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
 }
 
-.nex-cat-pill:hover {
-  color: #8f461f;
-  background: #fff7f1;
-  border-color: #e8b38f;
+.nex-help-page .nex-cat-pill:hover {
+  color: #164b9f;
+  background: #f0f6ff;
+  border-color: #aac5ed;
+}
+
+.nex-help-page .nex-cat-pill--active {
+  color: #fff;
+  background: var(--help-blue);
+  border-color: var(--help-blue);
+  box-shadow: 0 3px 9px rgba(29, 94, 210, 0.17);
+}
+
+.nex-help-page .nex-cat-pill--active:hover {
+  color: #fff;
+  background: var(--help-blue-dark);
+  border-color: var(--help-blue-dark);
 }
 
 .nex-help-status-row {
-  margin-bottom: 1rem;
-  padding: 0 0.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin: 1.4rem 0 0.85rem;
 }
 
-.nex-help-accordion-wrap {
-  margin-bottom: 2.5rem;
+.nex-help-count {
+  margin: 0;
+  color: var(--help-muted);
+  font-size: 0.88rem;
 }
 
-.nex-faq-item {
-  border-color: #e0e5ec;
+.nex-reset-filters-btn {
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  color: var(--help-blue-dark);
+  background: transparent;
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.nex-reset-filters-btn:hover {
+  background: #eaf2ff;
+  text-decoration: underline;
+}
+
+.nex-help-page .nex-faq-accordion {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.nex-help-page .nex-faq-item {
+  overflow: hidden;
+  border: 1px solid var(--help-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(15, 42, 78, 0.025);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.nex-help-page .nex-faq-item--open {
+  border-color: #a9c5ed;
+  box-shadow: 0 9px 24px rgba(22, 65, 128, 0.07);
+}
+
+.nex-help-page .nex-faq-item__trigger {
+  width: 100%;
+  min-height: 70px;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  color: var(--help-navy);
+  text-align: left;
+}
+
+.nex-help-page .nex-faq-item__title-wrap {
+  min-width: 0;
+  gap: 0.8rem;
+}
+
+.nex-help-page .nex-faq-item__cat-badge {
+  flex-shrink: 0;
+  padding: 0.3rem 0.55rem;
+  border-radius: 5px;
+  color: #1c56ae;
+  background: var(--help-blue-light);
+  font-size: 0.67rem;
+  letter-spacing: 0.035em;
+}
+
+.nex-help-page .nex-faq-item__question {
+  color: var(--help-navy);
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+.nex-help-page .nex-faq-item__chevron {
+  margin-left: 0;
+  color: #6a7f9d;
+}
+
+.nex-help-page .nex-faq-item--open .nex-faq-item__chevron {
+  color: var(--help-blue);
+}
+
+.nex-help-page .nex-faq-item__content {
+  padding: 0 1.25rem 1.1rem;
+  border-top-color: #edf1f7;
+}
+
+.nex-help-page .nex-faq-item__answer {
+  padding-top: 0.9rem;
+  color: #53647a;
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+
+.nex-help-page .nex-faq-empty {
+  padding: 2.5rem 1.25rem;
+  border: 1px dashed #c9d8ec;
   border-radius: 14px;
-  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.025);
+  background: #fff;
 }
 
-.nex-faq-item--open {
-  border-color: rgba(37, 99, 235, 0.55);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+.nex-help-page .nex-faq-empty__icon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 0.8rem;
+  color: #3974ce;
+}
+
+.nex-help-page .nex-faq-empty__title {
+  color: var(--help-navy);
+}
+
+.nex-help-page .nex-faq-empty__desc {
+  color: var(--help-muted);
+  line-height: 1.6;
 }
 
 .nex-help-contact-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-top: 2.5rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid #d9e6f7;
+  border-radius: 16px;
   background:
-    radial-gradient(ellipse 72% 120% at 100% 0%, rgba(196, 94, 40, 0.25), transparent 74%),
-    linear-gradient(130deg, #0b1424, #172033);
+    radial-gradient(ellipse at 100% 0%, rgba(117, 165, 239, 0.18), transparent 42%),
+    linear-gradient(120deg, #fff, #f3f7fd);
 }
 
-@media (max-width: 576px) {
+.nex-help-contact-cta .nex-help-eyebrow {
+  color: var(--help-blue);
+}
+
+.nex-help-contact-cta__copy h2 {
+  margin: 0.55rem 0 0.5rem;
+  color: var(--help-navy);
+  font-size: clamp(1.35rem, 2.5vw, 1.8rem);
+  letter-spacing: -0.03em;
+}
+
+.nex-help-contact-cta__copy p {
+  max-width: 550px;
+  margin: 0;
+  color: var(--help-muted);
+  line-height: 1.65;
+}
+
+.nex-help-contact-cta__actions {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+@media (max-width: 800px) {
+  .nex-help-hero__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 0.85fr);
+    gap: 2rem;
+  }
+
+  .nex-help-hero-card {
+    padding: 1.25rem;
+  }
+
+  .nex-help-contact-cta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .nex-help-hero {
+    padding: 2.4rem 1.15rem 2.6rem;
+  }
+
+  .nex-help-hero__inner {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .nex-help-hero .nex-breadcrumbs {
+    margin-bottom: 1.4rem;
+  }
+
+  .nex-help-hero__copy h1 {
+    font-size: clamp(2.55rem, 12vw, 3.5rem);
+  }
+
+  .nex-help-hero-card {
+    max-width: 500px;
+  }
+
+  .nex-help-content {
+    padding: 2rem 1rem 3rem;
+  }
+
   .nex-help-search-card {
     padding: 1rem;
   }
@@ -374,13 +576,66 @@
     font-size: 0.9rem;
   }
 
-  .nex-faq-item__trigger {
-    padding: 1rem;
+  .nex-help-page .nex-cat-pill {
+    padding: 0.48rem 0.7rem;
+    font-size: 0.78rem;
   }
 
-  .nex-faq-item__title-wrap {
+  .nex-help-status-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .nex-help-page .nex-faq-item__trigger {
+    min-height: 64px;
+    padding: 0.9rem 0.85rem;
+  }
+
+  .nex-help-page .nex-faq-item__title-wrap {
     align-items: flex-start;
     flex-direction: column;
     gap: 0.45rem;
+  }
+
+  .nex-help-page .nex-faq-item__question {
+    font-size: 0.93rem;
+  }
+
+  .nex-help-page .nex-faq-item__content {
+    padding: 0 0.9rem 0.9rem;
+  }
+
+  .nex-help-contact-cta__actions {
+    width: 100%;
+  }
+
+  .nex-help-contact-cta__actions .nex-help-button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 380px) {
+  .nex-help-hero__actions {
+    flex-direction: column;
+  }
+
+  .nex-help-hero__actions .nex-help-button {
+    width: 100%;
+  }
+
+  .nex-help-contact-cta__actions {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nex-help-page *,
+  .nex-help-page *::before,
+  .nex-help-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

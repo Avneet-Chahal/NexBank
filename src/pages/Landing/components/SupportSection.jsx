@@ -1,20 +1,14 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
-/**
- * SupportSection Component ("Support")
- * 
- * Multi-channel customer assistance, 24/7 fraud helpline, and instant help desk:
- * 1. 24/7 Live Support
- * 2. Fraud & Security Helpdesk
- * 3. Knowledge Base & FAQs
- */
-export function SupportSection({ onNavigate }) {
+export function SupportSection() {
   const supportChannels = [
     {
       id: "live-chat",
-      title: "24/7 Banking Concierge",
-      description: "Connect with certified banking specialists anytime for transfers, statements, or general assistance.",
+      title: "Support Inquiry",
+      description: "No public support chat is available. This link opens the Contact page to submit an inquiry.",
       actionLabel: "Start Chat Support",
+      href: "/contact",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="24" height="24">
           <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
@@ -23,9 +17,10 @@ export function SupportSection({ onNavigate }) {
     },
     {
       id: "fraud-desk",
-      title: "Fraud & Security Desk",
-      description: "Dedicated rapid-response unit for instant card blocking, unauthorized transaction alerts, and dispute resolution.",
+      title: "General Support",
+      description: "NexBank does not provide emergency services. This link opens the Contact page for general questions.",
       actionLabel: "Emergency Support",
+      href: "/contact",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="24" height="24">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -37,8 +32,9 @@ export function SupportSection({ onNavigate }) {
     {
       id: "help-center",
       title: "Help Center & FAQs",
-      description: "Comprehensive repository of step-by-step guides, API references, interest rate schedules, and security tips.",
+      description: "Find answers about accounts, transfers, cards, budgets, savings goals, and security.",
       actionLabel: "Browse Help Articles",
+      href: "/help",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="24" height="24">
           <circle cx="12" cy="12" r="10" />
@@ -57,10 +53,10 @@ export function SupportSection({ onNavigate }) {
         <div className="section-header">
           <span className="section-header__eyebrow">SUPPORT & HELP DESK</span>
           <h2 className="section-header__title">
-            We&apos;re Here to Help You, Anytime
+            Support for your NexBank questions
           </h2>
           <p className="section-header__description">
-            Experience exceptional customer care with round-the-clock priority support and immediate dispute resolution.
+            Browse common questions or use the contact form for platform issues and feedback.
           </p>
         </div>
 
@@ -74,16 +70,12 @@ export function SupportSection({ onNavigate }) {
               <h3 className="support-channel-card__title">{channel.title}</h3>
               <p className="support-channel-card__desc">{channel.description}</p>
               
-              <div 
-                className="support-channel-card__btn"
-                role="presentation"
-                aria-hidden="true"
-              >
+              <Link to={channel.href} className="support-channel-card__btn">
                 <span>{channel.actionLabel}</span>
                 <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" className="support-channel-card__arrow">
                   <path fillRule="evenodd" d="M12.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-2.293-2.293a1 1 0 010-1.414z" clipRule="evenodd" />
                 </svg>
-              </div>
+              </Link>
             </div>
           ))}
         </div>

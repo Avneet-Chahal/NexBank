@@ -1,399 +1,605 @@
-/**
- * NexBank – Security Page Styling
- */
-
 .nex-security-page {
-  background-color: #f1f3f6;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  color: #17243b;
+  background: #f7f9fc;
 }
 
-.nex-security-content {
+.nex-security-page main {
   flex: 1;
-  padding: 4rem 1.5rem;
 }
 
-.nex-security-container {
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-/* Creed Warning Banner */
-.nex-creed-banner {
-  display: flex;
-  gap: 1.5rem;
-  padding: 2rem;
-  background: #FFFBEB;
-  border: 1.5px solid #FCD34D;
-  border-radius: var(--radius-xl);
-  margin-bottom: 4rem;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.08);
-}
-
-.nex-creed-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: #FEF3C7;
-  color: #D97706;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.nex-creed-title {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: #92400E;
-  margin-bottom: 0.4rem;
-}
-
-.nex-creed-text {
-  font-size: 0.95rem;
-  line-height: 1.6;
-  color: #78350F;
-  margin: 0;
-}
-
-/* Architecture Pillars */
-.nex-pillars-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 1.75rem;
-  margin-bottom: 5rem;
-}
-
-.nex-pillar-card {
-  background: var(--white);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-lg);
-  padding: 2rem;
-  box-shadow: var(--shadow-sm);
-  transition: all var(--transition-normal);
-}
-
-.nex-pillar-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--primary-500);
-  box-shadow: var(--shadow-card);
-}
-
-.nex-pillar-icon {
-  width: 50px;
-  height: 50px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--primary-50);
-  color: var(--primary-500);
-  border-radius: var(--radius-md);
-  margin-bottom: 1.25rem;
-}
-
-.nex-pillar-sub {
-  display: block;
-  font-size: 0.775rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--primary-600);
-  letter-spacing: 0.05em;
-  margin-bottom: 0.35rem;
-}
-
-.nex-pillar-title {
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: var(--navy-900);
-  margin-bottom: 0.75rem;
-}
-
-.nex-pillar-desc {
-  font-size: 0.9rem;
-  color: var(--navy-600);
-  line-height: 1.6;
-}
-
-/* 6 Golden Rules */
-.nex-rules-section {
-  background: var(--white);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-xl);
-  padding: 4rem 3rem;
-  margin-bottom: 5rem;
-  box-shadow: var(--shadow-sm);
-}
-
-.nex-rules-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 2rem;
-}
-
-.nex-rule-card {
-  padding: 1.75rem;
-  background: var(--navy-50);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-lg);
-  position: relative;
-}
-
-.nex-rule-num {
-  font-size: 2.25rem;
-  font-weight: 900;
-  color: #CBD5E1;
-  line-height: 1;
-  margin-bottom: 0.75rem;
-  display: block;
-}
-
-.nex-rule-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--navy-900);
-  margin-bottom: 0.5rem;
-}
-
-.nex-rule-desc {
-  font-size: 0.9rem;
-  color: var(--navy-600);
-  line-height: 1.5;
-}
-
-/* Phishing Comparison Boxes */
-.nex-phishing-guide {
-  background: var(--white);
-  border: 1px solid var(--navy-200);
-  border-radius: var(--radius-xl);
-  padding: 3rem;
-  margin-bottom: 5rem;
-  box-shadow: var(--shadow-sm);
-}
-
-.nex-phishing-header {
-  margin-bottom: 2rem;
-}
-
-.nex-phishing-title {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: var(--navy-900);
-  margin-bottom: 0.5rem;
-}
-
-.nex-phishing-desc {
-  font-size: 0.95rem;
-  color: var(--navy-600);
-  line-height: 1.6;
-}
-
-.nex-comparison-boxes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
-}
-
-.nex-comp-box {
-  padding: 1.75rem;
-  border-radius: var(--radius-lg);
-  border: 1.5px solid;
-}
-
-.nex-comp-box--bad {
-  background: #FEF2F2;
-  border-color: #FECACA;
-}
-
-.nex-comp-box--good {
-  background: #ECFDF5;
-  border-color: #A7F3D0;
-}
-
-.nex-comp-box-tag {
-  font-weight: 800;
-  font-size: 0.95rem;
-  margin-bottom: 1rem;
-}
-
-.nex-comp-box--bad .nex-comp-box-tag {
-  color: #DC2626;
-}
-
-.nex-comp-box--good .nex-comp-box-tag {
-  color: #059669;
-}
-
-.nex-comp-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.nex-comp-box--bad .nex-comp-list {
-  color: #991B1B;
-}
-
-.nex-comp-box--good .nex-comp-list {
-  color: #065F46;
-}
-
-.nex-comp-list code {
-  background: rgba(0, 0, 0, 0.05);
-  padding: 0.15rem 0.35rem;
-  border-radius: 4px;
-  font-family: monospace;
-}
-
-/* Emergency Report Card */
-.nex-report-card {
-  background: linear-gradient(135deg, #070D1B 0%, #1E293B 100%);
-  color: var(--white);
-  border-radius: var(--radius-xl);
-  padding: 3.5rem;
-  margin-bottom: 2rem;
-  box-shadow: var(--shadow-xl);
+.nex-security-hero {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 82% 18%, rgba(37, 99, 235, 0.3), transparent 35%),
+    linear-gradient(120deg, #07162f 0%, #0b2145 58%, #102d5c 100%);
 }
 
-.nex-report-badge {
-  display: inline-block;
-  padding: 0.35rem 0.85rem;
-  background: rgba(239, 68, 68, 0.2);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #FCA5A5;
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-radius: var(--radius-full);
-  margin-bottom: 1rem;
+.nex-security-hero__glow {
+  position: absolute;
+  z-index: -1;
+  width: 30rem;
+  height: 30rem;
+  right: -9rem;
+  bottom: -19rem;
+  border: 1px solid rgba(147, 197, 253, 0.14);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3rem rgba(147, 197, 253, 0.035), 0 0 0 6rem rgba(147, 197, 253, 0.025);
 }
 
-.nex-report-title {
-  font-size: clamp(1.6rem, 2.5vw, 2.2rem);
-  font-weight: 800;
-  margin-bottom: 0.75rem;
-  color: var(--white);
-}
-
-.nex-report-desc {
-  font-size: 1.05rem;
-  color: var(--navy-300);
-  line-height: 1.6;
-  max-width: 700px;
-  margin-bottom: 2rem;
-}
-
-.nex-report-steps {
+.nex-security-hero__inner {
+  width: min(1180px, calc(100% - 48px));
+  min-height: 570px;
+  margin: 0 auto;
+  padding: 48px 0 68px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(390px, 0.92fr);
+  align-items: center;
+  gap: clamp(42px, 7vw, 92px);
 }
 
-.nex-report-step {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-md);
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+.nex-security-hero__copy {
+  max-width: 580px;
 }
 
-.nex-report-step strong {
-  font-size: 0.95rem;
-  color: #60A5FA;
+.nex-security-hero .nex-breadcrumbs,
+.nex-security-hero nav[aria-label="Breadcrumb"] {
+  margin-bottom: 30px;
 }
 
-.nex-report-step span {
-  font-size: 0.85rem;
-  color: var(--navy-300);
+.nex-security-hero .nex-breadcrumbs *,
+.nex-security-hero nav[aria-label="Breadcrumb"] * {
+  color: rgba(219, 234, 254, 0.76);
+}
+
+.nex-security-eyebrow {
+  display: inline-block;
+  color: #2563eb;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
   line-height: 1.4;
+  text-transform: uppercase;
 }
 
-.nex-report-actions {
+.nex-security-hero .nex-security-eyebrow {
+  color: #93c5fd;
+}
+
+.nex-security-hero h1 {
+  margin: 18px 0 20px;
+  max-width: 600px;
+  color: #fff;
+  font-size: clamp(2.65rem, 5vw, 4.45rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1.04;
+}
+
+.nex-security-hero h1 span {
+  display: block;
+  color: #93c5fd;
+}
+
+.nex-security-hero__copy > p {
+  max-width: 550px;
+  margin: 0;
+  color: #c6d4e8;
+  font-size: 1.08rem;
+  line-height: 1.75;
+}
+
+.nex-security-hero__actions,
+.nex-security-contact__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  align-items: center;
+  gap: 12px;
+  margin-top: 30px;
 }
 
-.nex-security-disclaimer {
-  font-size: 0.8rem;
-  color: var(--navy-400);
+.nex-security-button {
+  min-height: 48px;
+  padding: 0 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.3;
   text-align: center;
-  line-height: 1.5;
-  margin: 0;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
 
-@media (max-width: 900px) {
-  .nex-creed-banner {
+.nex-security-button:hover {
+  transform: translateY(-1px);
+}
+
+.nex-security-button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.nex-security-button--primary {
+  color: #fff;
+  background: #2563eb;
+}
+
+.nex-security-button--primary:hover {
+  color: #fff;
+  background: #1d4ed8;
+}
+
+.nex-security-button--secondary {
+  color: #e7efff;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(219, 234, 254, 0.24);
+}
+
+.nex-security-button--secondary:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(219, 234, 254, 0.4);
+}
+
+.nex-security-button--outline {
+  color: #1d4ed8;
+  background: #fff;
+  border-color: #bfcee4;
+}
+
+.nex-security-button--outline:hover {
+  color: #1e40af;
+  background: #eff6ff;
+  border-color: #93b4e8;
+}
+
+.nex-security-overview {
+  width: 100%;
+  padding: 25px;
+  border: 1px solid rgba(191, 219, 254, 0.2);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.055));
+  box-shadow: 0 30px 75px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(12px);
+}
+
+.nex-security-overview__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 0 22px;
+}
+
+.nex-security-overview__eyebrow {
+  color: #93c5fd;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.nex-security-overview__top h2 {
+  margin: 7px 0 0;
+  color: #fff;
+  font-size: 1.28rem;
+  letter-spacing: -0.025em;
+}
+
+.nex-security-overview__mark,
+.nex-security-overview__row-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.nex-security-overview__mark {
+  width: 43px;
+  height: 43px;
+  color: #bfdbfe;
+  border: 1px solid rgba(191, 219, 254, 0.2);
+  border-radius: 13px;
+  background: rgba(37, 99, 235, 0.18);
+}
+
+.nex-security-overview__mark svg {
+  width: 23px;
+  height: 23px;
+}
+
+.nex-security-overview__rows {
+  display: grid;
+  gap: 9px;
+}
+
+.nex-security-overview__row {
+  min-height: 66px;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(219, 234, 254, 0.1);
+  border-radius: 11px;
+  background: rgba(4, 17, 39, 0.35);
+}
+
+.nex-security-overview__row-icon {
+  width: 36px;
+  height: 36px;
+  color: #93c5fd;
+  border-radius: 9px;
+  background: rgba(37, 99, 235, 0.19);
+}
+
+.nex-security-overview__row-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.nex-security-overview__row strong,
+.nex-security-overview__row small {
+  display: block;
+}
+
+.nex-security-overview__row strong {
+  color: #f8fafc;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.nex-security-overview__row small {
+  margin-top: 3px;
+  color: #a9bdd9;
+  font-size: 0.78rem;
+}
+
+.nex-security-overview__tag {
+  color: #bfdbfe;
+  font-size: 0.61rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.nex-security-overview__note {
+  margin: 16px 2px 0;
+  color: #a9bdd9;
+  font-size: 0.74rem;
+  line-height: 1.55;
+}
+
+.nex-security-section {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 88px 0;
+}
+
+.nex-security-section__heading {
+  max-width: 720px;
+  margin: 0 auto 38px;
+  text-align: center;
+}
+
+.nex-security-section__heading h2,
+.nex-security-contact h2 {
+  margin: 12px 0 12px;
+  color: #14213a;
+  font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.nex-security-section__heading p,
+.nex-security-contact p {
+  margin: 0;
+  color: #607087;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.nex-security-controls__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.nex-security-control-card {
+  min-height: 310px;
+  padding: 23px 21px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid #e1e8f1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(15, 35, 67, 0.045);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.nex-security-control-card:hover {
+  transform: translateY(-3px);
+  border-color: #b6cef1;
+  box-shadow: 0 15px 34px rgba(15, 35, 67, 0.09);
+}
+
+.nex-security-control-card__top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 19px;
+}
+
+.nex-security-control-card__icon {
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
+  border-radius: 12px;
+  background: #edf4ff;
+}
+
+.nex-security-control-card__icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.nex-security-control-card__number {
+  color: #9aabc1;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.nex-security-control-card h3 {
+  margin: 0 0 11px;
+  color: #17243b;
+  font-size: 1.08rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.nex-security-control-card p {
+  margin: 0 0 20px;
+  color: #5d6e84;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.nex-security-control-card__detail {
+  margin-top: auto;
+  padding-top: 12px;
+  color: #1d4ed8;
+  border-top: 1px solid #eaf0f7;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+}
+
+.nex-security-safety {
+  padding-top: 8px;
+  padding-bottom: 88px;
+}
+
+.nex-security-safety__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.nex-security-tip {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 13px;
+  border: 1px solid #e2e9f2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.nex-security-tip__number {
+  color: #2563eb;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.nex-security-tip h3 {
+  margin: 0 0 7px;
+  color: #17243b;
+  font-size: 0.98rem;
+  font-weight: 750;
+}
+
+.nex-security-tip p {
+  margin: 0;
+  color: #607087;
+  font-size: 0.86rem;
+  line-height: 1.65;
+}
+
+.nex-security-contact {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto 76px;
+  padding: clamp(26px, 4vw, 42px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  border: 1px solid #dce7f7;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(191, 219, 254, 0.45), transparent 45%),
+    #fff;
+  box-shadow: 0 12px 32px rgba(15, 35, 67, 0.045);
+}
+
+.nex-security-contact h2 {
+  margin-top: 9px;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+}
+
+.nex-security-contact p {
+  font-size: 0.92rem;
+}
+
+.nex-security-contact__actions {
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+
+@media (max-width: 1020px) {
+  .nex-security-hero__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 0.9fr);
+    gap: 38px;
+  }
+
+  .nex-security-controls__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nex-security-control-card {
+    min-height: 270px;
+  }
+
+  .nex-security-contact {
+    align-items: flex-start;
     flex-direction: column;
   }
-  .nex-comparison-boxes {
+}
+
+@media (max-width: 760px) {
+  .nex-security-hero__inner {
+    width: min(620px, calc(100% - 36px));
+    min-height: auto;
+    padding: 35px 0 48px;
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+
+  .nex-security-hero .nex-breadcrumbs,
+  .nex-security-hero nav[aria-label="Breadcrumb"] {
+    margin-bottom: 23px;
+  }
+
+  .nex-security-hero h1 {
+    font-size: clamp(2.55rem, 8vw, 3.6rem);
+  }
+
+  .nex-security-overview {
+    max-width: 560px;
+  }
+
+  .nex-security-section,
+  .nex-security-contact {
+    width: calc(100% - 36px);
+  }
+
+  .nex-security-section {
+    padding: 68px 0;
+  }
+
+  .nex-security-safety {
+    padding-top: 0;
+  }
+
+  .nex-security-contact {
+    margin-bottom: 56px;
+  }
+}
+
+@media (max-width: 540px) {
+  .nex-security-hero__inner {
+    width: calc(100% - 32px);
+  }
+
+  .nex-security-hero h1 {
+    font-size: 2.55rem;
+  }
+
+  .nex-security-hero__copy > p {
+    font-size: 0.98rem;
+  }
+
+  .nex-security-hero__actions,
+  .nex-security-contact__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .nex-security-button {
+    width: 100%;
+  }
+
+  .nex-security-overview {
+    padding: 19px 15px;
+  }
+
+  .nex-security-overview__row {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .nex-security-overview__row-icon {
+    width: 33px;
+    height: 33px;
+  }
+
+  .nex-security-overview__tag {
+    display: none;
+  }
+
+  .nex-security-section,
+  .nex-security-contact {
+    width: calc(100% - 32px);
+  }
+
+  .nex-security-controls__grid,
+  .nex-security-safety__grid {
     grid-template-columns: 1fr;
   }
-  .nex-rules-section,
-  .nex-phishing-guide,
-  .nex-report-card {
-    padding: 2rem 1.5rem;
+
+  .nex-security-control-card {
+    min-height: 0;
+  }
+
+  .nex-security-section__heading {
+    margin-bottom: 28px;
+    text-align: left;
+  }
+
+  .nex-security-section__heading h2 {
+    font-size: 2rem;
+  }
+
+  .nex-security-tip {
+    padding: 17px;
+  }
+
+  .nex-security-contact {
+    padding: 24px 20px;
   }
 }
 
-.nex-security-content {
-  padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2rem);
-}
-
-.nex-security-container {
-  max-width: 1240px;
-}
-
-.nex-creed-banner {
-  background: #fff8ec;
-  border-color: #f2d9a8;
-  box-shadow: 0 12px 30px rgba(114, 75, 18, 0.06);
-}
-
-.nex-rules-section,
-.nex-phishing-guide {
-  border-color: #e0e5ec;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.055);
-}
-
-.nex-rule-card {
-  background: #f6f7f9;
-  border-color: #e2e6ec;
-}
-
-.nex-report-card {
-  background:
-    radial-gradient(ellipse 70% 110% at 100% 0%, rgba(196, 94, 40, 0.24), transparent 74%),
-    linear-gradient(130deg, #0b1424 0%, #172033 100%);
-}
-
-.nex-security-disclaimer {
-  max-width: 1040px;
-  margin-right: auto;
-  margin-left: auto;
-}
-
-@media (max-width: 640px) {
-  .nex-security-content {
-    padding: 2.25rem 1rem;
+@media (prefers-reduced-motion: reduce) {
+  .nex-security-button,
+  .nex-security-control-card {
+    transition: none;
   }
 
-  .nex-rules-section,
-  .nex-phishing-guide,
-  .nex-report-card {
-    padding: 1.5rem;
-  }
-
-  .nex-creed-banner {
-    padding: 1.35rem;
+  .nex-security-button:hover,
+  .nex-security-control-card:hover {
+    transform: none;
   }
 }

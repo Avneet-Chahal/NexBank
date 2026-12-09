@@ -7,7 +7,7 @@ import SecuritySection from "./components/SecuritySection";
 import AboutSection from "./components/AboutSection";
 import SupportSection from "./components/SupportSection";
 import FinalCTA from "./components/FinalCTA";
-import LandingFooter from "./components/LandingFooter";
+import PublicFooter from "../../components/common/PublicFooter";
 import "./LandingPage.css";
 
 /**
@@ -51,7 +51,7 @@ export function LandingPage({ activePublicPage = "home", onNavigate }) {
           <FeaturesSection />
           <SecuritySection />
           <AboutSection />
-          <SupportSection onNavigate={onNavigate} />
+          <SupportSection />
         </>
       )}
 
@@ -82,7 +82,7 @@ export function LandingPage({ activePublicPage = "home", onNavigate }) {
       {/* Page 5: Support */}
       {activePublicPage === "support" && (
         <div className="public-subpage-wrap">
-          <SupportSection onNavigate={onNavigate} />
+          <SupportSection />
           <AboutSection />
         </div>
       )}
@@ -91,7 +91,7 @@ export function LandingPage({ activePublicPage = "home", onNavigate }) {
       <FinalCTA onNavigate={onNavigate} />
 
       {/* Public Footer */}
-      <LandingFooter />
+      <PublicFooter />
     </div>
   );
 }

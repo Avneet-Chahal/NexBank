@@ -243,6 +243,7 @@ router.get("/:id", requireAuth, async (req, res, next) => {
 router.post("/inquiry", optionalAuth, async (req, res, next) => {
   try {
     const { name, email, subject, message, category, phone } = req.body;
+    const currentUserId = getActiveUserId(req);
 
     // 1. Input Validation
     if (!name || typeof name !== "string" || name.trim().length < 2) {
@@ -285,6 +286,7 @@ router.post("/inquiry", optionalAuth, async (req, res, next) => {
     ].includes(category)
       ? category
       : "General Inquiry";
+    const fullDescription = `[Contact Form Inquiry from: ${name.trim()} <${email.trim()}>${phone ? ` | Phone: ${phone.trim()}` : ""}]\n\n${message.trim()}`;
 
     // 2. MongoDB Persistence
     if (isDbConnected()) {
@@ -305,8 +307,6 @@ router.post("/inquiry", optionalAuth, async (req, res, next) => {
       }
 
       if (targetUserId) {
-        const fullDescription = `[Contact Form Inquiry from: ${name.trim()} <${email.trim()}>${phone ? ` | Phone: ${phone.trim()}` : ""}]\n\n${message.trim()}`;
-        
         const created = await SupportTicket.create({
           user: targetUserId,
           ticketId: inquiryId,
@@ -335,19 +335,29 @@ router.post("/inquiry", optionalAuth, async (req, res, next) => {
       }
     }
 
-    // 3. Fallback in-memory response
+    // 3. Development fallback stored in the support-ticket data store
+    const created = createTicket(
+      {
+        category: validCategory,
+        subject: subject.trim(),
+        description: fullDescription,
+        priority: "Normal"
+      },
+      currentUserId
+    );
+
     res.status(201).json({
       success: true,
       message: "Thank you for reaching out! Your inquiry has been registered with NexBank Support.",
       data: {
-        inquiryId,
-        referenceNumber: inquiryId,
-        ticketId: inquiryId,
-        status: "Open",
+        inquiryId: created.id,
+        referenceNumber: created.id,
+        ticketId: created.id,
+        status: created.status,
         name: name.trim(),
         email: email.trim(),
-        subject: subject.trim(),
-        createdAt: new Date().toISOString()
+        subject: created.subject,
+        createdAt: created.createdAt
       },
       timestamp: new Date().toISOString()
     });
