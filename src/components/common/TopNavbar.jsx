@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import BrandLogo from "./BrandLogo";
 import NotificationDrawer from "./NotificationDrawer";
-import { fetchNotifications } from "../../services/notificationService";
+import UIErrorBoundary from "./UIErrorBoundary";
+import { useNotification } from "../../context/NotificationContext";
 import "./TopNavbar.css";
 
 /**
@@ -24,29 +25,11 @@ export function TopNavbar({
   dashboardSearchQuery = "",
   onDashboardSearchChange
 }) {
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { isDrawerOpen, toggleDrawer, closeDrawer, unreadCount, refreshNotifications } = useNotification();
 
   const userName = user?.name || "Customer";
   const userInitials = user?.avatar || userName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase() || "NB";
-
-  const refreshNotifications = () => {
-    fetchNotifications()
-      .then((res) => {
-        if (typeof res?.unreadCount === "number") {
-          setUnreadCount(res.unreadCount);
-        }
-      })
-      .catch((err) => console.warn("Notifications count fetch error:", err));
-  };
-
-  useEffect(() => {
-    refreshNotifications();
-    const handleUpdate = () => refreshNotifications();
-    window.addEventListener("nexbank_notification_updated", handleUpdate);
-    return () => window.removeEventListener("nexbank_notification_updated", handleUpdate);
-  }, [isDrawerOpen]);
 
   const handleNavClick = (pageId) => {
     setIsMobileMenuOpen(false);
@@ -198,7 +181,7 @@ export function TopNavbar({
               className="nex-icon-btn"
               aria-label="View notifications"
               title={`${unreadCount} notification${unreadCount === 1 ? "" : "s"}`}
-              onClick={() => setIsDrawerOpen((prev) => !prev)}
+              onClick={toggleDrawer}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="19" height="19">
                 <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -310,13 +293,22 @@ export function TopNavbar({
       </header>
 
       {/* Global Notification Drawer */}
-      <NotificationDrawer
-        isOpen={isDrawerOpen}
-        onClose={() => {
-          setIsDrawerOpen(false);
-          refreshNotifications();
-        }}
-      />
+      <UIErrorBoundary
+        name="Notification drawer"
+        fallback={
+          <div role="alert" style={{ padding: 16, color: "#334155", background: "#fff", border: "1px solid #dbe3ef", borderRadius: 12 }}>
+            Notifications are temporarily unavailable.
+          </div>
+        }
+      >
+        <NotificationDrawer
+          isOpen={isDrawerOpen}
+          onClose={() => {
+            closeDrawer();
+            refreshNotifications();
+          }}
+        />
+      </UIErrorBoundary>
     </>
   );
 }

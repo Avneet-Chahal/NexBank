@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import DataSourceBadge from "../Dashboard/components/DataSourceBadge";
 import { fetchTickets, createTicket } from "../../services/ticketService";
 import { fetchDashboardData, formatCurrency } from "../../services/dashboardService";
+import { useNotification } from "../../context/NotificationContext";
 import "./SupportTickets.css";
 
 const ISSUE_CATEGORIES = [
@@ -13,6 +14,7 @@ const ISSUE_CATEGORIES = [
 ];
 
 export function SupportTicketsPage({ user, onNavigate, onLogout }) {
+  const { showToast } = useNotification();
   const [tickets, setTickets] = useState([]);
   const [userTransactions, setUserTransactions] = useState([]);
   const [dataSource, setDataSource] = useState("Loading...");
@@ -33,6 +35,9 @@ export function SupportTicketsPage({ user, onNavigate, onLogout }) {
   });
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [ticketSubmissionKey, setTicketSubmissionKey] = useState(() =>
+    globalThis.crypto?.randomUUID?.() || `ticket-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
 
   useEffect(() => {
     loadData();
@@ -84,12 +89,26 @@ export function SupportTicketsPage({ user, onNavigate, onLogout }) {
     setFormError("");
 
     try {
-      await createTicket(form);
+      const ticket = await createTicket(form, ticketSubmissionKey);
       setIsCreateModalOpen(false);
       loadData();
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("nexbank_notification_updated"));
-      }
+      const generatedTicketId = ticket?.ticketId || ticket?.id || "Ticket created";
+      showToast({
+        type: ticket?.source === "Local Storage" || ticket?.idempotent ? "info" : "success",
+        title: ticket?.source === "Local Storage"
+          ? "Ticket Saved Locally"
+          : ticket?.idempotent
+            ? "Ticket Already Submitted"
+            : "Support Ticket Submitted",
+        message: `${ticket?.source === "Local Storage"
+          ? "Your ticket is stored on this device."
+          : ticket?.idempotent
+            ? "Your support ticket was already submitted successfully."
+            : "Your support request was submitted successfully."} Ticket ID: ${generatedTicketId}.`
+      });
+      setTicketSubmissionKey(
+        globalThis.crypto?.randomUUID?.() || `ticket-${Date.now()}-${Math.random().toString(36).slice(2)}`
+      );
     } catch (err) {
       setFormError(err.message || "Failed to submit ticket.");
     } finally {

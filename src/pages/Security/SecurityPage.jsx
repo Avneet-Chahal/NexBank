@@ -48,7 +48,7 @@ export function SecurityPage({ user, onNavigate, onLogout }) {
 
   const score = overview?.securityScore ?? 85;
   const activeSessionsCount = overview?.activeSessionsCount ?? 1;
-  const failedAttempts = overview?.failedLoginAttempts ?? 0;
+  const failedAttempts = overview?.failedLoginAttempts;
   const lastPasswordChange = overview?.lastPasswordChange;
   const recommendations = overview?.recommendations || [];
 
@@ -127,7 +127,7 @@ export function SecurityPage({ user, onNavigate, onLogout }) {
           {/* Card 3: Failed Login Attempts */}
           <div className="nex-metric-card">
             <div className="nex-metric-card__header">
-              <span className="nex-metric-card__label">Failed Login Attempts</span>
+              <span className="nex-metric-card__label">Current Consecutive Failed Attempts</span>
               <div className="nex-metric-card__icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
                   <circle cx="12" cy="12" r="10" />
@@ -138,16 +138,20 @@ export function SecurityPage({ user, onNavigate, onLogout }) {
             </div>
             <div className="nex-metric-card__value-row">
               <span className={`nex-metric-card__value ${failedAttempts > 0 ? "nex-metric-card__value--warn" : ""}`}>
-                {failedAttempts}
+                {failedAttempts ?? "—"}
               </span>
-              <span className="nex-metric-card__unit">/ 5 max</span>
+              <span className="nex-metric-card__unit">/ 5 lock threshold</span>
             </div>
             <span className="nex-metric-card__hint">
-              {failedAttempts >= 5
+              {isLoading
+                ? "Loading current attempt count..."
+                : failedAttempts == null
+                ? "Current attempt count unavailable"
+                : failedAttempts >= 5
                 ? "Account temporarily locked"
                 : failedAttempts > 0
-                ? "Locked after 5 consecutive failures"
-                : "No failed sign-in attempts"}
+                ? "Since your last successful sign-in; locked at 5 consecutive failures"
+                : "Resets after successful sign-in; historical events remain in Security Activity"}
             </span>
           </div>
 

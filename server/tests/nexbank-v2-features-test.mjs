@@ -206,6 +206,42 @@ async function runTests() {
     assert(exportRes.headers['content-type'].includes('text/csv'), 'Statement export response has text/csv Content-Type');
     assert(exportRes.headers['content-disposition'].includes('attachment'), 'Statement export has attachment header');
 
+    const statementRes = await request(
+      'GET',
+      '/api/accounts/ACC-DEMO-001/statement?from=2026-08-18&to=2026-08-19&type=all&status=completed&limit=1&page=2',
+      null,
+      { Authorization: `Bearer ${token}` }
+    );
+    assert(statementRes.status === 200, 'Filtered statement API returns 200');
+    assert(statementRes.body.pagination.total === 2, 'Combined account, date, and status filters return two records');
+    assert(statementRes.body.data.transactions.length === 1, 'Statement API paginates results');
+    assert(statementRes.body.data.transactions[0].id === 'TX-902', 'Second page contains the second filtered record');
+    assert(
+      statementRes.body.data.closingBalance ===
+        statementRes.body.data.openingBalance + statementRes.body.data.totalCredits - statementRes.body.data.totalDebits,
+      'Statement balances reconcile with filtered credit/debit totals'
+    );
+
+    const filteredCsvRes = await request(
+      'GET',
+      '/api/accounts/statement/export?accountId=ACC-DEMO-001&from=2026-08-18&to=2026-08-19&type=credits&status=completed',
+      null,
+      { Authorization: `Bearer ${token}` }
+    );
+    assert(filteredCsvRes.status === 200, 'Filtered CSV export returns 200');
+    assert(filteredCsvRes.body.includes('TX-902'), 'CSV export includes the filtered credit');
+    assert(!filteredCsvRes.body.includes('TX-901'), 'CSV export excludes records outside the cashflow filter');
+
+    const filteredPdfRes = await request(
+      'GET',
+      '/api/accounts/statement/pdf?accountId=ACC-DEMO-001&from=2026-08-18&to=2026-08-19&type=credits&status=completed',
+      null,
+      { Authorization: `Bearer ${token}` }
+    );
+    assert(filteredPdfRes.status === 200, 'Filtered PDF export returns 200');
+    assert(filteredPdfRes.headers['content-type'].includes('application/pdf'), 'PDF export has PDF content type');
+    assert(filteredPdfRes.body.startsWith('%PDF-'), 'PDF export contains a PDF document');
+
     // 7. Security Events Test
     const secEventsRes = await request('GET', '/api/users/security-events', null, { Authorization: `Bearer ${token}` });
     assert(secEventsRes.status === 200, 'GET /api/users/security-events returns 200');

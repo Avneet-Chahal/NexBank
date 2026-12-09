@@ -28,6 +28,7 @@ const CustomerSecurityPage = React.lazy(() => import("../pages/Security/Security
 const UnifiedFinancesPage = React.lazy(() => import("../pages/Finances/UnifiedFinancesPage"));
 const ImportManagementPage = React.lazy(() => import("../pages/Imports/ImportManagementPage"));
 const NexAIPage = React.lazy(() => import("../pages/NexAI/NexAIPage"));
+const NexShieldPage = React.lazy(() => import("../pages/NexShield/NexShieldPage"));
 
 // Phase 9 Dedicated Admin Management Portal (Lazy Loaded)
 const AdminLayout = React.lazy(() => import("../layouts/AdminLayout"));
@@ -354,6 +355,10 @@ export function AppRoutes() {
         <Route
           path="/nexai"
           element={<CustomerRouteWrapper Component={NexAIPage} activePageKey="nexai" />}
+        />
+        <Route
+          path="/nexshield"
+          element={<CustomerRouteWrapper Component={NexShieldPage} activePageKey="nexshield" />}
         />
         <Route
           path="/assistant"

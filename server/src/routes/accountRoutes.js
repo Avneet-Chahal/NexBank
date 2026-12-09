@@ -11,6 +11,7 @@ import { getAllTransactions } from "../data/transactionStore.js";
 import { Transaction } from "../models/Transaction.js";
 import { User } from "../models/User.js";
 import { Account } from "../models/Account.js";
+import { findUserByEmail } from "../data/userStore.js";
 import { AccountApplication } from "../models/AccountApplication.js";
 import { AccountClosureRequest } from "../models/AccountClosureRequest.js";
 import { Notification } from "../models/Notification.js";
@@ -18,22 +19,22 @@ import { Transfer } from "../models/Transfer.js";
 import { isDbConnected } from "../config/db.js";
 import { computeAccountBalance } from "../services/accountBalanceService.js";
 import {
+  buildStatementView,
+  createStatementCsv
+} from "../services/accountStatementService.js";
+import {
   isCreditTransaction,
   isDebitTransaction,
   isEligibleFinancialTransaction,
   isReversedTransaction
 } from "../../../shared/financialTransactionRules.js";
+import { createNotification } from "../data/notificationStore.js";
+import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const router = Router();
-
-function escapeCsvField(field) {
-  if (field === null || field === undefined) return '""';
-  const str = String(field).replace(/"/g, '""');
-  return `"${str}"`;
-}
 
 function getStatementTypeValues(type) {
   const normalizedType = String(type || "").toLowerCase();
@@ -41,6 +42,86 @@ function getStatementTypeValues(type) {
   if (normalizedType === "income" || normalizedType === "credit") return ["income", "credit"];
   if (normalizedType === "expense" || normalizedType === "debit") return ["expense", "debit"];
   return normalizedType ? [normalizedType] : [];
+}
+
+async function loadStatementLedger(user) {
+  const userId = user._id || user.id;
+  if (isDbConnected() && userId) {
+    const [accounts, transactions] = await Promise.all([
+      Account.find({ user: userId }).sort({ isPrimary: -1, createdAt: 1 }),
+      Transaction.find({ user: userId }).sort({ date: -1 })
+    ]);
+    return { accounts, transactions, source: "MongoDB Atlas" };
+  }
+
+  const demoUser = findUserByEmail(user.email);
+  if (!demoUser) {
+    const error = new Error("An authoritative statement ledger is unavailable.");
+    error.statusCode = 503;
+    throw error;
+  }
+
+  const account = {
+    _id: "ACC-DEMO-001",
+    accountNumber: demoUser.accountNumber,
+    accountType: demoUser.accountType,
+    balance: Number(demoUser.balance || 0),
+    isPrimary: true,
+    ifsc: "NXBK0001001",
+    branchName: "Development Store"
+  };
+  return {
+    accounts: [account],
+    transactions: getAllTransactions({ userId: demoUser.id, sortBy: "newest" }),
+    source: "Development Store"
+  };
+}
+
+function statementAccountPayload(account, req) {
+  if (!account) {
+    return {
+      id: "all",
+      accountNumber: "All owned accounts",
+      accountType: "Consolidated",
+      holder: req.user.name
+    };
+  }
+
+  return {
+    id: account._id,
+    accountNumber: account.maskedNumber || account.accountNumber,
+    accountType: account.accountType,
+    holder: req.user.name,
+    ifsc: account.ifsc,
+    branch: account.branchName
+  };
+}
+
+async function notifyStatementGenerated(req, format, accountId) {
+  const userId = req.user._id || req.user.id;
+  const period = `${req.query.from || "All records"} to ${req.query.to || "Today"}`;
+  const title = "Account Statement Generated";
+  const message = `Your ${format.toUpperCase()} statement for ${period} is ready.`;
+  const eventId = createNotificationEventId(
+    "statement-generated",
+    format,
+    accountId || "all",
+    req.query.from || "",
+    req.query.to || "",
+    req.query.type || "all",
+    req.query.status || "all"
+  );
+  if (isDbConnected()) {
+    await createNotificationOnce({
+      user: userId,
+      title,
+      message,
+      type: "activity",
+      eventId
+    });
+  } else {
+    createNotification({ title, message, type: "activity", eventId }, String(userId));
+  }
 }
 
 /**
@@ -169,78 +250,22 @@ router.get("/statement/sample", (req, res, next) => {
 router.get("/statement/export", requireAuth, async (req, res, next) => {
   try {
     const userId = req.user._id ? req.user._id.toString() : req.user.id;
-    const { from, to, type } = req.query;
-
-    let userTransactions = [];
-
-    if (isDbConnected() && req.user && req.user._id) {
-      const query = { user: req.user._id };
-      const statementTypes = getStatementTypeValues(type);
-      if (statementTypes.length) query.type = { $in: statementTypes };
-      if (from || to) {
-        query.date = {};
-        if (from) query.date.$gte = new Date(from);
-        if (to) query.date.$lte = new Date(to + "T23:59:59.999Z");
-      }
-      userTransactions = await Transaction.find(query).sort({ date: -1 });
-    } else {
-      userTransactions = getAllTransactions({
-        userId,
-        sortBy: "newest"
-      });
-      if (type && type !== "all") {
-        const normalizedType = type.toLowerCase();
-        userTransactions = userTransactions.filter((transaction) =>
-          normalizedType === "income"
-            ? isCreditTransaction(transaction)
-            : normalizedType === "expense"
-            ? isDebitTransaction(transaction)
-            : String(transaction.type || "").toLowerCase() === normalizedType
-        );
-      }
-
-      if (from || to) {
-        const fromTs = from ? new Date(from).getTime() : null;
-        const toTs = to ? new Date(to).setHours(23, 59, 59, 999) : null;
-        userTransactions = userTransactions.filter((tx) => {
-          const t = new Date(tx.date).getTime();
-          if (fromTs && t < fromTs) return false;
-          if (toTs && t > toTs) return false;
-          return true;
-        });
-      }
-    }
+    const { accounts, transactions } = await loadStatementLedger(req.user);
+    const view = buildStatementView({
+      accounts,
+      transactions,
+      accountId: req.query.accountId || "all",
+      from: req.query.from,
+      to: req.query.to,
+      type: req.query.type,
+      status: req.query.status,
+      includeAll: true
+    });
 
     const filename = `nexbank_statement_${userId}_${Date.now()}.csv`;
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-
-    const headerRow = [
-      "Transaction ID",
-      "Date",
-      "Description",
-      "Category",
-      "Type",
-      "Amount (INR)",
-      "Status"
-    ];
-
-    const csvLines = [headerRow.map(escapeCsvField).join(",") + "\r\n"];
-
-    for (const tx of userTransactions) {
-      const row = [
-        tx.transactionId || tx.id,
-        tx.date ? new Date(tx.date).toISOString().slice(0, 10) : "",
-        tx.title || "",
-        tx.category || "",
-        tx.type ? tx.type.toUpperCase() : "EXPENSE",
-        Number(tx.amount || 0).toFixed(2),
-        tx.status || "Completed"
-      ];
-      csvLines.push(row.map(escapeCsvField).join(",") + "\r\n");
-    }
-
-    const stream = Readable.from(csvLines);
+    const stream = Readable.from([createStatementCsv(view.filteredTransactions)]);
     pipeline(stream, res, (err) => {
       if (err) {
         if (!stream.destroyed) stream.destroy();
@@ -251,8 +276,171 @@ router.get("/statement/export", requireAuth, async (req, res, next) => {
             error: err.message
           });
         }
+      } else {
+        notifyStatementGenerated(req, "csv", req.query.accountId || "all").catch((notificationError) => {
+          console.error("[STATEMENT] CSV export notification error:", notificationError.message);
+        });
       }
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/statement", requireAuth, async (req, res, next) => {
+  try {
+    const { accounts, transactions, source } = await loadStatementLedger(req.user);
+    const view = buildStatementView({
+      accounts,
+      transactions,
+      accountId: req.query.accountId || "all",
+      from: req.query.from,
+      to: req.query.to,
+      type: req.query.type,
+      status: req.query.status,
+      page: req.query.page,
+      limit: req.query.limit,
+      includeAll: req.query.all === "true"
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        account: statementAccountPayload(view.account, req),
+        period: view.period,
+        openingBalance: view.openingBalance,
+        totalCredits: view.totalCredits,
+        totalDebits: view.totalDebits,
+        closingBalance: view.closingBalance,
+        transactionCount: view.transactionCount,
+        transactions: view.transactions
+      },
+      pagination: view.pagination,
+      source,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/statement/pdf", requireAuth, async (req, res, next) => {
+  try {
+    const { accounts, transactions } = await loadStatementLedger(req.user);
+    const view = buildStatementView({
+      accounts,
+      transactions,
+      accountId: req.query.accountId || "all",
+      from: req.query.from,
+      to: req.query.to,
+      type: req.query.type,
+      status: req.query.status,
+      includeAll: true
+    });
+    const account = view.account;
+    const accountLabel = account
+      ? `${account.maskedNumber || account.accountNumber} (${account.accountType})`
+      : "All owned accounts (consolidated)";
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="nexbank_statement_${Date.now()}.pdf"`
+    );
+
+    const doc = new PDFDocument({ margin: 40, size: "A4", bufferPages: true });
+    doc.pipe(res);
+    doc.rect(40, 40, 515, 60).fill("#0F172A");
+    doc.fillColor("#FFFFFF").fontSize(22).font("Helvetica-Bold").text("NexBank", 55, 52);
+    doc.fontSize(10).font("Helvetica").fillColor("#94A3B8")
+      .text("CORE BANKING MANAGEMENT SYSTEM [SIMULATED]", 55, 78);
+    doc.fontSize(10).font("Helvetica-Bold").fillColor("#38BDF8")
+      .text("ACCOUNT STATEMENT", 405, 64);
+
+    doc.rect(40, 115, 515, 80).fillAndStroke("#F8FAFC", "#E2E8F0");
+    doc.fillColor("#0F172A").fontSize(9).font("Helvetica-Bold");
+    doc.text(`Account Holder: ${req.user.name || "Account Holder"}`, 55, 127);
+    doc.text(`Account: ${accountLabel}`, 55, 145, { width: 240 });
+    doc.text(`Statement Period: ${req.query.from || "All Records"} to ${req.query.to || "Today"}`, 320, 127, { width: 220 });
+    doc.text(`Cashflow: ${req.query.type || "All"} · Status: ${req.query.status || "All"}`, 320, 145, { width: 220 });
+    doc.font("Helvetica").fontSize(8).fillColor("#64748B")
+      .text(`Generated: ${new Date().toLocaleDateString("en-IN")} · Records: ${view.transactionCount}`, 55, 174);
+
+    const summaryY = 210;
+    const summaryCards = [
+      { x: 40, width: 122, label: "OPENING BALANCE", value: view.openingBalance, fill: "#EFF6FF", stroke: "#BFDBFE", color: "#1E40AF" },
+      { x: 171, width: 122, label: "TOTAL CREDITS", value: view.totalCredits, fill: "#ECFDF5", stroke: "#A7F3D0", color: "#065F46" },
+      { x: 302, width: 122, label: "TOTAL DEBITS", value: view.totalDebits, fill: "#FEF2F2", stroke: "#FECACA", color: "#991B1B" },
+      { x: 433, width: 122, label: "CLOSING BALANCE", value: view.closingBalance, fill: "#F0FDF4", stroke: "#86EFAC", color: "#166534" }
+    ];
+    for (const card of summaryCards) {
+      doc.rect(card.x, summaryY, card.width, 45).fillAndStroke(card.fill, card.stroke);
+      doc.fillColor(card.color).fontSize(7).font("Helvetica-Bold").text(card.label, card.x + 7, summaryY + 8);
+      doc.fontSize(10).text(`Rs. ${Number(card.value).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, card.x + 7, summaryY + 23);
+    }
+
+    const drawTableHeader = (top) => {
+      doc.rect(40, top, 515, 20).fill("#1E293B");
+      doc.fillColor("#FFFFFF").fontSize(7).font("Helvetica-Bold");
+      doc.text("DATE", 45, top + 6, { width: 50 });
+      doc.text("REFERENCE", 98, top + 6, { width: 88 });
+      doc.text("DESCRIPTION / CATEGORY", 190, top + 6, { width: 150 });
+      doc.text("TYPE", 345, top + 6, { width: 45 });
+      doc.text("AMOUNT", 392, top + 6, { width: 78, align: "right" });
+      doc.text("STATUS", 478, top + 6, { width: 72 });
+    };
+
+    drawTableHeader(275);
+    let rowY = 299;
+    const pdfTransactions = [...view.filteredTransactions].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+    for (let index = 0; index < pdfTransactions.length; index += 1) {
+      if (rowY > 742) {
+        doc.addPage();
+        drawTableHeader(45);
+        rowY = 69;
+      }
+
+      const transaction = pdfTransactions[index];
+      if (index % 2 === 1) doc.rect(40, rowY - 3, 515, 17).fill("#F8FAFC");
+      const credit = isCreditTransaction(transaction);
+      const reversed = isReversedTransaction(transaction);
+      const dateLabel = transaction.date
+        ? new Date(transaction.date).toLocaleDateString("en-IN")
+        : "";
+      const reference = String(transaction.transactionId || transaction.id || transaction._id || "").slice(0, 15);
+      const description = `${transaction.title || ""} (${transaction.category || "General"})`.slice(0, 34);
+      const statusLabel = reversed ? "Reversed" : transaction.status || "Completed";
+
+      doc.font("Helvetica").fontSize(7).fillColor("#334155");
+      doc.text(dateLabel, 45, rowY, { width: 50 });
+      doc.font("Courier").text(reference, 98, rowY, { width: 88 });
+      doc.font("Helvetica").text(description, 190, rowY, { width: 150 });
+      doc.text(String(transaction.type || (credit ? "credit" : "debit")).toUpperCase(), 345, rowY, { width: 45 });
+      doc.fillColor(credit ? "#059669" : "#DC2626")
+        .text(`${credit ? "+" : "-"}Rs. ${Number(transaction.amount || 0).toFixed(2)}`, 392, rowY, { width: 78, align: "right" });
+      doc.fillColor(reversed ? "#B91C1C" : "#475569").text(statusLabel, 478, rowY, { width: 72 });
+      rowY += 18;
+    }
+
+    if (pdfTransactions.length === 0) {
+      doc.font("Helvetica").fontSize(9).fillColor("#64748B")
+        .text("No transactions match the selected statement filters.", 55, rowY + 10);
+    }
+
+    const pageRange = doc.bufferedPageRange();
+    for (let pageIndex = pageRange.start; pageIndex < pageRange.start + pageRange.count; pageIndex += 1) {
+      doc.switchToPage(pageIndex);
+      doc.font("Helvetica").fontSize(7).fillColor("#64748B")
+        .text("NexBank educational banking simulation", 40, 770, { width: 515, align: "center" });
+    }
+    res.once("finish", () => {
+      notifyStatementGenerated(req, "pdf", req.query.accountId || "all").catch((notificationError) => {
+        console.error("[STATEMENT] PDF export notification error:", notificationError.message);
+      });
+    });
+    doc.end();
   } catch (error) {
     next(error);
   }
@@ -1097,116 +1285,43 @@ router.patch("/:accountId/limits", requireAuth, async (req, res, next) => {
  */
 router.get("/:accountId/statement", requireAuth, async (req, res, next) => {
   try {
-    const userId = req.user._id || req.user.id;
-    const { accountId } = req.params;
-    const { from, to, type } = req.query;
+    const { accounts, transactions, source } = await loadStatementLedger(req.user);
+    const view = buildStatementView({
+      accounts,
+      transactions,
+      accountId: req.params.accountId,
+      from: req.query.from,
+      to: req.query.to,
+      type: req.query.type,
+      status: req.query.status,
+      page: req.query.page,
+      limit: req.query.limit,
+      includeAll: req.query.all === "true"
+    });
 
-    if (isDbConnected()) {
-      const account = await Account.findOne({
-        user: userId,
-        $or: [
-          { accountNumber: accountId.toUpperCase() },
-          { _id: mongoose.isValidObjectId(accountId) ? accountId : null }
-        ]
-      });
-
-      if (!account) {
-        return res.status(404).json({
-          success: false,
-          error: { message: "Account not found or access unauthorized.", statusCode: 404 }
-        });
+    if (req.query.all === "true") {
+      try {
+        await notifyStatementGenerated(req, "print", req.params.accountId);
+      } catch (notificationError) {
+        console.error("[STATEMENT] Print preparation notification error:", notificationError.message);
       }
-
-      const txQuery = { user: userId };
-      if (account.accountNumber) {
-        txQuery.$or = [
-          { accountNumber: account.accountNumber },
-          { accountNumber: { $exists: false } },
-          { accountNumber: "" }
-        ];
-      }
-
-      const statementTypes = getStatementTypeValues(type);
-      if (statementTypes.length) txQuery.type = { $in: statementTypes };
-
-      if (from || to) {
-        txQuery.date = {};
-        if (from) txQuery.date.$gte = new Date(from);
-        if (to) txQuery.date.$lte = new Date(to + "T23:59:59.999Z");
-      }
-
-      const transactions = await Transaction.find(txQuery).sort({ date: 1 });
-
-      const totalCredits = transactions
-        .filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t))
-        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-      const totalDebits = transactions
-        .filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t))
-        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-      // Compute opening balance before 'from' date
-      let openingBalance = account.balance || 0;
-      if (from) {
-        const priorQuery = {
-          user: userId,
-          date: { $lt: new Date(from) }
-        };
-        if (account.accountNumber) {
-          priorQuery.$or = [
-            { accountNumber: account.accountNumber },
-            { accountNumber: { $exists: false } },
-            { accountNumber: "" }
-          ];
-        }
-        const priorTxs = await Transaction.find(priorQuery);
-        const priorIncome = priorTxs
-          .filter((t) => isEligibleFinancialTransaction(t) && isCreditTransaction(t))
-          .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-        const priorExpense = priorTxs
-          .filter((t) => isEligibleFinancialTransaction(t) && isDebitTransaction(t))
-          .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-        openingBalance = Math.max(0, openingBalance + priorIncome - priorExpense);
-      }
-
-      const closingBalance = Math.max(0, openingBalance + totalCredits - totalDebits);
-
-      return res.status(200).json({
-        success: true,
-        data: {
-          account: {
-            id: account._id,
-            accountNumber: account.maskedNumber,
-            accountType: account.accountType,
-            holder: req.user.name,
-            ifsc: account.ifsc,
-            branch: account.branchName
-          },
-          period: {
-            from: from || "All Time",
-            to: to || new Date().toISOString().slice(0, 10)
-          },
-          openingBalance,
-          totalCredits,
-          totalDebits,
-          closingBalance,
-          transactionCount: transactions.length,
-          transactions
-        }
-      });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       data: {
-        account: { accountNumber: "•••• 7145", accountType: "Savings Account" },
-        openingBalance: 84250.75,
-        totalCredits: 0,
-        totalDebits: 0,
-        closingBalance: 84250.75,
-        transactions: []
-      }
+        account: statementAccountPayload(view.account, req),
+        period: view.period,
+        openingBalance: view.openingBalance,
+        totalCredits: view.totalCredits,
+        totalDebits: view.totalDebits,
+        closingBalance: view.closingBalance,
+        transactionCount: view.transactionCount,
+        transactions: view.transactions
+      },
+      pagination: view.pagination,
+      source,
+      timestamp: new Date().toISOString()
     });
   } catch (error) {
     next(error);

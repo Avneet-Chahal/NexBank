@@ -9,9 +9,11 @@ import {
 } from "../../services/transferService";
 import { fetchAccounts } from "../../services/accountService";
 import { formatCurrency } from "../../services/dashboardService";
+import { useNotification } from "../../context/NotificationContext";
 import "./Transfers.css";
 
 export function TransfersPage({ onNavigate, onLogout }) {
+  const { showToast: showGlobalToast } = useNotification();
   const [activeTab, setActiveTab] = useState("send"); // 'send' | 'beneficiaries' | 'history'
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [transfers, setTransfers] = useState([]);
@@ -288,7 +290,11 @@ export function TransfersPage({ onNavigate, onLogout }) {
       } catch (historyError) {
         console.error("Transfers history refresh error:", historyError);
       }
-      showToast("Transfer completed successfully! Funds dispatched.");
+      showGlobalToast({
+        type: "success",
+        title: "Fund Transfer Completed",
+        message: `${formatCurrency(Number(amount))} was transferred successfully.`
+      });
     } catch (err) {
       setOtpError(err.message || "Failed to process transfer. Please verify OTP.");
     } finally {

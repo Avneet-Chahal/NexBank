@@ -79,8 +79,8 @@ export function updateGoal(id, updates, userId) {
   if (updates.category !== undefined) goals[index].category = updates.category.trim();
   if (updates.savedAmount !== undefined) {
     goals[index].savedAmount = Math.max(0, Number(updates.savedAmount));
-    goals[index].isCompleted = goals[index].savedAmount >= goals[index].targetAmount;
   }
+  goals[index].isCompleted = goals[index].savedAmount >= goals[index].targetAmount;
 
   return goals[index];
 }

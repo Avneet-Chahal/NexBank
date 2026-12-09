@@ -5,7 +5,7 @@
  * Architecture & Data Flow:
  * - Primary Layer: Express REST API (/api/goals) backed by MongoDB Atlas.
  * - Resilience Layer: LocalStorage fallback for offline demonstration and resilience.
- * - Milestones & Alerts: 10-day milestone deadline notifications and goal celebration events.
+ * - Milestones & Alerts: deadline reminders and goal celebration events.
  */
 
 import { getAuthToken } from "./authService.js";
@@ -17,7 +17,7 @@ const LOCAL_GOALS_KEY = "nexbank_local_savings_goals";
 export const DEFAULT_SAVINGS_CURRENCY = "INR";
 
 /** Milestone window in days for automated deadline reminders */
-export const SAVINGS_REMINDER_WINDOW_DAYS = 10;
+export const SAVINGS_REMINDER_WINDOW_DAYS = 7;
 
 export function createContributionReference() {
   if (!globalThis.crypto?.randomUUID) {

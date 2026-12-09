@@ -22,7 +22,69 @@ import MonthOverMonthCard from "./components/MonthOverMonthCard";
 import { fetchGoals } from "../../services/savingsService";
 import { fetchCards } from "../../services/cardService";
 import { fetchAccounts } from "../../services/accountService";
+import { useNotification } from "../../context/NotificationContext";
 import "./Dashboard.css";
+
+function formatActivityTimestamp(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "Time unavailable";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }).format(date);
+}
+
+function ActivityIcon({ type }) {
+  const iconContent = {
+    transaction: (
+      <>
+        <path d="M7 7h11l-3-3" />
+        <path d="m18 7-3 3" />
+        <path d="M17 17H6l3 3" />
+        <path d="m6 17 3-3" />
+      </>
+    ),
+    security: (
+      <>
+        <path d="M12 3 20 6v5.5c0 4.5-3.1 7.6-8 9.5-4.9-1.9-8-5-8-9.5V6l8-3Z" />
+        <path d="m9 12 2 2 4-4" />
+      </>
+    ),
+    goal_reminder: (
+      <>
+        <circle cx="12" cy="12" r="8" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="12" cy="12" r="1" />
+      </>
+    ),
+    bill_reminder: (
+      <>
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+        <path d="M9 8h6m-6 4h6" />
+      </>
+    ),
+    budget_warning: (
+      <>
+        <path d="M4 19V5m0 14h16" />
+        <path d="m7 15 3-4 3 2 5-7" />
+      </>
+    ),
+    activity: (
+      <>
+        <path d="m5 12 4 4L19 6" />
+      </>
+    )
+  };
+
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      {Object.prototype.hasOwnProperty.call(iconContent, type) ? iconContent[type] : iconContent.activity}
+    </svg>
+  );
+}
 
 /**
  * NexBank – Customer Dashboard Component
@@ -39,6 +101,13 @@ export function DashboardPage({
   dashboardSearchQuery = "",
   onDashboardSearchChange
 }) {
+  const {
+    notifications,
+    isLoading: isNotificationsLoading,
+    notificationError,
+    openDrawer
+  } = useNotification();
+
   // State for asynchronous data loading
   const [data, setData] = useState({ transactions: [], recentActivities: [], source: "Local Demo Fallback" });
   const [isLoading, setIsLoading] = useState(true);
@@ -414,11 +483,9 @@ export function DashboardPage({
     [data.transactions, searchQuery, typeFilter, categoryFilter, startDate, endDate, sortBy]
   );
   const recentActivities = useMemo(() => {
-    const activities = Array.isArray(data.recentActivities) ? data.recentActivities : [];
-
-    return activities
+    return notifications
       .map((activity, index) => {
-        const timestamp = activity.timestamp ? new Date(activity.timestamp).getTime() : NaN;
+        const timestamp = activity.createdAt ? new Date(activity.createdAt).getTime() : NaN;
         return {
           activity,
           index,
@@ -428,11 +495,15 @@ export function DashboardPage({
       .sort((a, b) => {
         if (a.timestamp === null) return b.timestamp === null ? a.index - b.index : 1;
         if (b.timestamp === null) return -1;
-        return b.timestamp - a.timestamp || a.index - b.index;
+        const chronologicalOrder = b.timestamp - a.timestamp;
+        if (chronologicalOrder) return chronologicalOrder;
+        return String(b.activity.id || b.activity._id || "").localeCompare(
+          String(a.activity.id || a.activity._id || "")
+        ) || a.index - b.index;
       })
       .slice(0, 5)
       .map(({ activity }) => activity);
-  }, [data.recentActivities]);
+  }, [notifications]);
 
   /**
    * Helper function to return contextual icons for transaction categories
@@ -1116,6 +1187,32 @@ export function DashboardPage({
                     </div>
                   )}
                 </div>
+
+                <section className="dashboard-nexai-card" aria-labelledby="dashboard-nexai-title">
+                  <div className="dashboard-nexai-card__intro">
+                    <div className="dashboard-nexai-card__icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="24" height="24">
+                        <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12m0-14.14-2.12 2.12m-9.9 9.9-2.12 2.12" />
+                        <circle cx="12" cy="12" r="4" />
+                      </svg>
+                    </div>
+                    <div>
+                      <span className="dashboard-nexai-card__eyebrow">NEXAI · FINANCIAL INTELLIGENCE</span>
+                      <h2 id="dashboard-nexai-title">Your Financial Assistant</h2>
+                    </div>
+                  </div>
+                  <p className="dashboard-nexai-card__description">
+                    Explore your recorded spending, savings, and goals with clear financial guidance.
+                  </p>
+                  <div className="dashboard-nexai-card__suggestions" aria-label="Suggested NexAI questions">
+                    <span>Where did I spend the most this month?</span>
+                    <span>Compare my expenses across two months</span>
+                    <span>What is my savings rate?</span>
+                  </div>
+                  <button type="button" onClick={() => onNavigate && onNavigate("nexai")}>
+                    Chat with NexAI <span aria-hidden="true">→</span>
+                  </button>
+                </section>
               </div>
 
               {/* Sidebar Panels (Right) */}
@@ -1239,41 +1336,62 @@ export function DashboardPage({
                 </div>
 
                 {/* 3. Recent Activity Log */}
-                <div className="activity-card">
-                  <h3 className="activity-card__title">Recent Activity</h3>
-                  <div className="activity-list">
-                    {recentActivities.map((act) => (
-                      <div key={act.id || act._id} className="activity-item">
-                        <div className="activity-icon">
-                          <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14">
-                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                          </svg>
-                        </div>
-                        <div>
-                          <p className="activity-text">{act.text}</p>
-                          <span className="activity-time">{act.timestamp}</span>
-                        </div>
-                      </div>
-                    ))}
+                <section className="activity-card" aria-labelledby="dashboard-activity-title">
+                  <div className="activity-card__header">
+                    <div className="activity-card__heading">
+                      <span className="activity-card__heading-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M12 7v5l3 2" />
+                        </svg>
+                      </span>
+                      <h3 id="dashboard-activity-title" className="activity-card__title">Recent Activity</h3>
+                    </div>
+                    <button type="button" className="activity-card__view-all" onClick={openDrawer}>
+                      View All <span aria-hidden="true">→</span>
+                    </button>
                   </div>
-                </div>
-
-                <div className="dashboard-nexai-card">
-                  <div className="dashboard-nexai-card__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="25" height="25">
-                      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12m0-14.14-2.12 2.12m-9.9 9.9-2.12 2.12" />
-                      <circle cx="12" cy="12" r="4" />
-                    </svg>
+                  <div className="activity-list" role="list" aria-label="Recent account activities">
+                    {recentActivities.length > 0 ? recentActivities.map((act) => {
+                      const activityTitle = act.title || act.message;
+                      const activityId = act.id || act._id;
+                      return (
+                        <article
+                          key={activityId}
+                          className={`activity-item ${act.isRead ? "" : "activity-item--unread"}`}
+                          role="listitem"
+                        >
+                          <span className={`activity-item__icon activity-item__icon--${act.type || "activity"}`}>
+                            <ActivityIcon type={act.type} />
+                          </span>
+                          <div className="activity-item__content">
+                            <div className="activity-item__topline">
+                              <p className="activity-text">{activityTitle}</p>
+                              <time className="activity-time" dateTime={act.createdAt}>
+                                {formatActivityTimestamp(act.createdAt)}
+                              </time>
+                            </div>
+                            {act.title && act.message && act.message !== act.title && (
+                              <p className="activity-item__description">{act.message}</p>
+                            )}
+                          </div>
+                          <span
+                            className={`activity-item__status ${act.isRead ? "activity-item__status--read" : "activity-item__status--unread"}`}
+                            aria-label={act.isRead ? "Read activity" : "Unread activity"}
+                          />
+                        </article>
+                      );
+                    }) : isNotificationsLoading ? (
+                      <p className="activity-list__message">Loading recent activity…</p>
+                    ) : notificationError ? (
+                      <p className="activity-list__message activity-list__message--error">
+                        Recent activity is unavailable: {notificationError}
+                      </p>
+                    ) : (
+                      <p className="activity-list__message">No recent activity yet.</p>
+                    )}
                   </div>
-                  <div>
-                    <span className="dashboard-nexai-card__eyebrow">NEXAI</span>
-                    <h2>Your financial assistant</h2>
-                    <p>Get insights, track your goals and plan your next move.</p>
-                  </div>
-                  <button type="button" onClick={() => onNavigate && onNavigate("nexai")}>
-                    Chat now <span aria-hidden="true">→</span>
-                  </button>
-                </div>
+                </section>
 
               </aside>
             </div>

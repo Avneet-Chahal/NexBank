@@ -2,10 +2,10 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import RecurringPayment from "../models/RecurringPayment.js";
 import { Account } from "../models/Account.js";
-import { Notification } from "../models/Notification.js";
 import { isDbConnected } from "../config/db.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { logRecurringPayment } from "../services/recurringPaymentService.js";
+import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -156,12 +156,15 @@ router.post("/", requireAuth, async (req, res, next) => {
     const dueDate = new Date(nextDueDate);
     const daysUntilDue = Math.ceil((dueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
     if (daysUntilDue <= 3 && daysUntilDue >= 0) {
-      await Notification.create({
+      await createNotificationOnce({
         user: userId,
         title: `Upcoming Payment: ${name}`,
         message: `Your ${frequency} subscription of ₹${parsedAmount} for ${name} is due in ${daysUntilDue} day(s).`,
-        type: "bill_reminder"
-      }).catch(() => {});
+        type: "bill_reminder",
+        eventId: createNotificationEventId("recurring-payment-due", sub._id, dueDate.toISOString().slice(0, 10))
+      }).catch((error) => {
+        console.error("[RECURRING] Initial reminder notification failed:", error.message);
+      });
     }
 
     return res.status(201).json({
@@ -297,16 +300,15 @@ router.post("/:id/log-payment", requireAuth, async (req, res, next) => {
     });
     const { subscription, transaction, duplicate } = result;
 
-    if (!duplicate) {
-      await Notification.create({
-        user: userId,
-        title: `Recurring Payment Recorded: ${subscription.name}`,
-        message: `Simulated payment of ₹${transaction.amount} logged for ${subscription.name}. Next due date advanced to ${subscription.nextDueDate.toISOString().slice(0, 10)}.`,
-        type: "bill_reminder"
-      }).catch((error) => {
-        console.error("[RECURRING] Payment notification failed:", error.message);
-      });
-    }
+    await createNotificationOnce({
+      user: userId,
+      title: `Recurring Payment Recorded: ${subscription.name}`,
+      message: `Simulated payment of ₹${transaction.amount} logged for ${subscription.name}. Next due date advanced to ${subscription.nextDueDate.toISOString().slice(0, 10)}.`,
+      type: "bill_reminder",
+      eventId: createNotificationEventId("recurring-payment-recorded", transaction._id || transaction.id)
+    }).catch((error) => {
+      console.error("[RECURRING] Payment notification failed:", error.message);
+    });
 
     return res.status(200).json({
       success: true,

@@ -1,7 +1,6 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { SavingsGoal } from "../models/SavingsGoal.js";
-import { Notification } from "../models/Notification.js";
 import { Transaction } from "../models/Transaction.js";
 import { isDbConnected } from "../config/db.js";
 import { requireAuth, optionalAuth, ensureActiveAccount } from "../middleware/authMiddleware.js";
@@ -12,8 +11,9 @@ import {
   deleteGoal
 } from "../data/savingsStore.js";
 import { createNotification } from "../data/notificationStore.js";
-import { checkSavingsGoalReminders, calculateDaysRemaining } from "../services/goalReminderScheduler.js";
+import { checkSavingsGoalReminders } from "../services/goalReminderScheduler.js";
 import { contributeToSavingsGoal } from "../services/savingsContributionService.js";
+import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
 
 const router = Router();
 const DEFAULT_CUSTOMER_ID = "NX-8801";
@@ -125,12 +125,12 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
           ? ` with target date ${targetDateObj.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
           : "";
 
-        await Notification.create({
+        await createNotificationOnce({
           user: userId,
           title: `Savings Goal Created: ${name.trim()}`,
           message: `Savings goal created! Your goal '${name.trim()}' has a target of ${formattedTarget}${dateStr}. Let's start saving!`,
           type: "goal_reminder",
-          isRead: false
+          eventId: createNotificationEventId("goal-created", created._id)
         });
       } catch (notifErr) {
         // Notification creation errors must fail gracefully without failing the savings goal response
@@ -164,7 +164,8 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
         {
           title: `Savings Goal Created: ${name.trim()}`,
           message: `Savings goal created! Your goal '${name.trim()}' has a target of ${formattedTarget}. Let's start saving!`,
-          type: "goal_reminder"
+          type: "goal_reminder",
+          eventId: `goal-created:${newGoal.id || newGoal._id}`
         },
         currentUserId
       );
@@ -235,14 +236,14 @@ router.post("/:id/contribute", requireAuth, ensureActiveAccount, async (req, res
       reference
     });
 
-    if (!result.duplicate && !result.goalWasCompleted && result.goal.isCompleted) {
+    if (result.goal.isCompleted) {
       try {
-        await Notification.create({
+        await createNotificationOnce({
           user: result.goal.user,
           title: `Savings Goal Completed: ${result.goal.name}`,
           message: `Congratulations! You have achieved your savings target of ₹${result.goal.targetAmount.toLocaleString("en-IN")} for '${result.goal.name}'.`,
           type: "goal_reminder",
-          isRead: false
+          eventId: createNotificationEventId("goal-completed", result.goal._id)
         });
       } catch (err) {
         console.error("[SAVINGS] Milestone notification error:", err.message);
@@ -302,19 +303,54 @@ router.patch("/:id", requireAuth, async (req, res, next) => {
       }
 
       const allowedFields = ["name", "targetAmount", "targetDate", "category"];
+      const previousValues = {
+        name: goal.name,
+        targetAmount: goal.targetAmount,
+        targetDate: goal.targetDate?.toISOString?.() || String(goal.targetDate),
+        category: goal.category
+      };
+      const wasCompleted = goal.isCompleted;
       allowedFields.forEach((field) => {
         if (req.body[field] !== undefined) {
           goal[field] = req.body[field];
         }
       });
-      if (req.body.targetDate !== undefined) {
-        const remaining = calculateDaysRemaining(goal.targetDate);
-        if (remaining !== null && remaining > 10) {
-          goal.reminderSent10Day = false;
-        }
-      }
       goal.isCompleted = goal.savedAmount >= goal.targetAmount;
       await goal.save();
+
+      if (!wasCompleted && goal.isCompleted) {
+        try {
+          await createNotificationOnce({
+            user: userId,
+            title: `Savings Goal Completed: ${goal.name}`,
+            message: `Congratulations! You have achieved your savings target of ₹${goal.targetAmount.toLocaleString("en-IN")} for '${goal.name}'.`,
+            type: "goal_reminder",
+            eventId: createNotificationEventId("goal-completed", goal._id)
+          });
+        } catch (notificationError) {
+          console.error("[SAVINGS] Goal completion notification error:", notificationError.message);
+        }
+      }
+
+      const updatedValues = {
+        name: goal.name,
+        targetAmount: goal.targetAmount,
+        targetDate: goal.targetDate?.toISOString?.() || String(goal.targetDate),
+        category: goal.category
+      };
+      if (JSON.stringify(previousValues) !== JSON.stringify(updatedValues)) {
+        try {
+          await createNotificationOnce({
+            user: userId,
+            title: `Savings Goal Updated: ${goal.name}`,
+            message: `Your savings goal '${goal.name}' was updated.`,
+            type: "goal_reminder",
+            eventId: createNotificationEventId("goal-updated", goal._id, JSON.stringify(updatedValues))
+          });
+        } catch (notificationError) {
+          console.error("[SAVINGS] Goal update notification error:", notificationError.message);
+        }
+      }
 
       return res.status(200).json({
         success: true,
@@ -332,12 +368,48 @@ router.patch("/:id", requireAuth, async (req, res, next) => {
         error: { message: "Use a contribution to change the saved amount.", statusCode: 400 }
       });
     }
+    const previousGoal = getUserGoals(currentUserId).find((goal) => String(goal.id || goal._id) === String(id));
     const updated = updateGoal(id, editableFields, currentUserId);
     if (!updated) {
       return res.status(404).json({
         success: false,
         error: { message: `Goal '${id}' not found.`, statusCode: 404 }
       });
+    }
+
+    if (!previousGoal?.isCompleted && updated.isCompleted) {
+      try {
+        createNotification(
+          {
+            title: `Savings Goal Completed: ${updated.name}`,
+            message: `Congratulations! You have achieved your savings target of ₹${Number(updated.targetAmount).toLocaleString("en-IN")} for '${updated.name}'.`,
+            type: "goal_reminder",
+            eventId: `goal-completed:${updated.id || updated._id}`
+          },
+          currentUserId
+        );
+      } catch (notificationError) {
+        console.error("[SAVINGS] In-memory goal completion notification error:", notificationError.message);
+      }
+    }
+
+    const changedFields = ["name", "targetAmount", "targetDate", "category"].some((field) =>
+      editableFields[field] !== undefined
+    );
+    if (changedFields) {
+      try {
+        createNotification(
+          {
+            title: `Savings Goal Updated: ${updated.name}`,
+            message: `Your savings goal '${updated.name}' was updated.`,
+            type: "goal_reminder",
+            eventId: `goal-updated:${updated.id || updated._id}:${JSON.stringify(editableFields)}`
+          },
+          currentUserId
+        );
+      } catch (notificationError) {
+        console.error("[SAVINGS] In-memory goal update notification error:", notificationError.message);
+      }
     }
 
     res.status(200).json({
@@ -398,6 +470,17 @@ router.delete("/:id", requireAuth, async (req, res, next) => {
       }
 
       await SavingsGoal.findOneAndDelete(query);
+      try {
+        await createNotificationOnce({
+          user: userId,
+          title: `Savings Goal Deleted: ${goal.name}`,
+          message: `Your savings goal '${goal.name}' was deleted.`,
+          type: "goal_reminder",
+          eventId: createNotificationEventId("goal-deleted", goal._id)
+        });
+      } catch (notificationError) {
+        console.error("[SAVINGS] Goal deletion notification error:", notificationError.message);
+      }
       return res.status(200).json({
         success: true,
         message: `Goal '${id}' deleted successfully from MongoDB.`,
@@ -415,6 +498,20 @@ router.delete("/:id", requireAuth, async (req, res, next) => {
       });
     }
 
+    try {
+      createNotification(
+        {
+          title: "Savings Goal Deleted",
+          message: "Your savings goal was deleted.",
+          type: "goal_reminder",
+          eventId: `goal-deleted:${id}`
+        },
+        currentUserId
+      );
+    } catch (notificationError) {
+      console.error("[SAVINGS] In-memory goal deletion notification error:", notificationError.message);
+    }
+
     res.status(200).json({
       success: true,
       message: `Goal '${id}' deleted successfully.`,
@@ -428,7 +525,7 @@ router.delete("/:id", requireAuth, async (req, res, next) => {
 
 /**
  * @route   POST /api/goals/check-reminders
- * @desc    Manually trigger 10-day milestone goal reminder check (for tests/admin)
+ * @desc    Manually trigger savings-goal reminder evaluation (for tests/admin)
  * @access  Public / Authenticated
  */
 router.post("/check-reminders", optionalAuth, async (req, res, next) => {

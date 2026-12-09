@@ -367,49 +367,56 @@ export async function reviewAccountClosure(requestId, reviewData) {
  * @param {object} filters { from, to, type }
  */
 export async function fetchAccountStatement(accountId, filters = {}) {
-  const token = getAuthToken();
-  const query = new URLSearchParams(filters).toString();
-  if (token) {
-    try {
-      const res = await apiClient.get(`/accounts/${accountId}/statement?${query}`);
-      if (res.data?.success && res.data.data) {
-        return res.data.data;
-      }
-    } catch (err) {
-      console.warn("[ACCOUNT_SERVICE] Backend fetch statement error:", err.message);
-    }
+  const response = await apiClient.get(
+    `/accounts/${encodeURIComponent(accountId)}/statement`,
+    { params: filters }
+  );
+  if (!response.data?.success || !response.data.data) {
+    throw new Error("The statement service returned an invalid response.");
   }
-
-  return null;
+  return {
+    ...response.data.data,
+    pagination: response.data.pagination,
+    source: response.data.source
+  };
 }
 
 /**
- * Download official PDF statement for an account
+ * Download PDF statement using the selected account and statement filters.
  * @param {string} accountId
- * @param {object} filters { from, to, type }
+ * @param {object} filters { from, to, type, status }
  */
 export async function downloadPdfStatement(accountId, filters = {}) {
-  const token = getAuthToken();
-  const query = new URLSearchParams(filters).toString();
-  const endpoint = `/accounts/${accountId}/statement/pdf?${query}`;
+  return downloadStatementFile(
+    "/accounts/statement/pdf",
+    { ...filters, accountId },
+    "application/pdf",
+    `nexbank_statement_${Date.now()}.pdf`
+  );
+}
 
-  try {
-    const response = await apiClient.get(endpoint, {
-      responseType: "blob"
-    });
+export async function downloadCsvStatement(accountId, filters = {}) {
+  return downloadStatementFile(
+    "/accounts/statement/export",
+    { ...filters, accountId },
+    "text/csv;charset=utf-8",
+    `nexbank_statement_${Date.now()}.csv`
+  );
+}
 
-    const blob = new Blob([response.data], { type: "application/pdf" });
-    const downloadUrl = window.URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = downloadUrl;
-    link.download = `nexbank_statement_${Date.now()}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(downloadUrl);
-    return true;
-  } catch (err) {
-    console.error("[ACCOUNT_SERVICE] Failed to download PDF statement:", err);
-    throw err;
-  }
+async function downloadStatementFile(endpoint, params, mimeType, filename) {
+  const response = await apiClient.get(endpoint, {
+    params,
+    responseType: "blob"
+  });
+  const blob = new Blob([response.data], { type: mimeType });
+  const downloadUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(downloadUrl);
+  return true;
 }

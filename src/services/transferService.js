@@ -217,7 +217,6 @@ export async function executeTransfer(payload) {
         local.unshift(response.data.data);
         saveLocalTransfers(local);
 
-        window.dispatchEvent(new CustomEvent("nexbank_notification_updated"));
         window.dispatchEvent(new CustomEvent("nexbank_transaction_added"));
 
         return response.data;

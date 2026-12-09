@@ -8,8 +8,8 @@ import {
   getTicketById,
   createTicket
 } from "../data/ticketStore.js";
-import { Notification } from "../models/Notification.js";
 import { createNotification } from "../data/notificationStore.js";
+import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
 
 const router = Router();
 const DEFAULT_CUSTOMER_ID = "NX-8801";
@@ -89,39 +89,61 @@ router.post("/", requireAuth, async (req, res, next) => {
 
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const ticketId = `TKT-2026-${randomSuffix}`;
+    const submissionKey = String(req.get("Idempotency-Key") || "").trim();
+    if (submissionKey.length > 128) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Ticket submission reference is invalid.", statusCode: 400 }
+      });
+    }
 
     // MongoDB Atlas
     if (isDbConnected() && req.user && req.user._id) {
-      const created = await SupportTicket.create({
-        user: req.user._id,
-        ticketId,
-        category: category.trim(),
-        subject: subject.trim(),
-        description: description.trim(),
-        transactionReference: transactionReference ? transactionReference.trim() : null,
-        priority: priority || "Normal",
-        status: "Open"
-      });
+      let created = submissionKey
+        ? await SupportTicket.findOne({ user: req.user._id, submissionKey })
+        : null;
+      let alreadyExists = Boolean(created);
+      if (!created) {
+        try {
+          created = await SupportTicket.create({
+            user: req.user._id,
+            ticketId,
+            ...(submissionKey ? { submissionKey } : {}),
+            category: category.trim(),
+            subject: subject.trim(),
+            description: description.trim(),
+            transactionReference: transactionReference ? transactionReference.trim() : null,
+            priority: priority || "Normal",
+            status: "Open"
+          });
+        } catch (createError) {
+          if (createError?.code !== 11000 || !submissionKey) throw createError;
+          created = await SupportTicket.findOne({ user: req.user._id, submissionKey });
+          if (!created) throw createError;
+          alreadyExists = true;
+        }
+      }
 
-      // Create in-app notification confirming ticket submission
-      try {
-        const ticketRef = created.ticketId ? ` (ID: ${created.ticketId})` : "";
-        await Notification.create({
-          user: req.user._id,
-          title: "Support Ticket Submitted",
-          message: `Your support ticket '${created.subject}' has been submitted successfully${ticketRef}. Our team will review it.`,
-          type: "activity",
-          isRead: false
-        });
-      } catch (notifErr) {
-        // Notification failure must not falsely report ticket submission failure
-        console.error("[TICKETS] Failed to create in-app notification (handled gracefully):", notifErr.message);
+      if (created) {
+        try {
+          const ticketRef = created.ticketId ? ` (ID: ${created.ticketId})` : "";
+          await createNotificationOnce({
+            user: req.user._id,
+            title: "Support Ticket Submitted",
+            message: `Your support ticket '${created.subject}' has been submitted successfully${ticketRef}. Our team will review it.`,
+            type: "activity",
+            eventId: createNotificationEventId("support-ticket-submitted", created._id)
+          });
+        } catch (notifErr) {
+          console.error("[TICKETS] Failed to create in-app notification (handled gracefully):", notifErr.message);
+        }
       }
 
       return res.status(201).json({
         success: true,
         message: "Support ticket registered successfully.",
         data: created,
+        idempotent: alreadyExists,
         timestamp: new Date().toISOString()
       });
     }
@@ -144,7 +166,8 @@ router.post("/", requireAuth, async (req, res, next) => {
         {
           title: "Support Ticket Submitted",
           message: `Your support ticket '${newTicket.subject}' has been submitted successfully${ticketRef}. Our team will review it.`,
-          type: "activity"
+          type: "activity",
+          eventId: `support-ticket-submitted:${newTicket.id}`
         },
         currentUserId
       );

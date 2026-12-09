@@ -10,9 +10,11 @@ import {
 import { fetchCards } from "../../services/cardService";
 import { fetchAccounts } from "../../services/accountService";
 import { formatCurrency } from "../../services/dashboardService";
+import { useNotification } from "../../context/NotificationContext";
 import "./RecurringPayments.css";
 
 export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
+  const { showToast: showGlobalToast } = useNotification();
   const [data, setData] = useState({
     subscriptions: [],
     activeCount: 0,
@@ -163,7 +165,11 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
     try {
       const result = await logRecurringPayment(subscriptionId, sub.nextDueDate);
       const updated = result?.data || result;
-      showToast(`${result?.idempotent ? "Payment was already recorded" : "Payment recorded"} for ${sub.name}. Next due date: ${new Date(updated.nextDueDate).toLocaleDateString()}`);
+      showGlobalToast({
+        type: "success",
+        title: "Recurring Payment Recorded",
+        message: `${result?.idempotent ? "Payment was already recorded" : "Payment recorded"} for ${sub.name}. Next due date: ${new Date(updated.nextDueDate).toLocaleDateString()}.`
+      });
       loadSubscriptions();
       window.dispatchEvent(new Event("nexbank_transaction_updated"));
     } catch (err) {

@@ -4,9 +4,9 @@ import { requireAuth, ensureActiveAccount } from "../middleware/authMiddleware.j
 import { BillPayment } from "../models/BillPayment.js";
 import { Transaction } from "../models/Transaction.js";
 import { Account } from "../models/Account.js";
-import { Notification } from "../models/Notification.js";
 import { isDbConnected } from "../config/db.js";
 import { computeAccountBalance } from "../services/accountBalanceService.js";
+import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -359,12 +359,12 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
     }
 
     try {
-      await Notification.create({
+      await createNotificationOnce({
         user: userId,
         title: "Utility Bill Payment Successful",
         message: `₹${numericAmount.toLocaleString("en-IN")} paid towards ${billerName.trim()} (${category}) for consumer #${consumerNumber.trim()}. Reference: ${paymentRef}.`,
         type: "transaction",
-        isRead: false
+        eventId: createNotificationEventId("utility-bill-paid", paymentRef)
       });
     } catch (notifErr) {
       console.error("[BILLPAY] Notification error:", notifErr.message);

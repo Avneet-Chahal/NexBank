@@ -18,6 +18,8 @@
     "test:utilities": "node --test tests/utility-payment-account-test.mjs",
     "test:savings": "node tests/savings-contributions-test.mjs",
     "test:subscriptions": "node tests/subscription-ledger-payments-test.mjs",
+    "test:statements": "node --test tests/account-statement-service-test.mjs",
+    "test:notifications": "node --test tests/notification-service-test.mjs",
     "test:insights": "node tests/financial-insights-calculations-test.mjs",
     "test:imports": "node --test tests/statement-parser-test.mjs tests/statement-import-deduplication-test.mjs",
     "test:v2": "node tests/nexbank-v2-features-test.mjs",
