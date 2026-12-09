@@ -69,7 +69,8 @@ export async function fetchTickets() {
 /**
  * Submit a new customer support ticket
  */
-export async function createTicket(ticketData) {
+export async function createTicket(ticketData, submissionKey = `ticket-${Date.now()}-${Math.random().toString(36).slice(2)}`) {
+  let response = null;
   try {
     const token = getAuthToken();
     const headers = {
@@ -78,21 +79,21 @@ export async function createTicket(ticketData) {
     };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetch("http://localhost:5000/api/tickets", {
+    response = await fetch("http://localhost:5000/api/tickets", {
       method: "POST",
-      headers,
+      headers: { ...headers, "Idempotency-Key": submissionKey },
       body: JSON.stringify(ticketData)
     });
-
-    if (res.ok) {
-      const data = await res.json();
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("nexbank_notification_updated"));
-      }
-      return data.data;
-    }
   } catch (err) {
     console.warn("Backend offline, saving ticket to local store:", err.message);
+  }
+
+  if (response) {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.success === false) {
+      throw new Error(data.error?.message || data.message || "Failed to submit support ticket.");
+    }
+    return { ...data.data, idempotent: Boolean(data.idempotent) };
   }
 
   const local = getLocalTickets();
@@ -110,5 +111,5 @@ export async function createTicket(ticketData) {
 
   local.unshift(newTicket);
   saveLocalTickets(local);
-  return newTicket;
+  return { ...newTicket, source: "Local Storage" };
 }

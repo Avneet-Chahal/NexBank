@@ -18,6 +18,10 @@ const notificationSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
+    eventId: {
+      type: String,
+      trim: true
+    },
     type: {
       type: String,
       enum: ["activity", "budget_warning", "bill_reminder", "security", "goal_reminder", "transaction"],
@@ -39,6 +43,11 @@ const notificationSchema = new mongoose.Schema(
       }
     }
   }
+);
+
+notificationSchema.index(
+  { user: 1, eventId: 1 },
+  { unique: true, partialFilterExpression: { eventId: { $type: "string" } } }
 );
 
 export const Notification =

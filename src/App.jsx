@@ -3,6 +3,7 @@ import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { LedgerProvider } from "./context/LedgerContext";
+import UIErrorBoundary from "./components/common/UIErrorBoundary";
 import AppRoutes from "./routes/AppRoutes";
 import "./App.css";
 
@@ -23,7 +24,18 @@ export function App() {
         <NotificationProvider>
           <LedgerProvider>
             <div className="nex-app">
-              <AppRoutes />
+              <UIErrorBoundary
+                name="Application"
+                fallback={
+                  <main role="alert" style={{ maxWidth: 560, margin: "10vh auto", padding: 32, textAlign: "center" }}>
+                    <h1>We couldn't display NexBank</h1>
+                    <p>Please reload the page. The error has been logged for investigation.</p>
+                    <button type="button" onClick={() => window.location.reload()}>Reload NexBank</button>
+                  </main>
+                }
+              >
+                <AppRoutes />
+              </UIErrorBoundary>
             </div>
           </LedgerProvider>
         </NotificationProvider>

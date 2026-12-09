@@ -99,7 +99,7 @@ export function AuthProvider({ children }) {
   const value = {
     currentUser,
     token: authToken,
-    isAuthenticated: Boolean(currentUser),
+    isAuthenticated: Boolean(currentUser && authToken),
     role: currentUser?.role || "customer",
     isAdmin: currentUser?.role === "admin",
     isLoading,

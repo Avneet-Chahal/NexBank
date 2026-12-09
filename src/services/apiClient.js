@@ -42,24 +42,26 @@ apiClient.interceptors.response.use(
   },
   (error) => {
     if (error.response) {
-      // Handle 401 Unauthorized (Expired or corrupted session)
-      if (error.response.status === 401) {
-        const tokenError = error.response.data?.error?.tokenError;
-        if (tokenError === "TokenExpiredError") {
-          console.warn("[API] Authentication token expired. Clearing active session.");
-          logoutUser();
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("nexbank_session_expired"));
-          }
-        }
-      }
-      
-      // Extract standardized message
+      const tokenError = error.response.data?.error?.tokenError;
       const serverMessage =
         error.response.data?.error?.message ||
         error.response.data?.message ||
         `Request failed with status ${error.response.status}`;
+
+      const invalidSession =
+        error.response.status === 401 &&
+        Boolean(getAuthToken()) &&
+        (Boolean(tokenError) || /^Unauthorized\b/i.test(serverMessage));
+
+      if (invalidSession) {
+        console.warn("[API] Server rejected the active session. Clearing stale authentication state.");
+        logoutUser();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("nexbank_session_expired"));
+        }
+      }
       
+      // Extract standardized message
       const enhancedError = new Error(serverMessage);
       enhancedError.status = error.response.status;
       enhancedError.data = error.response.data;

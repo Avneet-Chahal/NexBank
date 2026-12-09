@@ -913,9 +913,10 @@
 }
 
 .transaction-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  gap: 16px;
   padding: 14px 18px;
   background-color: var(--navy-50);
   border: 1px solid var(--navy-200);
@@ -934,6 +935,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
 }
 
 .transaction-item__icon {
@@ -962,32 +964,54 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .transaction-item__title {
+  min-width: 0;
   font-size: 0.94rem;
   font-weight: 700;
   color: var(--navy-900);
+  overflow-wrap: anywhere;
 }
 
 .transaction-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
   font-size: 0.78rem;
   color: var(--navy-500);
-  display: flex;
   gap: 8px;
+  row-gap: 2px;
+  overflow-wrap: anywhere;
 }
 
 .transaction-item__right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  justify-self: end;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.transaction-item__amount-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 100%;
 }
 
 .transaction-item__amount {
   font-size: 0.98rem;
   font-weight: 800;
   letter-spacing: -0.01em;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .transaction-item__amount--expense {
@@ -1001,6 +1025,8 @@
 .transaction-item__date {
   font-size: 0.74rem;
   color: var(--navy-400);
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* Empty Search Results */
@@ -1141,39 +1167,188 @@
 .activity-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
+  margin-top: 6px;
+}
+
+.activity-card__header,
+.activity-card__heading {
+  display: flex;
+  align-items: center;
+}
+
+.activity-card__header {
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.activity-card__header .activity-card__title {
+  margin-bottom: 0;
+}
+
+.activity-card__heading {
+  min-width: 0;
+  gap: 9px;
+}
+
+.activity-card__heading-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--primary-100);
+  border-radius: 50%;
+  background: var(--primary-50);
+  color: var(--primary-600);
+}
+
+.activity-card__heading-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.activity-card__view-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 5px 0 5px 8px;
+  background: transparent;
+  color: var(--primary-600);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.activity-card__view-all:hover {
+  color: var(--primary-700);
+}
+
+.activity-card__view-all:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--primary-500);
+  outline-offset: 3px;
 }
 
 .activity-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  font-size: 0.84rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 7px;
+  align-items: start;
+  gap: 0 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--navy-100);
 }
 
-.activity-icon {
-  width: 22px;
-  height: 22px;
+.activity-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.activity-item:not(:last-child)::after {
+  position: absolute;
+  top: 39px;
+  bottom: -10px;
+  left: 14px;
+  width: 1px;
+  background: #dce7f7;
+  content: "";
+}
+
+.activity-item__icon {
+  z-index: 1;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
   border-radius: 50%;
-  background: #ECFDF5;
-  color: #10B981;
+  background: #e8f1ff;
+  color: #2563eb;
+}
+
+.activity-item__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.activity-item__icon--security {
+  background: #efeaff;
+  color: #7048d8;
+}
+
+.activity-item__icon--goal_reminder,
+.activity-item__icon--transaction {
+  background: #e5f8f2;
+  color: #0c9b78;
+}
+
+.activity-item__icon--bill_reminder,
+.activity-item__icon--budget_warning {
+  background: #fff2df;
+  color: #d9840a;
+}
+
+.activity-item__content {
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.activity-item__topline {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-top: 1px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .activity-text {
-  color: var(--navy-800);
-  font-weight: 500;
-  line-height: 1.35;
+  min-width: 0;
+  color: var(--text-strong);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.activity-item__description {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 0.71rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .activity-time {
-  font-size: 0.74rem;
+  flex: 0 0 auto;
   color: var(--navy-400);
-  margin-top: 2px;
+  font-size: 0.65rem;
+  line-height: 1.4;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.activity-item__status {
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: #cbd5e1;
+}
+
+.activity-item__status--unread {
+  background: var(--primary-500);
+  box-shadow: 0 0 0 3px var(--primary-50);
+}
+
+.activity-list__message {
+  padding: 14px 0 4px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.activity-list__message--error {
+  color: var(--error-600);
 }
 
 /* ==========================================================================
@@ -1426,9 +1601,10 @@
   }
 
   .transaction-item__title {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -1523,8 +1699,9 @@
 .transaction-item__actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 0;
 }
 
 .tx-action-btn {
@@ -2047,7 +2224,7 @@
   }
 
   .transaction-item__right {
-    max-width: 42%;
+    max-width: 100%;
   }
 
   .transaction-item__amount {
@@ -2639,51 +2816,137 @@
 }
 
 .dashboard-nexai-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "intro action"
+    "description action"
+    "suggestions action";
+  align-content: center;
+  align-items: center;
+  column-gap: 28px;
+  row-gap: 14px;
+  min-width: 0;
+  min-height: 238px;
+  overflow: hidden;
+  padding: 26px;
+  border: 1px solid rgba(147, 197, 253, 0.2);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(59, 130, 246, 0.18), transparent 42%),
+    linear-gradient(125deg, #101f35 0%, #172d4b 58%, #1d3b63 100%);
+  color: #FFFFFF;
+  box-shadow: 0 12px 26px rgba(15, 35, 62, 0.13);
+}
+
+.dashboard-nexai-card::after {
+  position: absolute;
+  z-index: -1;
+  right: 15%;
+  bottom: -96px;
+  width: 220px;
+  height: 220px;
+  border: 1px solid rgba(191, 219, 254, 0.1);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.dashboard-nexai-card__intro {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 14px;
-  padding: 22px;
-  border: 1px solid #223C61;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(120deg, #142B49 0%, #1E3A5F 100%);
-  color: #FFFFFF;
+  grid-area: intro;
 }
 
 .dashboard-nexai-card__icon {
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 12px;
-  background: rgba(147, 197, 253, 0.14);
+  border: 1px solid rgba(191, 219, 254, 0.18);
+  border-radius: 14px;
+  background: rgba(147, 197, 253, 0.12);
   color: #BFDBFE;
 }
 
 .dashboard-nexai-card__eyebrow {
-  margin-bottom: 3px;
+  display: block;
+  margin-bottom: 5px;
   color: #93C5FD;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
 }
 
 .dashboard-nexai-card h2 {
+  margin: 0;
   color: #FFFFFF;
-  font-size: 1rem;
+  font-size: clamp(1.15rem, 1.7vw, 1.45rem);
+  letter-spacing: -0.025em;
 }
 
-.dashboard-nexai-card p {
-  margin-top: 4px;
+.dashboard-nexai-card__description {
+  max-width: 620px;
+  margin: 0;
+  grid-area: description;
   color: #D3DFEF;
-  font-size: 0.8rem;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.dashboard-nexai-card__suggestions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-area: suggestions;
+}
+
+.dashboard-nexai-card__suggestions span {
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid rgba(191, 219, 254, 0.16);
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.055);
+  color: #DCEBFF;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-nexai-card > button {
-  min-height: 34px;
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  grid-area: action;
   flex: 0 0 auto;
-  margin-left: auto;
-  padding: 7px 12px;
+  padding: 10px 16px;
   border-radius: var(--radius-full);
   background: #FFFFFF;
+  color: #17365D;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px rgba(4, 17, 34, 0.2);
+  transition: transform var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.dashboard-nexai-card > button:hover {
+  transform: translateY(-1px);
+  background: #EFF6FF;
+  box-shadow: 0 8px 18px rgba(4, 17, 34, 0.25);
+}
+
+.dashboard-nexai-card > button:focus-visible {
+  outline: 3px solid #93C5FD;
+  outline-offset: 3px;
 }
 
 .mom-card {
@@ -2766,14 +3029,7 @@
     padding: 10px;
   }
 
-  .dashboard-nexai-card {
-    flex-wrap: wrap;
-    padding: 18px;
-  }
-
-  .dashboard-nexai-card > button {
-    margin-left: 56px;
-  }
+  .dashboard-nexai-card { padding: 22px; }
 }
 
 @media (max-width: 480px) {
@@ -2806,11 +3062,19 @@
   }
 
   .dashboard-nexai-card {
-    align-items: flex-start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "intro"
+      "description"
+      "suggestions"
+      "action";
+    gap: 14px;
+    min-height: 0;
+    padding: 20px;
   }
 
   .dashboard-nexai-card > button {
-    margin-left: 0;
+    width: 100%;
   }
 
   .dashboard-goal-item__top {

@@ -9,11 +9,13 @@ import {
   deleteGoal
 } from "../../services/savingsService";
 import { formatCurrency } from "../../services/dashboardService";
+import { useNotification } from "../../context/NotificationContext";
 import "./SavingsGoals.css";
 
 const GOAL_CATEGORIES = ["Emergency", "Gadgets", "Education", "Travel", "Home", "Vehicle", "General"];
 
 export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
+  const { showToast } = useNotification();
   const [goals, setGoals] = useState([]);
   const [dataSource, setDataSource] = useState("Loading...");
   const [isLoading, setIsLoading] = useState(true);
@@ -112,12 +114,25 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
 
     try {
       if (editingGoal) {
-        await updateGoal(editingGoal.id || editingGoal._id, {
+        const updatedGoal = await updateGoal(editingGoal.id || editingGoal._id, {
           name: goalForm.name,
           targetAmount: target,
           targetDate: goalForm.targetDate,
           category: goalForm.category
         });
+        if (!editingGoal.isCompleted && updatedGoal?.isCompleted) {
+          showToast({
+            type: "success",
+            title: "Savings Goal Completed",
+            message: `${updatedGoal.name} reached its savings target.`
+          });
+        } else {
+          showToast({
+            type: "success",
+            title: "Savings Goal Updated",
+            message: `${goalForm.name.trim()} was updated successfully.`
+          });
+        }
       } else {
         await createGoal({
           name: goalForm.name,
@@ -125,8 +140,11 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
           targetDate: goalForm.targetDate,
           category: goalForm.category
         });
-        // Dispatch immediate notification update across TopNavbar and NotificationDrawer
-        window.dispatchEvent(new CustomEvent("nexbank_notification_updated"));
+        showToast({
+          type: "success",
+          title: "Savings Goal Created",
+          message: `${goalForm.name.trim()} is set for ${new Date(`${goalForm.targetDate}T00:00:00`).toLocaleDateString()}.`
+        });
       }
       setIsGoalModalOpen(false);
       loadGoals();
@@ -156,12 +174,24 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
 
     setIsContributing(true);
     try {
-      await contributeToGoal(
+      const updatedGoal = await contributeToGoal(
         contributeTargetGoal.id || contributeTargetGoal._id,
         amt,
         contributionReference
       );
-      window.dispatchEvent(new CustomEvent("nexbank_notification_updated"));
+      if (!contributeTargetGoal.isCompleted && updatedGoal?.isCompleted) {
+        showToast({
+          type: "success",
+          title: "Savings Goal Completed",
+          message: `Congratulations — ${updatedGoal.name} reached its savings target.`
+        });
+      } else {
+        showToast({
+          type: "success",
+          title: "Savings Contribution Added",
+          message: `${formatCurrency(amt)} was added to ${contributeTargetGoal.name}.`
+        });
+      }
       window.dispatchEvent(new CustomEvent("nexbank_transaction_updated"));
       window.dispatchEvent(new CustomEvent("nexbank_goal_updated"));
       setIsContributeModalOpen(false);
@@ -177,7 +207,13 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
   const handleDeleteGoal = async (id) => {
     if (window.confirm("Are you sure you want to delete this savings goal?")) {
       try {
+        const deletedGoal = goals.find((goal) => String(goal.id || goal._id) === String(id));
         await deleteGoal(id);
+        showToast({
+          type: "success",
+          title: "Savings Goal Deleted",
+          message: deletedGoal ? `${deletedGoal.name} was deleted.` : "The savings goal was deleted."
+        });
         loadGoals();
       } catch (err) {
         alert("Failed to delete goal: " + err.message);

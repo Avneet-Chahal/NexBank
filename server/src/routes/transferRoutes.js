@@ -4,10 +4,10 @@ import { requireAuth, ensureActiveAccount } from "../middleware/authMiddleware.j
 import { Transfer } from "../models/Transfer.js";
 import { Transaction } from "../models/Transaction.js";
 import { User } from "../models/User.js";
-import { Notification } from "../models/Notification.js";
 import { Account } from "../models/Account.js";
 import { isDbConnected } from "../config/db.js";
 import { computeAccountBalance } from "../services/accountBalanceService.js";
+import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -580,6 +580,18 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
       }
 
       if (duplicateTransfer) {
+        try {
+          const maskedDest = `•••• ${String(duplicateTransfer.destinationAccount || cleanDestAcc).slice(-4)}`;
+          await createNotificationOnce({
+            user: senderId,
+            title: "Fund Transfer Successful",
+            message: `₹${Number(duplicateTransfer.amount || numericAmount).toLocaleString("en-IN")} transferred successfully to ${duplicateTransfer.recipientName || recipientName.trim()} (${maskedDest}). Reference: ${duplicateTransfer.transferId}.`,
+            type: "transaction",
+            eventId: createNotificationEventId("transfer-sent", duplicateTransfer.transferId)
+          });
+        } catch (notificationError) {
+          console.error("[TRANSFER] Retry notification error:", notificationError.message);
+        }
         return res.status(200).json({
           success: true,
           message: "Transfer already completed (Idempotent response).",
@@ -591,12 +603,12 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
 
       if (recipientUser) {
         try {
-          await Notification.create({
+          await createNotificationOnce({
             user: recipientUser._id,
             title: "Money Received via Fund Transfer",
             message: `₹${numericAmount.toLocaleString("en-IN")} received from ${req.user.name}. Reference: ${transferRef}.`,
             type: "transaction",
-            isRead: false
+            eventId: createNotificationEventId("transfer-received", transferRef)
           });
         } catch (notifErr) {
           console.error("[TRANSFER] Recipient notification error:", notifErr.message);
@@ -605,12 +617,12 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
 
       try {
         const maskedDest = `•••• ${cleanDestAcc.slice(-4)}`;
-        await Notification.create({
+        await createNotificationOnce({
           user: senderId,
           title: "Fund Transfer Successful",
           message: `₹${numericAmount.toLocaleString("en-IN")} transferred successfully to ${recipientName.trim()} (${maskedDest}). Reference: ${transferRef}.`,
           type: "transaction",
-          isRead: false
+          eventId: createNotificationEventId("transfer-sent", transferRef)
         });
       } catch (notifErr) {
         console.error("[TRANSFER] Sender notification error:", notifErr.message);

@@ -1,176 +1,63 @@
 import { getAuthToken } from "./authService.js";
+import apiClient from "./apiClient.js";
 import { getStorageItem, setStorageItem } from "../utils/storage.js";
 
 const NOTIF_PREFS_KEY = "nexbank_notification_preferences";
-const LOCAL_NOTIFS_KEY = "nexbank_local_notifications";
 
-const INITIAL_DEMO_NOTIFS = [
-  {
-    id: "NOTIF-1",
-    title: "Monthly Salary Credited",
-    message: "Your monthly compensation of ₹52,000 has been cleared and credited to your primary account.",
-    type: "activity",
-    isRead: false,
-    createdAt: "2026-08-18T09:05:00.000Z"
-  },
-  {
-    id: "NOTIF-2",
-    title: "Budget Threshold Warning",
-    message: "Shopping category spending has reached 82% of your monthly ₹5,000 allowance.",
-    type: "budget_warning",
-    isRead: false,
-    createdAt: "2026-08-19T10:15:00.000Z"
-  },
-  {
-    id: "NOTIF-3",
-    title: "Upcoming Bill Reminder",
-    message: "Fiber Internet bill of ₹999 is scheduled for auto-clearance in 3 days.",
-    type: "bill_reminder",
-    isRead: true,
-    createdAt: "2026-08-15T12:00:00.000Z"
-  },
-  {
-    id: "NOTIF-4",
-    title: "NexShield Security Session Verified",
-    message: "A new secure sign-in was verified from Chrome browser on Windows (Current session).",
-    type: "security",
-    isRead: true,
-    createdAt: "2026-08-14T08:20:00.000Z"
-  }
-];
-
-function getLocalNotifications() {
-  const saved = getStorageItem(LOCAL_NOTIFS_KEY);
-  if (saved && Array.isArray(saved) && saved.length > 0) {
-    return saved;
-  }
-  setStorageItem(LOCAL_NOTIFS_KEY, INITIAL_DEMO_NOTIFS);
-  return INITIAL_DEMO_NOTIFS;
-}
-
-function saveLocalNotifications(list) {
-  setStorageItem(LOCAL_NOTIFS_KEY, list);
-}
-
-/**
- * Fetch notifications from backend or local fallback
- */
-export async function fetchNotifications() {
+async function requestNotifications(path = "", options = {}) {
   const token = getAuthToken();
+  if (!token) throw new Error("Sign in to access your notifications.");
 
-  if (token) {
-    try {
-      const headers = {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`
-      };
-
-      const res = await fetch("http://localhost:5000/api/notifications", { headers });
-      if (res.ok) {
-        const data = await res.json();
-        return {
-          notifications: data.data || [],
-          unreadCount: data.unreadCount || 0,
-          source: data.source || "MongoDB Atlas"
-        };
-      }
-    } catch (err) {
-      console.warn("Backend notifications unreachable, using local fallback:", err.message);
+  const response = await apiClient.request({
+    url: `/notifications${path}`,
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      Authorization: `Bearer ${token}`
     }
+  });
+  const result = response.data;
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    throw new Error("The notification service returned an invalid response.");
   }
+  if (result.success === false) {
+    throw new Error(result.error?.message || result.message || "Notification request failed.");
+  }
+  return result;
+}
 
-  const local = getLocalNotifications();
-  const unreadCount = local.filter((n) => !n.isRead).length;
+export async function fetchNotifications({ before, limit = 20 } = {}) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (before) params.set("before", before);
+  const result = await requestNotifications(`?${params.toString()}`);
+  if (!Array.isArray(result.data)) {
+    throw new Error("The notification service returned an invalid notification list.");
+  }
   return {
-    notifications: local,
-    unreadCount,
-    source: "Resilient Demo Storage (Offline)"
+    notifications: result.data,
+    unreadCount: Number(result.unreadCount) || 0,
+    count: Number(result.count) || 0,
+    hasMore: Boolean(result.hasMore),
+    nextCursor: result.nextCursor || null,
+    source: result.source || "Authenticated notification service"
   };
 }
 
-/**
- * Mark a single notification as read
- */
 export async function markNotificationRead(id) {
-  const token = getAuthToken();
-
-  if (token) {
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const res = await fetch(`http://localhost:5000/api/notifications/${id}/read`, {
-        method: "PATCH",
-        headers
-      });
-      if (res.ok) return true;
-    } catch (err) {
-      console.warn("Backend offline, updating local notifs:", err.message);
-    }
-  }
-
-  const local = getLocalNotifications();
-  const item = local.find((n) => n.id === id || n._id === id);
-  if (item) {
-    item.isRead = true;
-    saveLocalNotifications(local);
-  }
+  await requestNotifications(`/${encodeURIComponent(id)}/read`, { method: "PATCH" });
   return true;
 }
 
-/**
- * Mark all notifications as read
- */
 export async function markAllNotificationsRead() {
-  const token = getAuthToken();
-
-  if (token) {
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const res = await fetch("http://localhost:5000/api/notifications/mark-all-read", {
-        method: "PATCH",
-        headers
-      });
-      if (res.ok) return true;
-    } catch (err) {
-      console.warn("Backend offline, updating local notifs:", err.message);
-    }
-  }
-
-  const local = getLocalNotifications();
-  local.forEach((n) => {
-    n.isRead = true;
-  });
-  saveLocalNotifications(local);
+  await requestNotifications("/mark-all-read", { method: "PATCH" });
   return true;
 }
 
-/**
- * Dismiss a notification
- */
 export async function dismissNotification(id) {
-  const token = getAuthToken();
-
-  if (token) {
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const res = await fetch(`http://localhost:5000/api/notifications/${id}`, {
-        method: "DELETE",
-        headers
-      });
-      if (res.ok) return true;
-    } catch (err) {
-      console.warn("Backend offline, dismissing local notif:", err.message);
-    }
-  }
-
-  const local = getLocalNotifications();
-  const filtered = local.filter((n) => n.id !== id && n._id !== id);
-  saveLocalNotifications(filtered);
+  await requestNotifications(`/${encodeURIComponent(id)}`, { method: "DELETE" });
   return true;
 }
 
-/**
- * Notification preferences (Budget warnings, Upcoming bill reminders, Security notices)
- */
 export function getNotificationPreferences() {
   const defaults = {
     budgetAlerts: true,

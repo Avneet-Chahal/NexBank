@@ -134,7 +134,6 @@ export async function payUtilityBill(payload) {
         local.unshift(response.data.data);
         saveLocalBills(local);
 
-        window.dispatchEvent(new CustomEvent("nexbank_notification_updated"));
         window.dispatchEvent(new CustomEvent("nexbank_transaction_added"));
 
         return response.data;

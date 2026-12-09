@@ -7,6 +7,14 @@ import {
 } from "../../services/reportService";
 import { formatCurrency } from "../../services/dashboardService";
 import { getFinancialTransactionTypeLabel } from "../../../shared/financialTransactionRules.js";
+import {
+  filterReportLedgerTransactions,
+  getReportLedgerCategory,
+  getReportLedgerPaymentMethod,
+  getReportLedgerType,
+  paginateReportLedgerTransactions,
+  REPORT_LEDGER_PAGE_SIZE
+} from "./reportLedgerFilters.js";
 import "./FinancialReports.css";
 
 const MONTH_NAMES = [
@@ -23,6 +31,13 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
+  const [ledgerDateFilter, setLedgerDateFilter] = useState("all");
+  const [ledgerFromDate, setLedgerFromDate] = useState("");
+  const [ledgerToDate, setLedgerToDate] = useState("");
+  const [ledgerCategory, setLedgerCategory] = useState("all");
+  const [ledgerType, setLedgerType] = useState("all");
+  const [ledgerPaymentMethod, setLedgerPaymentMethod] = useState("all");
+  const [ledgerPage, setLedgerPage] = useState(1);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -30,6 +45,7 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
   };
 
   useEffect(() => {
+    setLedgerPage(1);
     loadReport();
   }, [period, year, month, user]);
 
@@ -73,6 +89,49 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
   const categories = report?.categoryBreakdown || [];
   const budgets = report?.budgetPerformance || [];
   const transactions = report?.transactions || [];
+  const ledgerCategories = [...new Set(transactions.map(getReportLedgerCategory))]
+    .sort((left, right) => left.localeCompare(right));
+  const ledgerPaymentMethods = [...new Set(transactions.map(getReportLedgerPaymentMethod))]
+    .sort((left, right) => left.localeCompare(right));
+  const filteredTransactions = filterReportLedgerTransactions(transactions, {
+    dateFilter: ledgerDateFilter,
+    fromDate: ledgerFromDate,
+    toDate: ledgerToDate,
+    category: ledgerCategory,
+    transactionType: ledgerType,
+    paymentMethod: ledgerPaymentMethod
+  });
+  const {
+    pageCount: ledgerPageCount,
+    currentPage: currentLedgerPage,
+    records: pageTransactions
+  } = paginateReportLedgerTransactions(filteredTransactions, ledgerPage);
+  const firstLedgerRecord = filteredTransactions.length
+    ? (currentLedgerPage - 1) * REPORT_LEDGER_PAGE_SIZE + 1
+    : 0;
+  const lastLedgerRecord = Math.min(currentLedgerPage * REPORT_LEDGER_PAGE_SIZE, filteredTransactions.length);
+  const customDateError = ledgerDateFilter === "custom"
+    ? !ledgerFromDate || !ledgerToDate
+      ? "Select both dates to apply the custom range."
+      : ledgerFromDate > ledgerToDate
+        ? "From date must be on or before the To date."
+        : ""
+    : "";
+  const hasLedgerFilters = ledgerDateFilter !== "all" ||
+    ledgerCategory !== "all" ||
+    ledgerType !== "all" ||
+    ledgerPaymentMethod !== "all" ||
+    Boolean(ledgerFromDate || ledgerToDate);
+
+  const clearLedgerFilters = () => {
+    setLedgerDateFilter("all");
+    setLedgerFromDate("");
+    setLedgerToDate("");
+    setLedgerCategory("all");
+    setLedgerType("all");
+    setLedgerPaymentMethod("all");
+    setLedgerPage(1);
+  };
 
   return (
     <div className="reports-layout">
@@ -317,49 +376,213 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
             <div className="reports-section-card">
               <div className="card-header-bar">
                 <h3 className="section-card-title">Authoritative Period Transaction Ledger</h3>
-                <span className="section-card-count">{transactions.length} Records</span>
+                <span className="section-card-count">
+                  Showing {filteredTransactions.length} of {transactions.length} Records
+                </span>
               </div>
 
-              {transactions.length === 0 ? (
-                <p className="reports-empty-text">No transactions found matching the selected period.</p>
-              ) : (
-                <div className="reports-table-wrapper">
-                  <table className="reports-data-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Transaction ID</th>
-                        <th>Description</th>
-                        <th>Category</th>
-                        <th>Type</th>
-                        <th>Payment Method</th>
-                        <th style={{ textAlign: "right" }}>Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {transactions.map((tx) => {
-                        const isIncome = ["income", "credit"].includes((tx.type || "").toLowerCase());
-                        return (
-                          <tr key={tx._id || tx.id}>
-                            <td>{new Date(tx.date || tx.createdAt).toLocaleDateString()}</td>
-                            <td className="font-mono text-muted">{tx.transactionId || tx._id}</td>
-                            <td><strong>{tx.title}</strong></td>
-                            <td>{tx.category}</td>
-                            <td>
-                              <span className={`type-tag type-tag--${isIncome ? "income" : "expense"}`}>
-                                {getFinancialTransactionTypeLabel(tx)}
-                              </span>
-                            </td>
-                            <td>{tx.paymentMethod || "Debit Card"}</td>
-                            <td style={{ textAlign: "right" }} className={isIncome ? "amount-col-pos" : "amount-col-neg"}>
-                              {isIncome ? "+" : "-"}{formatCurrency(tx.amount)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+              <div className="ledger-filter-panel">
+                <div className="ledger-date-presets" role="group" aria-label="Filter ledger by date">
+                  {[
+                    { id: "all", label: "All Records" },
+                    { id: "thisMonth", label: "This Month" },
+                    { id: "last30Days", label: "Last 30 Days" },
+                    { id: "last90Days", label: "Last 90 Days" },
+                    { id: "custom", label: "Custom Date Range" }
+                  ].map((filter) => (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      className={`ledger-date-btn ${ledgerDateFilter === filter.id ? "ledger-date-btn--active" : ""}`}
+                      aria-pressed={ledgerDateFilter === filter.id}
+                      onClick={() => {
+                        setLedgerDateFilter(filter.id);
+                        if (filter.id !== "custom") {
+                          setLedgerFromDate("");
+                          setLedgerToDate("");
+                        }
+                        setLedgerPage(1);
+                      }}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
                 </div>
+
+                {ledgerDateFilter === "custom" && (
+                  <div className="ledger-custom-date-fields">
+                    <label className="ledger-filter-field">
+                      <span>From Date</span>
+                      <input
+                        type="date"
+                        value={ledgerFromDate}
+                        max={ledgerToDate || undefined}
+                        onChange={(event) => {
+                          setLedgerFromDate(event.target.value);
+                          setLedgerPage(1);
+                        }}
+                      />
+                    </label>
+                    <label className="ledger-filter-field">
+                      <span>To Date</span>
+                      <input
+                        type="date"
+                        value={ledgerToDate}
+                        min={ledgerFromDate || undefined}
+                        onChange={(event) => {
+                          setLedgerToDate(event.target.value);
+                          setLedgerPage(1);
+                        }}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                <div className="ledger-select-filters">
+                  <label className="ledger-filter-field">
+                    <span>Category</span>
+                    <select
+                      value={ledgerCategory}
+                      onChange={(event) => {
+                        setLedgerCategory(event.target.value);
+                        setLedgerPage(1);
+                      }}
+                    >
+                      <option value="all">All Categories</option>
+                      {ledgerCategories.map((category) => (
+                        <option key={category} value={category}>{category}</option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="ledger-filter-field">
+                    <span>Transaction Type</span>
+                    <select
+                      value={ledgerType}
+                      onChange={(event) => {
+                        setLedgerType(event.target.value);
+                        setLedgerPage(1);
+                      }}
+                    >
+                      <option value="all">All Types</option>
+                      <option value="income">Income/Credit</option>
+                      <option value="expense">Expense/Debit</option>
+                      <option value="transfer">Transfers</option>
+                      <option value="savings">Savings Goal Allocations</option>
+                    </select>
+                  </label>
+
+                  <label className="ledger-filter-field">
+                    <span>Payment Method</span>
+                    <select
+                      value={ledgerPaymentMethod}
+                      onChange={(event) => {
+                        setLedgerPaymentMethod(event.target.value);
+                        setLedgerPage(1);
+                      }}
+                    >
+                      <option value="all">All Payment Methods</option>
+                      {ledgerPaymentMethods.map((method) => (
+                        <option key={method} value={method}>{method}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="ledger-filter-footer">
+                  <p className="ledger-filter-note">
+                    Filters apply to ledger rows. Report totals and exports remain based on the selected report period.
+                  </p>
+                  <button
+                    type="button"
+                    className="ledger-clear-filters-btn"
+                    disabled={!hasLedgerFilters}
+                    onClick={clearLedgerFilters}
+                  >
+                    Clear Filters
+                  </button>
+                </div>
+                {customDateError && (
+                  <p className="ledger-filter-error" role="status">{customDateError}</p>
+                )}
+              </div>
+
+              {filteredTransactions.length === 0 ? (
+                <p className="reports-empty-text">
+                  {customDateError
+                    ? "Complete a valid custom date range to view ledger records."
+                    : transactions.length === 0
+                      ? "No transactions found matching the selected report period."
+                      : "No ledger records match the selected filters."}
+                </p>
+              ) : (
+                <>
+                  <div className="reports-table-wrapper">
+                    <table className="reports-data-table">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Transaction ID</th>
+                          <th>Description</th>
+                          <th>Category</th>
+                          <th>Type</th>
+                          <th>Payment Method</th>
+                          <th style={{ textAlign: "right" }}>Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pageTransactions.map((tx) => {
+                          const ledgerType = getReportLedgerType(tx);
+                          const isIncome = ["income", "credit"].includes((tx.type || "").toLowerCase());
+                          return (
+                            <tr key={tx._id || tx.id}>
+                              <td>{new Date(tx.date || tx.createdAt).toLocaleDateString()}</td>
+                              <td className="font-mono text-muted">{tx.transactionId || tx._id}</td>
+                              <td><strong>{tx.title}</strong></td>
+                              <td>{getReportLedgerCategory(tx)}</td>
+                              <td>
+                                <span className={`type-tag type-tag--${ledgerType}`}>
+                                  {getFinancialTransactionTypeLabel(tx)}
+                                </span>
+                              </td>
+                              <td>{getReportLedgerPaymentMethod(tx)}</td>
+                              <td style={{ textAlign: "right" }} className={isIncome ? "amount-col-pos" : "amount-col-neg"}>
+                                {isIncome ? "+" : "-"}{formatCurrency(tx.amount)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="ledger-pagination">
+                    <span>
+                      Showing {firstLedgerRecord}–{lastLedgerRecord} of {filteredTransactions.length} records
+                    </span>
+                    <div className="ledger-pagination-controls">
+                      <button
+                        type="button"
+                        className="ledger-page-btn"
+                        disabled={currentLedgerPage <= 1}
+                        onClick={() => setLedgerPage((page) => Math.max(1, page - 1))}
+                      >
+                        Previous
+                      </button>
+                      <span className="ledger-page-indicator">
+                        Page {currentLedgerPage} of {ledgerPageCount}
+                      </span>
+                      <button
+                        type="button"
+                        className="ledger-page-btn"
+                        disabled={currentLedgerPage >= ledgerPageCount}
+                        onClick={() => setLedgerPage((page) => Math.min(ledgerPageCount, page + 1))}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
           </div>

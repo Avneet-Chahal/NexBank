@@ -14,6 +14,10 @@ const supportTicketSchema = new mongoose.Schema(
       unique: true,
       index: true
     },
+    submissionKey: {
+      type: String,
+      trim: true
+    },
     category: {
       type: String,
       required: [true, "Issue category is required"],
@@ -75,6 +79,11 @@ const supportTicketSchema = new mongoose.Schema(
   {
     timestamps: true
   }
+);
+
+supportTicketSchema.index(
+  { user: 1, submissionKey: 1 },
+  { unique: true, partialFilterExpression: { submissionKey: { $type: "string" } } }
 );
 
 export const SupportTicket =

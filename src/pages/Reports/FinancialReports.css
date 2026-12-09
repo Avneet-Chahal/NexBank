@@ -296,6 +296,7 @@
   color: var(--navy-700);
   padding: 2px 8px;
   border-radius: 10px;
+  white-space: nowrap;
 }
 .reports-empty-text {
   font-size: 0.85rem;
@@ -325,6 +326,149 @@
   padding: 12px 14px;
   border-bottom: 1px solid var(--navy-100);
   color: var(--navy-800);
+}
+.ledger-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid var(--navy-200);
+  border-radius: var(--radius-md);
+  background: var(--navy-50);
+}
+.ledger-date-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ledger-date-btn {
+  padding: 7px 11px;
+  border: 1px solid var(--navy-300);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--navy-700);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ledger-date-btn:hover,
+.ledger-date-btn--active {
+  border-color: var(--primary-600);
+  background: #eff6ff;
+  color: var(--primary-600);
+}
+.ledger-select-filters,
+.ledger-custom-date-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ledger-custom-date-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ledger-filter-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--navy-600);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.ledger-filter-field select,
+.ledger-filter-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--navy-300);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--navy-800);
+  font: inherit;
+  font-weight: 500;
+}
+.ledger-filter-field select:focus-visible,
+.ledger-filter-field input:focus-visible,
+.ledger-date-btn:focus-visible,
+.ledger-clear-filters-btn:focus-visible,
+.ledger-page-btn:focus-visible {
+  outline: 2px solid var(--primary-600);
+  outline-offset: 2px;
+}
+.ledger-filter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ledger-filter-note {
+  margin: 0;
+  color: var(--navy-500);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.ledger-filter-error {
+  margin: -6px 0 0;
+  color: #b91c1c;
+  font-size: 0.76rem;
+}
+.ledger-clear-filters-btn,
+.ledger-page-btn {
+  padding: 7px 11px;
+  border: 1px solid var(--navy-300);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--navy-700);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ledger-clear-filters-btn:hover:not(:disabled),
+.ledger-page-btn:hover:not(:disabled) {
+  border-color: var(--primary-600);
+  color: var(--primary-600);
+}
+.ledger-clear-filters-btn:disabled,
+.ledger-page-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.ledger-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  color: var(--navy-500);
+  font-size: 0.78rem;
+}
+.ledger-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ledger-page-indicator {
+  color: var(--navy-700);
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .ledger-select-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+  .ledger-select-filters,
+  .ledger-custom-date-fields { grid-template-columns: 1fr; }
+  .ledger-filter-footer,
+  .ledger-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ledger-pagination-controls { width: 100%; justify-content: space-between; }
+  .section-card-count { white-space: normal; text-align: right; }
+  .reports-section-card { padding: 18px; }
 }
 .amount-col { font-weight: 700; }
 .amount-col-pos { font-weight: 700; color: #16a34a; }
@@ -362,3 +506,6 @@
 }
 .type-tag--income { background: #dcfce7; color: #166534; }
 .type-tag--expense { background: #fee2e2; color: #991b1b; }
+.type-tag--transfer { background: #dbeafe; color: #1e40af; }
+.type-tag--savings { background: #e0f2fe; color: #0369a1; }
+.type-tag--other { background: var(--navy-100); color: var(--navy-700); }

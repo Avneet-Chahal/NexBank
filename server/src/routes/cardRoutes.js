@@ -15,6 +15,7 @@ import {
   updateCardSettings as updateInMemorySettings
 } from "../data/cardStore.js";
 import { recordSecurityEvent } from "../utils/securityUtils.js";
+import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
 
 const router = Router();
 const DEFAULT_CUSTOMER_ID = "NX-8801";
@@ -199,7 +200,9 @@ router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
         title: "New Debit Card Issued",
         message: `Your new ${cardType} (${newCard.maskedNumber}) was successfully activated for account ${accNumber}.`,
         type: "security"
-      }).catch(() => {});
+      }).catch((notificationError) => {
+        console.error("[CARDS] Card settings notification error:", notificationError.message);
+      });
 
       return res.status(201).json({
         success: true,
@@ -393,12 +396,23 @@ router.patch("/:cardId/controls", requireAuth, async (req, res, next) => {
       await card.save();
 
       // In-app security notification
-      await Notification.create({
+      await createNotificationOnce({
         user: req.user._id,
         title: "Card Security Controls Updated",
         message: `Transaction limits and channel settings were updated for ${card.nickname} (${card.maskedNumber}).`,
-        type: "security"
-      }).catch(() => {});
+        type: "security",
+        eventId: createNotificationEventId(
+          "card-controls-updated",
+          card._id,
+          JSON.stringify({
+            limits: card.limits?.toObject?.() || card.limits,
+            channels: card.channels?.toObject?.() || card.channels,
+            nickname: card.nickname
+          })
+        )
+      }).catch((notificationError) => {
+        console.error("[CARDS] Card settings notification error:", notificationError.message);
+      });
 
       return res.status(200).json({
         success: true,

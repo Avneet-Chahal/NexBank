@@ -152,7 +152,7 @@
 
 .statement-filter-row--controls {
   display: grid;
-  grid-template-columns: minmax(210px, 1.15fr) minmax(330px, 1.8fr) minmax(175px, 0.9fr);
+  grid-template-columns: minmax(175px, 1.05fr) minmax(145px, 0.8fr) minmax(160px, 0.9fr) minmax(280px, 1.6fr);
   align-items: end;
   gap: 16px;
 }
@@ -352,6 +352,24 @@
 .statement-table-count {
   color: #64748b;
   font-size: 0.79rem;
+}
+
+.statement-record-count {
+  color: #1d4ed8;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.statement-date-group th {
+  padding: 9px 15px;
+  border-bottom: 1px solid #dbeafe;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .statement-table-wrapper {
@@ -592,6 +610,52 @@
   background: #dbeafe;
 }
 
+.statement-filter-error {
+  margin-top: 12px;
+  color: #b91c1c;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.statement-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border-top: 1px solid #e9eef4;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.statement-page-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #dbe2ea;
+  border-radius: 7px;
+  background: #fff;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.statement-page-btn:hover:not(:disabled) {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.statement-page-btn:disabled {
+  cursor: not-allowed;
+  color: #94a3b8;
+  background: #f8fafc;
+}
+
+.statement-page-btn:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.25);
+  outline-offset: 2px;
+}
+
 .statements-layout .accounts-toast {
   z-index: 20;
   display: flex;
@@ -605,6 +669,16 @@
   color: #15803d;
   font-size: 0.84rem;
   font-weight: 600;
+}
+
+.statements-layout .accounts-toast--error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.statement-print-view {
+  display: none;
 }
 
 .receipt-modal-card {
@@ -721,12 +795,11 @@
 
 @media (max-width: 1100px) {
   .statement-filter-row--controls {
-    grid-template-columns: minmax(190px, 1fr) minmax(300px, 1.5fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .statement-cashflow-control {
+  .statement-filter-row--controls > :last-child {
     grid-column: 1 / -1;
-    max-width: 330px;
   }
 
   .statement-summary-grid {
@@ -753,9 +826,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .statement-cashflow-control {
+  .statement-filter-row--controls > :last-child {
     grid-column: auto;
-    max-width: none;
   }
 
   .statement-filter-card {
@@ -805,6 +877,15 @@
     padding: 16px;
   }
 
+  .statement-record-count {
+    white-space: normal;
+  }
+
+  .statement-pagination {
+    gap: 9px;
+    padding: 12px 10px;
+  }
+
   .receipt-modal-card {
     padding: 22px 18px;
   }
@@ -823,14 +904,48 @@
 
   .statements-header__actions,
   .statement-filter-card,
+  .statement-summary-grid,
+  .statement-table-card,
   .receipt-btn,
   .modal-backdrop,
   .accounts-toast {
     display: none !important;
   }
 
-  .statement-summary-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .statement-print-view {
+    display: block !important;
+    color: #111827;
+  }
+
+  .statement-print-view h1 {
+    margin-bottom: 6px;
+    font-size: 18pt;
+  }
+
+  .statement-print-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 14px 0;
+    font-size: 9pt;
+    font-weight: 700;
+  }
+
+  .statement-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8pt;
+  }
+
+  .statement-print-table th,
+  .statement-print-table td {
+    padding: 5px 6px;
+    border: 1px solid #cbd5e1;
+    text-align: left;
+  }
+
+  .statement-print-table th {
+    background: #eff6ff;
   }
 
   .summary-card,

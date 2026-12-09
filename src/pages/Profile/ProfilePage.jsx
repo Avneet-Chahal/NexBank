@@ -10,6 +10,7 @@ import {
 } from "../../services/authService";
 import { fetchAccounts } from "../../services/accountService";
 import { formatCurrency } from "../../services/dashboardService";
+import { useNotification } from "../../context/NotificationContext";
 import "./Profile.css";
 
 /**
@@ -22,6 +23,7 @@ import "./Profile.css";
  * @param {function} props.onUserUpdate - Callback to update global currentUser state
  */
 export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
+  const { showToast } = useNotification();
   // Personal Info Edit State 
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({
@@ -337,6 +339,11 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
 
     setPreferences(updatedPreferences);
     saveUserPreferences(updatedPreferences);
+    showToast({
+      type: "success",
+      title: "Email Notification Preferences Updated",
+      message: `Email notifications are now ${updatedPreferences[key] ? "enabled" : "disabled"} on this device.`
+    });
   };
 
   /**

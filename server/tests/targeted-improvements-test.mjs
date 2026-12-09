@@ -119,106 +119,44 @@ async function testFeature1_BudgetAddSpent() {
 }
 
 async function testFeature2_GoalReminders() {
-  console.log("\n--- Testing Feature 2: Savings Goals 10-Day Automated Reminders ---");
-
-  // 1. Test Day Calculation Logic
+  console.log("\n--- Testing Feature 2: Savings Goal Reminder Scheduling ---");
   const fixedBaseDate = new Date("2026-10-27T12:00:00.000Z");
-  const exactly10DaysAway = new Date("2026-11-06T18:00:00.000Z");
-  const nineDaysAway = new Date("2026-11-05T08:00:00.000Z");
-  const elevenDaysAway = new Date("2026-11-07T00:00:00.000Z");
-  const pastDate = new Date("2026-10-20T00:00:00.000Z");
+  const goals = [
+    { _id: "approaching", user: "test-user", name: "Approaching", targetAmount: 10000, savedAmount: 2500, targetDate: "2026-11-03", isCompleted: false },
+    { _id: "due", user: "test-user", name: "Due Today", targetAmount: 10000, savedAmount: 5000, targetDate: "2026-10-27", isCompleted: false },
+    { _id: "overdue", user: "test-user", name: "Overdue", targetAmount: 10000, savedAmount: 2500, targetDate: "2026-10-20", isCompleted: false },
+    { _id: "completed", user: "test-user", name: "Completed", targetAmount: 10000, savedAmount: 10000, targetDate: "2026-10-27", isCompleted: true }
+  ];
+  const events = new Map();
+  const goalModel = { find: async () => goals };
+  const notifyOnce = async (event) => {
+    if (events.has(event.eventId)) return { created: false, notification: events.get(event.eventId) };
+    events.set(event.eventId, event);
+    return { created: true, notification: event };
+  };
 
-  assert.strictEqual(calculateDaysRemaining(exactly10DaysAway, fixedBaseDate), 10, "Calendar difference is exactly 10 days");
-  assert.strictEqual(calculateDaysRemaining(nineDaysAway, fixedBaseDate), 9, "Calendar difference is 9 days");
-  assert.strictEqual(calculateDaysRemaining(elevenDaysAway, fixedBaseDate), 11, "Calendar difference is 11 days");
-  assert.strictEqual(calculateDaysRemaining(pastDate, fixedBaseDate), -7, "Past date yields negative days");
-  console.log(" [PASS] Date and timezone boundary mathematics verified correctly.");
-
-  // 2. Test Reminder Generation on Controlled Test Goals
-  const goalName = `Test Goal Laptop ${Date.now()}`;
-  await SavingsGoal.deleteMany({ user: testUser._id, name: goalName });
-  await Notification.deleteMany({ user: testUser._id, title: `Savings Goal Reminder: ${goalName}` });
-
-  // Create incomplete goal exactly 10 days away
-  const activeGoal = await SavingsGoal.create({
-    user: testUser._id,
-    name: goalName,
-    targetAmount: 50000,
-    savedAmount: 20000,
-    targetDate: exactly10DaysAway,
-    category: "Gadgets",
-    isCompleted: false
-  });
-
-  // Create completed goal (must NOT get a reminder)
-  const completedGoalName = `Completed Goal ${Date.now()}`;
-  const completedGoal = await SavingsGoal.create({
-    user: testUser._id,
-    name: completedGoalName,
-    targetAmount: 10000,
-    savedAmount: 10000,
-    targetDate: exactly10DaysAway,
-    category: "General",
-    isCompleted: true
-  });
-
-  // Run scheduler check against fixedBaseDate
-  const run1 = await checkSavingsGoalReminders(fixedBaseDate);
-  assert.ok(run1.remindersCreated >= 1, "At least 1 reminder created for eligible goal");
-
-  // Verify notification was created in MongoDB Atlas for testUser
-  const notif = await Notification.findOne({
-    user: testUser._id,
-    type: "goal_reminder",
-    title: `Savings Goal Reminder: ${goalName}`
-  });
-  assert.ok(notif, "In-app notification created in MongoDB Atlas");
-  assert.ok(
-    notif.message.includes(`Only 10 days left to complete your savings goal '${goalName}'! Keep saving to reach your target.`),
-    "Notification message follows exact required template"
+  assert.strictEqual(
+    calculateDaysRemaining("2026-11-03T18:00:00.000Z", fixedBaseDate),
+    7,
+    "The 7-day calendar boundary is calculated consistently"
   );
-  console.log(" [PASS] 10-day milestone notification generated with correct copy & user scoping.");
-
-  // Verify completed goal did NOT receive a reminder
-  const completedNotif = await Notification.findOne({
-    user: testUser._id,
-    title: `Savings Goal Reminder: ${completedGoalName}`
+  const firstRun = await checkSavingsGoalReminders(fixedBaseDate, {
+    databaseConnected: true,
+    goalModel,
+    notifyOnce
   });
-  assert.strictEqual(completedNotif, null, "Completed goals do not receive 10-day reminder");
-  console.log(" [PASS] Completed goals properly excluded from reminder generation.");
+  assert.strictEqual(firstRun.remindersCreated, 3, "Approaching, due-today and overdue goals each get one reminder");
+  assert.ok([...events.values()].some((event) => event.title.includes("Approaching: Approaching")));
+  assert.ok([...events.values()].some((event) => event.title.includes("Due Today: Due Today")));
+  assert.ok([...events.values()].some((event) => event.title.includes("Overdue: Overdue")));
 
-  // 3. Test Deduplication on Restart / Rerun
-  const run2 = await checkSavingsGoalReminders(fixedBaseDate);
-  const notifCount = await Notification.countDocuments({
-    user: testUser._id,
-    title: `Savings Goal Reminder: ${goalName}`
+  const retry = await checkSavingsGoalReminders(fixedBaseDate, {
+    databaseConnected: true,
+    goalModel,
+    notifyOnce
   });
-  assert.strictEqual(notifCount, 1, "Duplicate notifications strictly prevented across multiple runs or restarts");
-  console.log(" [PASS] Deduplication verified: exactly 1 notification exists after subsequent runs.");
-
-  // 4. Test Offline Catch-Up
-  const offlineGoalName = `Offline Goal ${Date.now()}`;
-  const offlineGoal = await SavingsGoal.create({
-    user: testUser._id,
-    name: offlineGoalName,
-    targetAmount: 40000,
-    savedAmount: 15000,
-    targetDate: nineDaysAway, // 9 days remaining (was offline on day 10)
-    category: "Travel",
-    isCompleted: false
-  });
-
-  await checkSavingsGoalReminders(fixedBaseDate);
-  const offlineNotif = await Notification.findOne({
-    user: testUser._id,
-    title: `Savings Goal Reminder: ${offlineGoalName}`
-  });
-  assert.ok(offlineNotif, "Offline goal caught up and received reminder on backend restart");
-  console.log(" [PASS] Offline catch-up verified for goals within reminder window.");
-
-  // Clean up test records
-  await SavingsGoal.deleteMany({ _id: { $in: [activeGoal._id, completedGoal._id, offlineGoal._id] } });
-  await Notification.deleteMany({ user: testUser._id, type: "goal_reminder", title: { $regex: /Test Goal Laptop|Offline Goal/ } });
+  assert.strictEqual(retry.remindersCreated, 0, "Scheduler retries do not duplicate reminders");
+  console.log(" [PASS] Reminder windows, completed-goal exclusion, and idempotency verified without database writes.");
 }
 
 async function testFeature3_CardBalanceSync() {

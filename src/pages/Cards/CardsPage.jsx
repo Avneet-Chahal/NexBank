@@ -12,9 +12,11 @@ import {
 } from "../../services/cardService";
 import { fetchAccounts } from "../../services/accountService";
 import { formatCurrency, getAuthoritativeBalance } from "../../services/dashboardService";
+import { useNotification } from "../../context/NotificationContext";
 import "./Cards.css";
 
 export function CardsPage({ user, onNavigate, onLogout }) {
+  const { showToast: showGlobalToast } = useNotification();
   const [cards, setCards] = useState([]);
   const [selectedCardId, setSelectedCardId] = useState(null);
   const [dataSource, setDataSource] = useState("Loading...");
@@ -229,7 +231,11 @@ export function CardsPage({ user, onNavigate, onLogout }) {
         cardId
       );
       updateCardInState(updated);
-      showToast("Card controls and transaction limits saved successfully!");
+      showGlobalToast({
+        type: "success",
+        title: "Card Security Settings Updated",
+        message: `Security controls for ${updated.nickname || updated.maskedNumber || "your card"} were saved.`
+      });
     } catch (err) {
       showToast("Failed to save controls: " + err.message);
     } finally {

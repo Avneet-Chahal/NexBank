@@ -31,6 +31,8 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeView, setActiveView] = useState("all"); // 'all' | 'alerts' | 'trends' | 'budgets'
+  const [goalStatusFilter, setGoalStatusFilter] = useState("all");
+  const [showAllGoals, setShowAllGoals] = useState(false);
 
   useEffect(() => {
     loadInsights();
@@ -70,6 +72,28 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
   };
   const budgetUtilization = data?.budgetUtilization || [];
   const savingsGoalsProgress = data?.savingsGoalsProgress || [];
+  const goalFilters = [
+    { id: "all", label: "All Goals", count: savingsGoalsProgress.length },
+    {
+      id: "Overdue",
+      label: "Overdue",
+      count: savingsGoalsProgress.filter((goal) => goal.status === "Overdue").length
+    },
+    {
+      id: "Behind Schedule",
+      label: "Behind Schedule",
+      count: savingsGoalsProgress.filter((goal) => goal.status === "Behind Schedule").length
+    },
+    {
+      id: "On Track",
+      label: "On Track",
+      count: savingsGoalsProgress.filter((goal) => goal.status === "On Track").length
+    }
+  ];
+  const filteredGoals = goalStatusFilter === "all"
+    ? savingsGoalsProgress
+    : savingsGoalsProgress.filter((goal) => goal.status === goalStatusFilter);
+  const visibleGoals = showAllGoals ? filteredGoals : filteredGoals.slice(0, 2);
 
   return (
     <div className="insights-layout">
@@ -113,7 +137,7 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
             <line x1="12" y1="8" x2="12.01" y2="8" />
           </svg>
           <span>
-            <strong>Deterministic Financial Intelligence:</strong> Insights below are calculated using verifiable mathematical rules (MoM variance, category ratios, velocity against target dates). No predictive AI hallucinations or black-box algorithms are used.
+            <strong>Deterministic Financial Insights:</strong> Financial insights are calculated using transparent mathematical rules, including month-over-month variance, category spending ratios, and savings goal progress. Results are based on recorded financial data, not AI-generated predictions.
           </span>
         </div>
 
@@ -296,21 +320,41 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
                 </div>
 
                 {/* Savings Goals Velocity Progress */}
-                {savingsGoalsProgress.length > 0 && (
-                  <div className="analytics-card">
-                    <div className="card-header-row">
-                      <h3 className="card-title">Savings Goals Trajectory</h3>
-                      <button
-                        type="button"
-                        className="card-link-btn"
-                        onClick={() => onNavigate("savings")}
-                      >
-                        Manage Goals &rarr;
-                      </button>
-                    </div>
+                <div className="analytics-card">
+                  <div className="card-header-row">
+                    <h3 className="card-title">Savings Goals Trajectory</h3>
+                    <button
+                      type="button"
+                      className="card-link-btn"
+                      onClick={() => onNavigate("savings")}
+                    >
+                      Manage Goals &rarr;
+                    </button>
+                  </div>
 
+                  <div className="goal-filter-list" role="group" aria-label="Filter savings goals by status">
+                    {goalFilters.map((filter) => (
+                      <button
+                        key={filter.id}
+                        type="button"
+                        className={`goal-filter-btn ${goalStatusFilter === filter.id ? "goal-filter-btn--active" : ""}`}
+                        aria-pressed={goalStatusFilter === filter.id}
+                        onClick={() => {
+                          setGoalStatusFilter(filter.id);
+                          setShowAllGoals(false);
+                        }}
+                      >
+                        <span>{filter.label}</span>
+                        <span className="goal-filter-count">{filter.count}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {filteredGoals.length === 0 ? (
+                    <p className="goal-filter-empty">No goals in this category.</p>
+                  ) : (
                     <div className="goals-progress-list">
-                      {savingsGoalsProgress.map((g) => (
+                      {visibleGoals.map((g) => (
                         <div key={g.id} className="goal-prog-item">
                           <div className="goal-prog-header">
                             <div>
@@ -334,6 +378,11 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
                             <div
                               className={`goal-progress-bar-fill ${g.isBehind || g.isOverdue ? "fill--behind" : "fill--normal"}`}
                               style={{ width: `${Math.min(100, g.percentage)}%` }}
+                              role="progressbar"
+                              aria-label={`${g.name} completion`}
+                              aria-valuemin="0"
+                              aria-valuemax="100"
+                              aria-valuenow={Math.min(100, g.percentage)}
                             />
                           </div>
 
@@ -342,10 +391,23 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
                             <span>{g.percentage}% achieved</span>
                           </div>
                         </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {filteredGoals.length > 2 && (
+                      <div className="goal-list-controls">
+                        <button
+                          type="button"
+                          className="goal-expand-btn"
+                          aria-expanded={showAllGoals}
+                          onClick={() => setShowAllGoals((expanded) => !expanded)}
+                        >
+                          {showAllGoals ? "Show Less" : "Show All"}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
               </div>
 
               {/* Right Column: Category Breakdown & Budget Utilization */}

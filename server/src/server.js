@@ -36,6 +36,7 @@ import reportRoutes from "./routes/reportRoutes.js";
 import securityRoutes, { adminSecurityRouter } from "./routes/securityRoutes.js";
 import importRoutes from "./routes/importRoutes.js";
 import nexAiRoutes from "./routes/nexAiRoutes.js";
+import nexShieldRoutes from "./routes/nexShieldRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 
 // Initialize Express Application
@@ -120,6 +121,7 @@ app.use("/api/reports", reportRoutes);
 app.use("/api/imports", importRoutes);
 app.use("/api", importRoutes);
 app.use("/api/nexai", nexAiRoutes);
+app.use("/api/nexshield", nexShieldRoutes);
 app.use("/api/admin", adminRoutes);
 
 // =============================================================================

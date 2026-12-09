@@ -6,6 +6,7 @@ import {
 } from "../../services/billPaymentService";
 import { fetchAccounts } from "../../services/accountService";
 import { formatCurrency } from "../../services/dashboardService";
+import { useNotification } from "../../context/NotificationContext";
 import "./BillPayments.css";
 
 const UTILITY_CATEGORIES = [
@@ -77,6 +78,7 @@ const UTILITY_CATEGORIES = [
 ];
 
 export function BillPaymentsPage({ onNavigate, onLogout }) {
+  const { showToast } = useNotification();
   const [categories, setCategories] = useState({});
   const [selectedCategory, setSelectedCategory] = useState("Electricity");
   const [selectedBiller, setSelectedBiller] = useState("");
@@ -90,7 +92,6 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const [toastMessage, setToastMessage] = useState("");
   const [paidReceipt, setPaidReceipt] = useState(null);
 
   useEffect(() => {
@@ -162,11 +163,6 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
     }
   };
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(""), 4500);
-  };
-
   const handleSubmitPayment = async (e) => {
     e.preventDefault();
     setFormError("");
@@ -234,7 +230,11 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
       } catch (historyError) {
         console.error("Bill payment history refresh error:", historyError);
       }
-      showToast("Utility bill paid successfully! Reference recorded.");
+      showToast({
+        type: "success",
+        title: "Bill Payment Completed",
+        message: `${formatCurrency(numAmount)} was paid successfully. Reference: ${res.data.paymentId || "recorded"}.`
+      });
     } catch (err) {
       setFormError(err.message || "Failed to process bill payment.");
     } finally {
@@ -247,15 +247,6 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
   return (
     <div className="bills-layout">
       <main className="bills-main">
-        {toastMessage && (
-          <div className="bills-toast" role="alert">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="18" height="18">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-            <span>{toastMessage}</span>
-          </div>
-        )}
-
         {/* Header */}
         <section className="bills-header">
           <div>

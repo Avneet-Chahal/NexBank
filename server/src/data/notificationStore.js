@@ -1,50 +1,18 @@
 /**
- * NexBank – In-Memory Notification Data Store (Development / Fallback Mode)
+ * NexBank – User-scoped in-memory notification store for database-unavailable development mode.
  */
 
-let notifications = [
-  {
-    id: "NOTIF-1",
-    userId: "NX-8801",
-    title: "Monthly Salary Credited",
-    message: "Your monthly compensation of ₹52,000 has been cleared and credited to your primary account.",
-    type: "activity",
-    isRead: false,
-    createdAt: "2026-08-18T09:05:00.000Z"
-  },
-  {
-    id: "NOTIF-2",
-    userId: "NX-8801",
-    title: "Budget Threshold Warning",
-    message: "Shopping category spending has reached 82% of your monthly ₹5,000 allowance.",
-    type: "budget_warning",
-    isRead: false,
-    createdAt: "2026-08-19T10:15:00.000Z"
-  },
-  {
-    id: "NOTIF-3",
-    userId: "NX-8801",
-    title: "Upcoming Bill Reminder",
-    message: "Fiber Internet bill of ₹999 is scheduled for auto-clearance in 3 days.",
-    type: "bill_reminder",
-    isRead: true,
-    createdAt: "2026-08-15T12:00:00.000Z"
-  },
-  {
-    id: "NOTIF-4",
-    userId: "NX-8801",
-    title: "NexShield Security Session Verified",
-    message: "A new secure sign-in was verified from Chrome browser on Windows (Current session).",
-    type: "security",
-    isRead: true,
-    createdAt: "2026-08-14T08:20:00.000Z"
-  }
-];
+import { randomUUID } from "node:crypto";
+
+let notifications = [];
 
 export function getUserNotifications(userId) {
   return notifications
     .filter((n) => n.userId === userId)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    .sort((a, b) => {
+      const dateOrder = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return dateOrder || String(b.id).localeCompare(String(a.id));
+    });
 }
 
 export function markAsRead(id, userId) {
@@ -74,13 +42,19 @@ export function deleteNotification(id, userId) {
   return false;
 }
 
-export function createNotification({ title, message, type = "activity" }, userId) {
+export function createNotification({ title, message, type = "activity", eventId }, userId) {
+  if (eventId) {
+    const existing = notifications.find((n) => n.userId === userId && n.eventId === eventId);
+    if (existing) return existing;
+  }
+
   const newNotif = {
-    id: `NOTIF-${Date.now().toString().slice(-4)}`,
+    id: randomUUID(),
     userId,
     title,
     message,
     type,
+    ...(eventId ? { eventId } : {}),
     isRead: false,
     createdAt: new Date().toISOString()
   };
