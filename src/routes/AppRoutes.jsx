@@ -41,6 +41,17 @@ const AdminSecurityPage = React.lazy(() => import("../pages/Admin/AdminSecurityP
 const AdminNexAIPage = React.lazy(() => import("../pages/Admin/AdminNexAIPage"));
 const AdminSystemPage = React.lazy(() => import("../pages/Admin/AdminSystemPage"));
 
+// Isolated SmartCart-Inspired Admin Panel (Lazy Loaded)
+const AdminPanelLayout = React.lazy(() => import("../pages/AdminPanel/AdminPanelLayout"));
+const AdminPanelOverview = React.lazy(() => import("../pages/AdminPanel/sections/OverviewSection"));
+const AdminPanelCustomers = React.lazy(() => import("../pages/AdminPanel/sections/CustomersSection"));
+const AdminPanelAccounts = React.lazy(() => import("../pages/AdminPanel/sections/AccountsSection"));
+const AdminPanelTransactions = React.lazy(() => import("../pages/AdminPanel/sections/TransactionsSection"));
+const AdminPanelSupport = React.lazy(() => import("../pages/AdminPanel/sections/SupportSection"));
+const AdminPanelSecurity = React.lazy(() => import("../pages/AdminPanel/sections/SecuritySection"));
+const AdminPanelAnalytics = React.lazy(() => import("../pages/AdminPanel/sections/AnalyticsSection"));
+const AdminPanelSystemHealth = React.lazy(() => import("../pages/AdminPanel/sections/SystemHealthSection"));
+
 // Dedicated Public Pages (Lazy Loaded)
 const ProductsPage = React.lazy(() => import("../pages/Public/ProductsPage"));
 const ServicesPage = React.lazy(() => import("../pages/Public/ServicesPage"));
@@ -143,14 +154,16 @@ function SecurityRouteDispatcher() {
  * Helper wrapper for SignIn page with destination redirect support.
  */
 function SignInWrapper() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, verifyOtp, resendOtp, isAuthenticated, currentUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isLoginPendingNavigation, setIsLoginPendingNavigation] = React.useState(false);
 
-  // If already authenticated, redirect immediately to dashboard
+  const isAdminUser = (u) => u?.role === "admin";
+
+  // If already authenticated, redirect immediately to the appropriate portal
   if (isAuthenticated && !isLoginPendingNavigation) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={isAdminUser(currentUser) ? "/admin-panel/overview" : "/dashboard"} replace />;
   }
 
   const handleLogin = async (email, password, rememberMe) => {
@@ -165,8 +178,9 @@ function SignInWrapper() {
     }
   };
 
-  const handleLoginSuccess = () => {
-    const destination = location.state?.from?.pathname || "/dashboard";
+  const handleLoginSuccess = (loggedInUser) => {
+    const defaultHome = isAdminUser(loggedInUser) ? "/admin-panel/overview" : "/dashboard";
+    const destination = location.state?.from?.pathname || defaultHome;
     navigate(destination, { replace: true });
   };
 
@@ -176,7 +190,15 @@ function SignInWrapper() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  return <SignInPage onNavigate={handleNavigate} onLogin={handleLogin} onLoginSuccess={handleLoginSuccess} />;
+  return (
+    <SignInPage
+      onNavigate={handleNavigate}
+      onLogin={handleLogin}
+      onVerifyOtp={verifyOtp}
+      onResendOtp={resendOtp}
+      onLoginSuccess={handleLoginSuccess}
+    />
+  );
 }
 
 /**
@@ -373,7 +395,7 @@ export function AppRoutes() {
         ========================================================================
       */}
       <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="/admin" element={<Navigate to="/admin-panel/overview" replace />} />
         <Route element={<AdminLayout />}>
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/users" element={<AdminUsersPage />} />
@@ -383,6 +405,26 @@ export function AppRoutes() {
           <Route path="/admin/security" element={<AdminSecurityPage />} />
           <Route path="/admin/nexai" element={<AdminNexAIPage />} />
           <Route path="/admin/system" element={<AdminSystemPage />} />
+        </Route>
+      </Route>
+
+      {/*
+        ========================================================================
+        4B. NEW ISOLATED ADMIN PANEL (/admin-panel/*) (Strictly Admin Role Only)
+        ========================================================================
+      */}
+      <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+        <Route path="/admin-panel" element={<Navigate to="/admin-panel/overview" replace />} />
+        <Route element={<AdminPanelLayout />}>
+          <Route path="/admin-panel/overview" element={<AdminPanelOverview />} />
+          <Route path="/admin-panel/users" element={<AdminPanelCustomers />} />
+          <Route path="/admin-panel/customers" element={<AdminPanelCustomers />} />
+          <Route path="/admin-panel/accounts" element={<AdminPanelAccounts />} />
+          <Route path="/admin-panel/transactions" element={<AdminPanelTransactions />} />
+          <Route path="/admin-panel/support" element={<AdminPanelSupport />} />
+          <Route path="/admin-panel/security" element={<AdminPanelSecurity />} />
+          <Route path="/admin-panel/analytics" element={<AdminPanelAnalytics />} />
+          <Route path="/admin-panel/system-health" element={<AdminPanelSystemHealth />} />
         </Route>
       </Route>
 

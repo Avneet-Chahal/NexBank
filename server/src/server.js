@@ -160,22 +160,32 @@ async function seedDefaultUserIfMissing() {
       console.log("[DATABASE] Default demo customer (demo@nexbank.com) created in MongoDB Atlas.");
     }
 
-    const existingAdmin = await User.findOne({ email: "admin@nexbank.com" });
-    if (!existingAdmin) {
-      await User.create({
-        name: "NexBank System Admin",
-        email: "admin@nexbank.com",
-        password: "Admin@123",
-        accountNumber: "NB0000001",
-        accountType: "Premier Checking Account",
-        balance: 5000000,
-        currency: "INR",
-        mobile: "9876543200",
-        avatar: "SA",
-        accountStatus: "Active",
-        role: "admin"
-      });
-      console.log("[DATABASE] Default administrator (admin@nexbank.com) created in MongoDB Atlas.");
+    const adminEmail = (
+      process.env.INITIAL_ADMIN_EMAIL ||
+      process.env.BREVO_SENDER_EMAIL ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+    const adminSeedPassword = process.env.ADMIN_SEED_PASSWORD;
+    if (adminEmail && adminSeedPassword) {
+      const existingAdmin = await User.findOne({ email: adminEmail });
+      if (!existingAdmin) {
+        await User.create({
+          name: process.env.ADMIN_NAME || "NexBank System Admin",
+          email: adminEmail,
+          password: adminSeedPassword,
+          accountNumber: "NB0000001",
+          accountType: "Premier Checking Account",
+          balance: 5000000,
+          currency: "INR",
+          mobile: "9876543200",
+          avatar: "SA",
+          accountStatus: "Active",
+          role: "admin"
+        });
+        console.log(`[DATABASE] Provisioned administrator (${adminEmail}) in MongoDB Atlas.`);
+      }
     }
   } catch (err) {
     console.warn("[DATABASE] Note on demo user initialization:", err.message);

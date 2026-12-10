@@ -231,7 +231,7 @@ export async function loginUser(email, password, rememberMe = false) {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password, rememberMe: Boolean(rememberMe) })
     });
   } catch (error) {
     if (IS_DEVELOPMENT) {
@@ -282,6 +282,19 @@ export async function loginUser(email, password, rememberMe = false) {
     };
   }
 
+  if (data.requiresOtp === true && typeof data.challengeId === "string" && data.challengeId) {
+    return {
+      success: true,
+      requiresOtp: true,
+      challengeId: data.challengeId,
+      maskedEmail: data.maskedEmail || email,
+      expiresInSeconds: data.expiresInSeconds || 300,
+      resendCooldownSeconds: data.resendCooldownSeconds || 60,
+      user: null,
+      message: data.message || "A 6-digit verification code has been sent to your registered email address."
+    };
+  }
+
   if (typeof data.token !== "string" || !data.token || !data.user || typeof data.user !== "object" || Array.isArray(data.user)) {
     return {
       success: false,
@@ -313,6 +326,107 @@ export async function loginUser(email, password, rememberMe = false) {
     user: sessionUser,
     message: data.message || `Welcome back, ${sessionUser.name}! Sign in successful.`
   };
+}
+
+/**
+ * Stage 2 of Two-Factor Authentication: Verify 6-digit email OTP
+ */
+export async function verifyLoginOtp({ challengeId, otp, email = "", rememberMe = false }) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/verify-login-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeId, otp })
+    });
+
+    const data = await response.json().catch(() => null);
+    const backendMessage = data?.error?.message || data?.message;
+
+    if (!response.ok || data?.success !== true) {
+      return {
+        success: false,
+        user: null,
+        code: data?.error?.code || null,
+        attemptsRemaining: data?.error?.attemptsRemaining ?? null,
+        message: backendMessage || "Invalid or expired verification code."
+      };
+    }
+
+    if (typeof data.token !== "string" || !data.token || !data.user || typeof data.user !== "object") {
+      return {
+        success: false,
+        user: null,
+        message: "The verification service returned an incomplete response. Please try again."
+      };
+    }
+
+    setAuthToken(data.token);
+    const sessionUser = data.user;
+    const sessionDuration = rememberMe ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+
+    setStorageItem(STORAGE_KEYS.SESSION, {
+      user: sessionUser,
+      expiresAt: Date.now() + sessionDuration
+    });
+    setStorageItem("currentUser", sessionUser);
+
+    if (rememberMe && email) {
+      setStorageItem(STORAGE_KEYS.REMEMBERED_EMAIL, email.trim());
+    } else {
+      removeStorageItem(STORAGE_KEYS.REMEMBERED_EMAIL);
+    }
+
+    return {
+      success: true,
+      user: sessionUser,
+      message: data.message || `Welcome back, ${sessionUser.name}! Sign in successful.`
+    };
+  } catch {
+    return {
+      success: false,
+      user: null,
+      message: "Unable to reach the verification service. Please try again."
+    };
+  }
+}
+
+/**
+ * Resend 6-digit email OTP for an active login challenge
+ */
+export async function resendLoginOtp(challengeId) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/resend-login-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeId })
+    });
+
+    const data = await response.json().catch(() => null);
+    const backendMessage = data?.error?.message || data?.message;
+
+    if (!response.ok || data?.success !== true) {
+      return {
+        success: false,
+        retryAfterSeconds: data?.error?.retryAfterSeconds ?? null,
+        message: backendMessage || "Unable to resend verification code."
+      };
+    }
+
+    return {
+      success: true,
+      challengeId: data.challengeId,
+      maskedEmail: data.maskedEmail,
+      expiresInSeconds: data.expiresInSeconds || 300,
+      resendCooldownSeconds: data.resendCooldownSeconds || 60,
+      resendsRemaining: data.resendsRemaining ?? null,
+      message: data.message || "A new verification code has been sent to your email."
+    };
+  } catch {
+    return {
+      success: false,
+      message: "Unable to reach the verification service. Please try again."
+    };
+  }
 }
 
 /**

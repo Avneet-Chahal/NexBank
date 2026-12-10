@@ -13,18 +13,37 @@ import "./SignIn.css";
  * @param {function} props.onNavigate - Page navigation callback (e.g. to 'register' or 'dashboard')
  * @param {function} props.onLoginSuccess - Callback invoked when login succeeds
  */
-export function SignInPage({ onNavigate, onLogin, onLoginSuccess }) {
+export function SignInPage({ onNavigate, onLogin, onVerifyOtp, onResendOtp, onLoginSuccess }) {
   // Controlled form state
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  // Two-Factor Authentication (Stage 2 OTP) state
+  const [step, setStep] = useState("credentials"); // 'credentials' | 'otp'
+  const [challengeId, setChallengeId] = useState("");
+  const [maskedEmail, setMaskedEmail] = useState("");
+  const [otpInput, setOtpInput] = useState("");
+  const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendingOtp, setResendingOtp] = useState(false);
+
   // Status & feedback state
   const [errors, setErrors] = useState({});
   const [alert, setAlert] = useState({ type: null, message: "" });
   const [isLoading, setIsLoading] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
+
+  // OTP expiration & resend cooldown timers
+  useEffect(() => {
+    if (step !== "otp") return;
+    const interval = setInterval(() => {
+      setOtpSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [step]);
 
   // Initialize remembered email on mount if exists
   useEffect(() => {
@@ -125,7 +144,19 @@ export function SignInPage({ onNavigate, onLogin, onLoginSuccess }) {
       }
       const result = await onLogin(email, password, rememberMe);
 
-      if (result.success) {
+      if (result.success && result.requiresOtp) {
+        setChallengeId(result.challengeId);
+        setMaskedEmail(result.maskedEmail || email);
+        setOtpInput("");
+        setOtpSecondsLeft(result.expiresInSeconds || 300);
+        setResendCooldown(result.resendCooldownSeconds || 60);
+        setStep("otp");
+        setErrors({});
+        setAlert({
+          type: "info",
+          message: result.message || "A 6-digit verification code has been sent to your email."
+        });
+      } else if (result.success && result.user) {
         setAlert({
           type: "success",
           message: result.message
@@ -151,6 +182,102 @@ export function SignInPage({ onNavigate, onLogin, onLoginSuccess }) {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleOtpSubmit = async (event) => {
+    event.preventDefault();
+    if (isLoading) return;
+    setAlert({ type: null, message: "" });
+
+    const cleanOtp = otpInput.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setErrors({ otp: "Please enter a valid 6-digit verification code." });
+      return;
+    }
+
+    if (typeof onVerifyOtp !== "function") {
+      setAlert({ type: "error", message: "Verification service is unavailable." });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const result = await onVerifyOtp({
+        challengeId,
+        otp: cleanOtp,
+        email,
+        rememberMe
+      });
+
+      if (result.success && result.user) {
+        setAlert({
+          type: "success",
+          message: result.message || "Identity verified. Redirecting..."
+        });
+        if (typeof onLoginSuccess === "function") {
+          setTimeout(() => {
+            onLoginSuccess(result.user);
+          }, 600);
+        }
+      } else {
+        setAlert({
+          type: "error",
+          message: result.message || "Invalid or expired verification code."
+        });
+      }
+    } catch (err) {
+      setAlert({
+        type: "error",
+        message: err?.message || "Verification failed. Please try again."
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendingOtp || resendCooldown > 0 || typeof onResendOtp !== "function") return;
+    setResendingOtp(true);
+    setAlert({ type: null, message: "" });
+    try {
+      const result = await onResendOtp(challengeId);
+      if (result.success) {
+        setOtpInput("");
+        setOtpSecondsLeft(result.expiresInSeconds || 300);
+        setResendCooldown(result.resendCooldownSeconds || 60);
+        setErrors({});
+        setAlert({
+          type: "success",
+          message: result.message || "A new verification code has been sent to your email."
+        });
+      } else {
+        if (result.retryAfterSeconds) {
+          setResendCooldown(result.retryAfterSeconds);
+        }
+        setAlert({
+          type: "error",
+          message: result.message || "Unable to resend verification code."
+        });
+      }
+    } finally {
+      setResendingOtp(false);
+    }
+  };
+
+  const handleBackToSignIn = () => {
+    setStep("credentials");
+    setChallengeId("");
+    setOtpInput("");
+    setOtpSecondsLeft(0);
+    setResendCooldown(0);
+    setErrors({});
+    setAlert({ type: null, message: "" });
+  };
+
+  const formatTimer = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
 
   return (
@@ -235,9 +362,13 @@ export function SignInPage({ onNavigate, onLogin, onLoginSuccess }) {
 
           {/* Form Header */}
           <div className="signin-header">
-            <h2 className="signin-header__title">Welcome Back</h2>
+            <h2 className="signin-header__title">
+              {step === "otp" ? "Verify Your Identity" : "Welcome Back"}
+            </h2>
             <p className="signin-header__subtitle">
-              Sign in to access your digital banking account.
+              {step === "otp"
+                ? "We have sent a 6-digit verification code to your registered email address."
+                : "Sign in to access your digital banking account."}
             </p>
           </div>
 
@@ -250,8 +381,102 @@ export function SignInPage({ onNavigate, onLogin, onLoginSuccess }) {
             />
           )}
 
-          {/* Demo Credentials Quick Pill */}
-          <div className="signin-demo-pill">
+          {step === "otp" ? (
+            <>
+              <div className="otp-masked-badge">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
+                  <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
+                  <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
+                </svg>
+                <span>{maskedEmail}</span>
+              </div>
+
+              <form className="signin-form" onSubmit={handleOtpSubmit} noValidate>
+                <div className="form-group">
+                  <label htmlFor="signin-otp" className="form-label">
+                    6-Digit Verification Code
+                  </label>
+                  <div className="form-input-wrapper">
+                    <input
+                      id="signin-otp"
+                      name="otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      autoFocus
+                      className={`form-input otp-code-input ${errors.otp ? "form-input--error" : ""}`}
+                      placeholder="••••••"
+                      value={otpInput}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                        setOtpInput(digits);
+                        if (errors.otp) setErrors((prev) => ({ ...prev, otp: "" }));
+                      }}
+                      disabled={isLoading}
+                    />
+                  </div>
+                  {errors.otp && (
+                    <span className="form-error-msg" role="alert">
+                      {errors.otp}
+                    </span>
+                  )}
+                </div>
+
+                <div className="otp-meta-row">
+                  <span>
+                    Code expires in:{" "}
+                    <span className={`otp-timer ${otpSecondsLeft === 0 ? "otp-timer--expired" : ""}`}>
+                      {otpSecondsLeft > 0 ? formatTimer(otpSecondsLeft) : "Expired"}
+                    </span>
+                  </span>
+
+                  <button
+                    type="button"
+                    className="form-link-btn"
+                    onClick={handleResendOtp}
+                    disabled={resendingOtp || resendCooldown > 0 || isLoading}
+                  >
+                    {resendingOtp
+                      ? "Sending..."
+                      : resendCooldown > 0
+                        ? `Resend OTP in ${resendCooldown}s`
+                        : "Resend OTP"}
+                  </button>
+                </div>
+
+                <button
+                  id="verify-otp-submit-button"
+                  type="submit"
+                  className="signin-submit-btn"
+                  disabled={isLoading || otpSecondsLeft === 0}
+                >
+                  {isLoading ? (
+                    <>
+                      <span className="spinner" />
+                      <span>Verifying Code...</span>
+                    </>
+                  ) : (
+                    "Verify & Continue"
+                  )}
+                </button>
+              </form>
+
+              <div className="otp-actions-footer">
+                <button
+                  type="button"
+                  className="form-link-btn"
+                  onClick={handleBackToSignIn}
+                  disabled={isLoading}
+                >
+                  &larr; Back to Sign In
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Demo Credentials Quick Pill */}
+              <div className="signin-demo-pill">
             <div className="signin-demo-pill__info">
               <span className="signin-demo-pill__label">
                 <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" style={{ color: "var(--primary-500)" }}>
@@ -409,6 +634,8 @@ export function SignInPage({ onNavigate, onLogin, onLoginSuccess }) {
               Create an account
             </button>
           </div>
+            </>
+          )}
         </div>
       </main>
 

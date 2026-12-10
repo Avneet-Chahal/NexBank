@@ -12,10 +12,11 @@ import bcrypt from "bcryptjs";
 // Generate bcrypt hash for demo customer: "Demo@123"
 const DEMO_PASSWORD_HASH = bcrypt.hashSync("Demo@123", 10);
 
-// In-memory persistent users collection
+// In-memory persistent users collection (customer demo only; admin requires MongoDB + 2FA)
 let users = [
   {
     id: "NX-8801",
+    _id: "NX-8801",
     name: "Demo Customer",
     email: "demo@nexbank.com",
     passwordHash: DEMO_PASSWORD_HASH,
@@ -25,6 +26,7 @@ let users = [
     currency: "INR",
     mobile: "9876543210",
     accountStatus: "Active",
+    role: "customer",
     avatar: "DC",
     createdAt: "2024-01-15T08:30:00.000Z"
   }
@@ -106,13 +108,15 @@ export async function createUser(data) {
 
   const newUser = {
     id: userId,
+    _id: userId,
     name: fullName.trim(),
     email: cleanEmail,
     passwordHash: passwordHash,
     mobile: mobile.trim(),
     accountNumber: accountNumber,
     accountType: accountType,
-    accountStatus: "Active",
+    accountStatus: data.accountStatus || "Active",
+    role: data.role || "customer",
     balance: accountType.toLowerCase().includes("current") ? 3500.0 : 1500.0,
     currency: "INR",
     avatar: avatar,
@@ -214,3 +218,35 @@ export function getUserCount() {
   return users.length;
 }
 
+
+export function listFallbackUsers({ search, status, role } = {}) {
+  let list = users.map((u) => sanitizeUser(u));
+  if (status && status !== "all") {
+    list = list.filter((u) => u.accountStatus === status);
+  }
+  if (role && role !== "all") {
+    list = list.filter((u) => u.role === role);
+  }
+  if (search && search.trim()) {
+    const q = search.trim().toLowerCase();
+    list = list.filter(
+      (u) =>
+        (u.name || "").toLowerCase().includes(q) ||
+        (u.email || "").toLowerCase().includes(q) ||
+        (u.accountNumber || "").toLowerCase().includes(q) ||
+        (u.mobile || "").toLowerCase().includes(q)
+    );
+  }
+  return list;
+}
+
+export function updateFallbackUser(id, updates = {}) {
+  const index = users.findIndex((u) => u.id === id || u._id === id);
+  if (index === -1) return null;
+  users[index] = { ...users[index], ...updates };
+  return sanitizeUser(users[index]);
+}
+
+export function deactivateFallbackUser(id) {
+  return updateFallbackUser(id, { accountStatus: "Deactivated" });
+}

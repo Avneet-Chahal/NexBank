@@ -85,6 +85,49 @@ export function hashToken(token) {
 }
 
 /**
+ * Generates a cryptographically secure 6-digit numeric OTP
+ */
+export function generateNumericOtp() {
+  return crypto.randomInt(100000, 1000000).toString();
+}
+
+/**
+ * Computes HMAC-SHA256 hash of an OTP bound to its challengeId using server-side secret
+ */
+export function hashOtp(otp, challengeId) {
+  const secret = process.env.OTP_HASH_SECRET || process.env.JWT_SECRET || "nexbank_otp_fallback_secret";
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`${String(challengeId)}:${String(otp)}`)
+    .digest("hex");
+}
+
+/**
+ * Constant-time verification of an OTP against a stored HMAC-SHA256 hash
+ */
+export function verifyOtpHash(otp, challengeId, storedHash) {
+  if (!otp || !challengeId || !storedHash) return false;
+  const candidate = hashOtp(otp, challengeId);
+  const a = Buffer.from(candidate, "hex");
+  const b = Buffer.from(String(storedHash), "hex");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Masks an email address for safe UI display (e.g. "ad***@nexbank.com")
+ */
+export function maskEmail(email = "") {
+  const clean = String(email || "").trim();
+  const atIndex = clean.indexOf("@");
+  if (atIndex <= 1) return clean;
+  const local = clean.slice(0, atIndex);
+  const domain = clean.slice(atIndex);
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}${"*".repeat(Math.max(3, local.length - visible.length))}${domain}`;
+}
+
+/**
  * Helper to record security audit logs asynchronously without crashing primary flow
  */
 export async function recordSecurityEvent({

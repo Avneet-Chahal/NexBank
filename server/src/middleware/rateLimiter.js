@@ -66,4 +66,16 @@ export const passwordResetRateLimiter = createRateLimiter({
   message: "Too many password reset requests. Please wait 15 minutes before requesting again."
 });
 
-export default { loginRateLimiter, passwordResetRateLimiter };
+export const otpVerifyRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_OTP_VERIFY_MAX, 10) || 30,
+  message: "Too many OTP verification attempts from this network. Please try again later."
+});
+
+export const otpResendRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_OTP_RESEND_MAX, 10) || 15,
+  message: "Too many OTP resend requests from this network. Please wait before trying again."
+});
+
+export default { loginRateLimiter, passwordResetRateLimiter, otpVerifyRateLimiter, otpResendRateLimiter };

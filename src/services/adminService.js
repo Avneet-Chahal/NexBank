@@ -36,6 +36,21 @@ export async function updateUserRole(id, role, reason = "") {
   return response.data;
 }
 
+export async function createAdminUser(payload) {
+  const response = await apiClient.post("/admin/users", payload);
+  return response.data;
+}
+
+export async function updateAdminUser(id, payload) {
+  const response = await apiClient.patch(`/admin/users/${id}`, payload);
+  return response.data;
+}
+
+export async function deleteAdminUser(id, reason = "") {
+  const response = await apiClient.delete(`/admin/users/${id}`, { data: { reason } });
+  return response.data;
+}
+
 /**
  * 3. Customer Account Management & Applications
  */

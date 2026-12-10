@@ -95,6 +95,10 @@ const UserSchema = new mongoose.Schema(
     lastPasswordChange: {
       type: Date,
       default: Date.now
+    },
+    lastLoginAt: {
+      type: Date,
+      default: null
     }
   },
   {

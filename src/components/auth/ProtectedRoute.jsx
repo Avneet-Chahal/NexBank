@@ -15,8 +15,8 @@ import { useAuth } from "../../context/AuthContext";
  * @param {Array<string>} [props.allowedRoles] - Roles permitted to view this route (default: ['customer', 'admin'])
  * @param {React.ReactNode} [props.children] - Optional direct child elements (fallback to Outlet)
  */
-export function ProtectedRoute({ allowedRoles = ["customer", "admin"], children }) {
-  const { isAuthenticated, role, isLoading } = useAuth();
+export function ProtectedRoute({ allowedRoles = ["customer", "admin"], allowedEmails = null, children }) {
+  const { isAuthenticated, role, currentUser, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -57,6 +57,15 @@ export function ProtectedRoute({ allowedRoles = ["customer", "admin"], children 
   if (allowedRoles && Array.isArray(allowedRoles) && !allowedRoles.includes(role)) {
     console.warn(`[RBAC] Access denied: User role '${role}' does not match permitted roles:`, allowedRoles);
     return <Navigate to="/dashboard" replace />;
+  }
+
+  // 3. Guard against restricted email allowlist (e.g. designated admin email)
+  if (allowedEmails && Array.isArray(allowedEmails) && allowedEmails.length > 0) {
+    const userEmail = (currentUser?.email || "").trim().toLowerCase();
+    if (!allowedEmails.map((e) => e.toLowerCase()).includes(userEmail)) {
+      console.warn(`[RBAC] Access denied: Email '${userEmail}' is not authorized for this portal.`);
+      return <Navigate to="/dashboard" replace />;
+    }
   }
 
   return children ? children : <Outlet />;

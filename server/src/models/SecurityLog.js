@@ -33,7 +33,15 @@ const securityLogSchema = new mongoose.Schema(
         "CARD_BLOCKED",
         "SENSITIVE_ACTION_VERIFIED",
         "ADMIN_ACTION",
-        "PROMPT_INJECTION_BLOCKED"
+        "PROMPT_INJECTION_BLOCKED",
+        "REGISTRATION_EMAIL_SENT",
+        "REGISTRATION_EMAIL_FAILED",
+        "LOGIN_OTP_REQUESTED",
+        "LOGIN_OTP_SENT",
+        "LOGIN_OTP_FAILED",
+        "LOGIN_OTP_EXPIRED",
+        "LOGIN_OTP_VERIFIED",
+        "LOGIN_OTP_RESENT"
       ],
       index: true
     },

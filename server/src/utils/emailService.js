@@ -1,238 +1,454 @@
-import nodemailer from "nodemailer";
-
 /**
- * NexBank – Automated Transactional Email Notification Service
- * 
- * Securely delivers transactional emails for account registration and login events.
- * Relies on environment variables for SMTP credentials.
- * Fails safely without disrupting the authentication lifecycle if SMTP is unavailable.
+ * NexBank – Brevo Transactional Email Service
+ *
+ * Uses Brevo REST API: POST https://api.brevo.com/v3/smtp/email
+ * - Backend-only API key (BREVO_API_KEY)
+ * - Configurable sender identity (BREVO_SENDER_EMAIL, BREVO_SENDER_NAME, BREVO_REPLY_TO)
+ * - Timeout & safe error handling (never logs API keys, OTPs, or sensitive payloads)
  */
 
+const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
+const DEFAULT_SENDER_NAME = "NexBank Security & Customer Relations";
+const REQUEST_TIMEOUT_MS = 10000;
+
 /**
- * Creates and caches the Nodemailer transporter instance if SMTP is configured.
- * 
- * @returns {import("nodemailer").Transporter | null}
+ * Determines which HTTPS email provider to use: 'gas' (Google Apps Script) or 'brevo'.
  */
-function getTransporter() {
-  const host = process.env.SMTP_HOST;
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-
-  if (!host || !user || !pass) {
-    return null;
-  }
-
-  const port = parseInt(process.env.SMTP_PORT || "587", 10);
-  const secure = process.env.SMTP_SECURE === "true" || port === 465;
-
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure,
-    auth: {
-      user,
-      pass
-    },
-    // Enforce reasonable socket timeout to prevent blocking worker threads
-    connectionTimeout: 10000,
-    greetingTimeout: 5000,
-    socketTimeout: 15000
-  });
+export function getActiveEmailProvider() {
+  const explicit = (process.env.EMAIL_PROVIDER || "").trim().toLowerCase();
+  if (explicit === "gas" || explicit === "brevo") return explicit;
+  if ((process.env.GAS_EMAIL_URL || "").trim()) return "gas";
+  return "brevo";
 }
 
 /**
- * Helper to determine sender address
+ * Escapes dynamic text before embedding into HTML email templates
+ * to prevent HTML/XSS injection.
  */
-function getSenderAddress() {
-  return process.env.EMAIL_FROM || '"NexBank" <no-reply@nexbank.com>';
+function escapeHtml(value = "") {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isValidEmail(email = "") {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim());
+}
+
+/**
+ * Reads and validates Brevo configuration from backend environment variables.
+ */
+export function getBrevoConfig() {
+  const apiKey = (process.env.BREVO_API_KEY || "").trim();
+  const senderEmail = (process.env.BREVO_SENDER_EMAIL || "").trim();
+  const senderName = (process.env.BREVO_SENDER_NAME || DEFAULT_SENDER_NAME).trim();
+  const replyTo = (process.env.BREVO_REPLY_TO || "").trim();
+
+  if (!apiKey) {
+    return { valid: false, reason: "BREVO_API_KEY is not configured" };
+  }
+  if (!isValidEmail(senderEmail)) {
+    return { valid: false, reason: "BREVO_SENDER_EMAIL is missing or invalid" };
+  }
+  if (replyTo && !isValidEmail(replyTo)) {
+    return { valid: false, reason: "BREVO_REPLY_TO is invalid" };
+  }
+
+  return {
+    valid: true,
+    apiKey,
+    senderEmail,
+    senderName,
+    replyTo: replyTo || null
+  };
+}
+
+/**
+ * Reads and validates Google Apps Script HTTPS email relay configuration.
+ */
+export function getGasConfig() {
+  const url = (process.env.GAS_EMAIL_URL || "").trim();
+  const secret = (process.env.GAS_EMAIL_SECRET || "").trim();
+  const senderName = (process.env.BREVO_SENDER_NAME || DEFAULT_SENDER_NAME).trim();
+
+  if (!url || !url.startsWith("https://")) {
+    return { valid: false, reason: "GAS_EMAIL_URL is missing or invalid" };
+  }
+  if (!secret) {
+    return { valid: false, reason: "GAS_EMAIL_SECRET is not configured" };
+  }
+
+  return { valid: true, url, secret, senderName };
+}
+
+/**
+ * Verifies active email provider configuration safely for /api/health (never exposes secrets).
+ */
+export async function verifyEmailConfig() {
+  const provider = getActiveEmailProvider();
+  if (provider === "gas") {
+    const cfg = getGasConfig();
+    if (!cfg.valid) {
+      return { configured: false, verified: false, provider: "Google Apps Script (HTTPS)", reason: cfg.reason };
+    }
+    return { configured: true, verified: true, provider: "Google Apps Script (HTTPS)" };
+  }
+
+  const cfg = getBrevoConfig();
+  if (!cfg.valid) {
+    return { configured: false, verified: false, provider: "Brevo", reason: cfg.reason };
+  }
+  return { configured: true, verified: true, provider: "Brevo" };
+}
+
+/**
+ * Sends email via Google Apps Script Web App over HTTPS (port 443, no SMTP required).
+ */
+async function sendViaGas({ to, subject, htmlContent, textContent }) {
+  if (!isValidEmail(to)) {
+    return { sent: false, reason: "Invalid or missing recipient email address" };
+  }
+
+  const cfg = getGasConfig();
+  if (!cfg.valid) {
+    return { sent: false, reason: cfg.reason };
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(cfg.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify({
+        secret: cfg.secret,
+        to: String(to).trim(),
+        senderName: cfg.senderName,
+        subject,
+        htmlBody: htmlContent,
+        textBody: textContent
+      }),
+      signal: controller.signal
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok || data?.success !== true) {
+      const errMsg = data?.error || `Apps Script relay rejected request (HTTP ${response.status})`;
+      console.error(`[EMAIL][GAS] Delivery rejected: ${errMsg}`);
+      return { sent: false, reason: errMsg, statusCode: response.status };
+    }
+
+    const messageId = data.messageId || `gas-${Date.now()}`;
+    console.log(`[EMAIL][GAS] Email delivered via HTTPS relay (ID: ${messageId})`);
+    return { sent: true, messageId };
+  } catch (err) {
+    const isTimeout = err?.name === "AbortError";
+    const reason = isTimeout ? "Apps Script relay request timed out" : err?.message || "Network error";
+    console.error(`[EMAIL][GAS] Request failed: ${reason}`);
+    return { sent: false, reason };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Unified transactional email dispatcher (selects Google Apps Script HTTPS or Brevo API)
+ */
+async function sendTransactionalEmail(params) {
+  const provider = getActiveEmailProvider();
+  if (provider === "gas") {
+    return sendViaGas(params);
+  }
+  return sendViaBrevo(params);
+}
+
+/**
+ * Core Brevo transactional email sender with AbortController timeout.
+ */
+async function sendViaBrevo({ to, toName, subject, htmlContent, textContent }) {
+  if (!isValidEmail(to)) {
+    return { sent: false, reason: "Invalid or missing recipient email address" };
+  }
+
+  const cfg = getBrevoConfig();
+  if (!cfg.valid) {
+    return { sent: false, reason: cfg.reason };
+  }
+
+  const payload = {
+    sender: {
+      name: cfg.senderName,
+      email: cfg.senderEmail
+    },
+    to: [
+      {
+        email: String(to).trim(),
+        ...(toName ? { name: String(toName).trim() } : {})
+      }
+    ],
+    subject,
+    htmlContent,
+    textContent
+  };
+
+  if (cfg.replyTo) {
+    payload.replyTo = { email: cfg.replyTo };
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(BREVO_API_URL, {
+      method: "POST",
+      headers: {
+        "api-key": cfg.apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const errMsg = data?.message || data?.code || `Brevo API rejected request (HTTP ${response.status})`;
+      console.error(`[EMAIL][BREVO] Delivery rejected (HTTP ${response.status}): ${errMsg}`);
+      return { sent: false, reason: errMsg, statusCode: response.status };
+    }
+
+    if (!data?.messageId) {
+      console.error("[EMAIL][BREVO] Unexpected response without messageId.");
+      return { sent: false, reason: "Brevo API did not return a messageId confirmation" };
+    }
+
+    console.log(`[EMAIL][BREVO] Email accepted for delivery (MessageID: ${data.messageId})`);
+    return { sent: true, messageId: data.messageId };
+  } catch (err) {
+    const isTimeout = err?.name === "AbortError";
+    const reason = isTimeout ? "Brevo API request timed out" : err?.message || "Network error";
+    console.error(`[EMAIL][BREVO] Request failed: ${reason}`);
+    return { sent: false, reason };
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 /**
  * Sends Welcome / Account Registration confirmation email
- * 
- * @param {object} params
- * @param {string} params.to - Recipient email address
- * @param {string} params.name - User's full name
- * @returns {Promise<{ sent: boolean, reason?: string, messageId?: string }>}
  */
-export async function sendRegistrationEmail({ to, name }) {
-  if (!to) {
-    console.warn("[EMAIL] Registration email skipped: missing recipient address.");
-    return { sent: false, reason: "Missing recipient" };
+export async function sendRegistrationEmail({ to, name, accountNumber, accountType }) {
+  const rawName = (name || "Customer").trim();
+  const safeName = escapeHtml(rawName);
+  const safeAccountNumber = accountNumber ? escapeHtml(accountNumber) : null;
+  const safeAccountType = accountType ? escapeHtml(accountType) : "Savings Account";
+
+  const subject = "Welcome to NexBank | Your Account Has Been Successfully Created";
+
+  const textContent = `Dear ${rawName},
+
+Welcome to NexBank!
+
+We are delighted to confirm that your registration has been successfully completed.${
+    accountNumber ? `\nAccount Number: ${accountNumber}` : ""
   }
+Account Type: ${accountType || "Savings Account"}
 
-  const transporter = getTransporter();
+Your NexBank digital banking journey starts here. You can now access convenient digital banking services, monitor your accounts, and manage your transactions securely.
 
-  if (!transporter) {
-    console.log(
-      "[EMAIL] Notice: SMTP credentials not configured in environment. Skipping welcome email dispatch."
-    );
-    return { sent: false, reason: "SMTP not configured" };
-  }
+Security Reminder:
+- Never share your password or One-Time Password (OTP).
+- NexBank will never ask you to disclose your password or OTP over email or telephone.
+- Contact our support team immediately if you did not initiate this registration.
 
-  const userName = name || "Customer";
-  const subject = "Welcome to NexBank — Registration Successful";
+Warm regards,
+NexBank Customer Relations Team
+Secure Banking. Smarter Tomorrow.`;
 
-  const plainText = `Hello ${userName},
-
-Welcome to NexBank! Your account registration was successful.
-
-You can now sign in to your NexBank account and explore your banking dashboard.
-
-If you did not create this account, please contact our support team.
-
-Thank you,
-NexBank Team`;
-
-  const htmlContent = `
-<!DOCTYPE html>
-<html>
+  const htmlContent = `<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>${subject}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #0b0f19; color: #f3f4f6; margin: 0; padding: 24px; }
-    .container { max-width: 560px; margin: 0 auto; background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 32px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
-    .header { border-bottom: 1px solid #1f2937; padding-bottom: 20px; margin-bottom: 24px; text-align: center; }
-    .logo { font-size: 24px; font-weight: 700; color: #3b82f6; letter-spacing: -0.5px; }
-    .title { font-size: 20px; font-weight: 600; color: #ffffff; margin-bottom: 16px; }
-    p { font-size: 15px; line-height: 1.6; color: #9ca3af; margin: 0 0 16px 0; }
-    .highlight { color: #f3f4f6; font-weight: 500; }
-    .footer { border-top: 1px solid #1f2937; padding-top: 20px; margin-top: 32px; font-size: 13px; color: #6b7280; text-align: center; }
-  </style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
 </head>
-<body>
-  <div class="container">
-    <div class="header">
-      <div class="logo">NexBank</div>
-    </div>
-    <div class="title">Registration Successful</div>
-    <p>Hello <span class="highlight">${userName}</span>,</p>
-    <p>Welcome to <strong>NexBank</strong>! Your account registration was successful.</p>
-    <p>You can now sign in to your NexBank account and explore your banking dashboard.</p>
-    <p>If you did not create this account, please contact our support team immediately.</p>
-    <p>Thank you,<br><strong>NexBank Team</strong></p>
-    <div class="footer">
-      NexBank Digital Banking &bull; Protected with NexShield&trade; Security
-    </div>
-  </div>
+<body style="margin:0;padding:24px 12px;background-color:#f3f4f6;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
+    <tr>
+      <td style="background:#0f172a;padding:26px 32px;">
+        <div style="font-size:22px;font-weight:700;color:#ffffff;">NexBank</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:4px;letter-spacing:0.04em;text-transform:uppercase;">Secure Banking. Smarter Tomorrow.</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:32px;">
+        <h1 style="margin:0 0 18px;font-size:20px;font-weight:700;color:#0f172a;">Your NexBank Account Is Ready</h1>
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#374151;">Dear <strong>${safeName}</strong>,</p>
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#374151;">Welcome to <strong>NexBank</strong>! We are delighted to confirm that your registration has been successfully completed and your account is now active.</p>
+
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+          <tr>
+            <td style="padding:16px 20px;">
+              ${
+                safeAccountNumber
+                  ? `<div style="font-size:13px;color:#64748b;margin-bottom:6px;">Account Number: <strong style="color:#0f172a;font-family:monospace;">${safeAccountNumber}</strong></div>`
+                  : ""
+              }
+              <div style="font-size:13px;color:#64748b;">Account Type: <strong style="color:#0f172a;">${safeAccountType}</strong></div>
+            </td>
+          </tr>
+        </table>
+
+        <div style="margin:20px 0;padding:16px 20px;background:#fefce8;border-left:4px solid #eab308;border-radius:6px;">
+          <div style="font-size:14px;font-weight:700;color:#854d0e;margin-bottom:8px;">Security Reminder</div>
+          <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.6;color:#713f12;">
+            <li>Never share your password or One-Time Password (OTP).</li>
+            <li>NexBank will never ask for your password or OTP via email or phone.</li>
+            <li>Contact our support team immediately if you did not initiate this registration.</li>
+          </ul>
+        </div>
+
+        <p style="margin:14px 0 0;font-size:14px;line-height:1.6;color:#111827;">
+          Warm regards,<br/>
+          <strong>NexBank Customer Relations Team</strong>
+        </p>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 
-  try {
-    const info = await transporter.sendMail({
-      from: getSenderAddress(),
-      to,
-      subject,
-      text: plainText,
-      html: htmlContent
-    });
-
-    console.log(`[EMAIL] Registration welcome email delivered successfully to: ${to} (MessageID: ${info.messageId})`);
-    return { sent: true, messageId: info.messageId };
-  } catch (err) {
-    console.error(`[EMAIL] Failed to send registration email to ${to}: ${err.message}`);
-    return { sent: false, reason: err.message };
-  }
+  return sendTransactionalEmail({ to, toName: rawName, subject, htmlContent, textContent });
 }
 
 /**
- * Sends Login Confirmation security email
- * 
- * @param {object} params
- * @param {string} params.to - Recipient email address
- * @param {string} params.name - User's full name
- * @param {string} [params.timestamp] - Sign-in timestamp
- * @returns {Promise<{ sent: boolean, reason?: string, messageId?: string }>}
+ * Sends 6-digit Two-Factor Authentication (2FA) Login OTP email
  */
-export async function sendLoginEmail({ to, name, timestamp }) {
-  if (!to) {
-    console.warn("[EMAIL] Login email skipped: missing recipient address.");
-    return { sent: false, reason: "Missing recipient" };
+export async function sendLoginOtpEmail({
+  to,
+  name,
+  otp,
+  expiresInMinutes = 5,
+  timestamp,
+  deviceInfo,
+  ipAddress
+}) {
+  if (!otp) {
+    return { sent: false, reason: "Missing OTP" };
   }
 
-  const transporter = getTransporter();
+  const rawName = (name || "Customer").trim();
+  const safeName = escapeHtml(rawName);
+  const safeOtp = escapeHtml(otp);
+  const signInTime = timestamp || new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  const safeTime = escapeHtml(signInTime);
+  const safeDevice = escapeHtml(deviceInfo || "Web Browser");
+  const safeIp = escapeHtml(ipAddress || "127.0.0.1");
 
-  if (!transporter) {
-    console.log(
-      "[EMAIL] Notice: SMTP credentials not configured in environment. Skipping login notification dispatch."
-    );
-    return { sent: false, reason: "SMTP not configured" };
-  }
+  const subject = "NexBank Security Verification | Your Login OTP";
 
-  const userName = name || "Customer";
-  const loginTime = timestamp || new Date().toUTCString();
-  const subject = "NexBank — Login Successful";
+  const textContent = `Dear ${rawName},
 
-  const plainText = `Hello ${userName},
+We received a login verification request for your NexBank account.
 
-You have successfully signed in to your NexBank account.
+Your One-Time Password (OTP): ${otp}
 
-Login time: ${loginTime}
+This OTP expires in ${expiresInMinutes} minutes and can only be used once.
 
-If this wasn't you, please reset your password and contact NexBank support.
+Login Details:
+- Time: ${signInTime}
+- Device: ${deviceInfo || "Web Browser"}
+- IP Address: ${ipAddress || "127.0.0.1"}
 
-Thank you,
-NexBank Team`;
+Security Warning:
+Never share this OTP with anyone, including anyone claiming to represent NexBank. If you did not attempt to sign in, ignore this message and contact NexBank support.
 
-  const htmlContent = `
-<!DOCTYPE html>
-<html>
+Warm regards,
+NexBank Security Team`;
+
+  const htmlContent = `<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>${subject}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #0b0f19; color: #f3f4f6; margin: 0; padding: 24px; }
-    .container { max-width: 560px; margin: 0 auto; background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 32px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
-    .header { border-bottom: 1px solid #1f2937; padding-bottom: 20px; margin-bottom: 24px; text-align: center; }
-    .logo { font-size: 24px; font-weight: 700; color: #3b82f6; letter-spacing: -0.5px; }
-    .title { font-size: 20px; font-weight: 600; color: #ffffff; margin-bottom: 16px; }
-    .badge { display: inline-block; padding: 4px 10px; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px; font-size: 13px; font-weight: 600; margin-bottom: 16px; }
-    p { font-size: 15px; line-height: 1.6; color: #9ca3af; margin: 0 0 16px 0; }
-    .highlight { color: #f3f4f6; font-weight: 500; }
-    .time-card { background: #1f2937; border-radius: 8px; padding: 12px 16px; margin: 16px 0; font-family: monospace; font-size: 14px; color: #e5e7eb; }
-    .footer { border-top: 1px solid #1f2937; padding-top: 20px; margin-top: 32px; font-size: 13px; color: #6b7280; text-align: center; }
-  </style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
 </head>
-<body>
-  <div class="container">
-    <div class="header">
-      <div class="logo">NexBank</div>
-    </div>
-    <div class="badge">&bull; Security Notice</div>
-    <div class="title">Login Successful</div>
-    <p>Hello <span class="highlight">${userName}</span>,</p>
-    <p>You have successfully signed in to your NexBank account.</p>
-    <div class="time-card">
-      Login time: <strong>${loginTime}</strong>
-    </div>
-    <p>If this wasn't you, please reset your password and contact NexBank support immediately.</p>
-    <p>Thank you,<br><strong>NexBank Team</strong></p>
-    <div class="footer">
-      NexBank Digital Banking &bull; Protected with NexShield&trade; Security
-    </div>
-  </div>
+<body style="margin:0;padding:24px 12px;background-color:#f3f4f6;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
+    <tr>
+      <td style="background:#0f172a;padding:26px 32px;">
+        <div style="font-size:22px;font-weight:700;color:#ffffff;">NexBank</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:4px;letter-spacing:0.04em;text-transform:uppercase;">Two-Factor Login Verification</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:32px;">
+        <h1 style="margin:0 0 18px;font-size:20px;font-weight:700;color:#0f172a;">Verify Your Identity</h1>
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#374151;">Dear <strong>${safeName}</strong>,</p>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#374151;">Use the One-Time Password (OTP) below to complete your sign-in to NexBank:</p>
+
+        <div style="margin:22px 0;padding:20px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;text-align:center;">
+          <div style="font-size:12px;font-weight:600;color:#166534;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Login Verification OTP</div>
+          <div style="font-size:34px;font-weight:800;letter-spacing:0.22em;color:#065f46;font-family:monospace;">${safeOtp}</div>
+          <div style="font-size:13px;color:#15803d;margin-top:8px;">Expires in <strong>${expiresInMinutes} minutes</strong> &bull; Single-use only</div>
+        </div>
+
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+          <tr>
+            <td style="padding:14px 18px;font-size:13px;line-height:1.6;color:#475569;">
+              <div><strong>Time:</strong> ${safeTime}</div>
+              <div><strong>Device:</strong> ${safeDevice}</div>
+              <div><strong>IP Address:</strong> ${safeIp}</div>
+            </td>
+          </tr>
+        </table>
+
+        <div style="margin:20px 0;padding:14px 18px;background:#fef2f2;border-left:4px solid #dc2626;border-radius:6px;">
+          <div style="font-size:13.5px;font-weight:700;color:#991b1b;margin-bottom:4px;">Security Warning</div>
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#7f1d1d;">
+            Never share this OTP with anyone. NexBank staff will never ask for your OTP. If you did not initiate this login, contact NexBank support immediately.
+          </p>
+        </div>
+
+        <p style="margin:18px 0 0;font-size:14px;line-height:1.6;color:#111827;">
+          Warm regards,<br/>
+          <strong>NexBank Security Team</strong>
+        </p>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 
-  try {
-    const info = await transporter.sendMail({
-      from: getSenderAddress(),
-      to,
-      subject,
-      text: plainText,
-      html: htmlContent
-    });
+  return sendTransactionalEmail({ to, toName: rawName, subject, htmlContent, textContent });
+}
 
-    console.log(`[EMAIL] Login confirmation email delivered successfully to: ${to} (MessageID: ${info.messageId})`);
-    return { sent: true, messageId: info.messageId };
-  } catch (err) {
-    console.error(`[EMAIL] Failed to send login email to ${to}: ${err.message}`);
-    return { sent: false, reason: err.message };
-  }
+/**
+ * Sends Login Confirmation security notification
+ */
+export async function sendLoginEmail({ to, name, timestamp }) {
+  const safeName = escapeHtml(name || "Customer");
+  const signInTime = escapeHtml(timestamp || new Date().toLocaleString());
+  const subject = "NexBank Security Alert — New Sign-In Detected";
+  const textContent = `Hello ${name || "Customer"}, a new sign-in to your NexBank account was detected at ${signInTime}.`;
+  const htmlContent = `<p>Hello <strong>${safeName}</strong>,</p><p>A new sign-in to your NexBank account was detected at <strong>${signInTime}</strong>.</p><p>Warm regards,<br/><strong>NexBank Security Team</strong></p>`;
+
+  return sendTransactionalEmail({ to, toName: name, subject, htmlContent, textContent });
 }
 
 export default {
+  getBrevoConfig,
+  verifyEmailConfig,
   sendRegistrationEmail,
+  sendLoginOtpEmail,
   sendLoginEmail
 };

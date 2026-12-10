@@ -3,6 +3,8 @@ import {
   getCurrentUser,
   getAuthToken,
   loginUser as serviceLoginUser,
+  verifyLoginOtp as serviceVerifyLoginOtp,
+  resendLoginOtp as serviceResendLoginOtp,
   registerUser as serviceRegisterUser,
   logoutUser as serviceLogoutUser,
   updateStoredUserProfile,
@@ -54,15 +56,34 @@ export function AuthProvider({ children }) {
   }, []);
 
   /**
-   * Login handler
+   * Login handler (Stage 1: verifies credentials & triggers email OTP; does not authenticate until Stage 2)
    */
   const login = useCallback(async (email, password, rememberMe = false) => {
     const result = await serviceLoginUser(email, password, rememberMe);
+    if (result.success && !result.requiresOtp && result.user) {
+      setCurrentUser(result.user);
+      setAuthTokenState(getAuthToken());
+    }
+    return result;
+  }, []);
+
+  /**
+   * Stage 2 OTP Verification handler
+   */
+  const verifyOtp = useCallback(async ({ challengeId, otp, email, rememberMe = false }) => {
+    const result = await serviceVerifyLoginOtp({ challengeId, otp, email, rememberMe });
     if (result.success && result.user) {
       setCurrentUser(result.user);
       setAuthTokenState(getAuthToken());
     }
     return result;
+  }, []);
+
+  /**
+   * Resend OTP handler
+   */
+  const resendOtp = useCallback(async (challengeId) => {
+    return serviceResendLoginOtp(challengeId);
   }, []);
 
   /**
@@ -104,6 +125,8 @@ export function AuthProvider({ children }) {
     isAdmin: currentUser?.role === "admin",
     isLoading,
     login,
+    verifyOtp,
+    resendOtp,
     register,
     updateProfile,
     logout,

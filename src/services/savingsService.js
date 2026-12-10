@@ -172,6 +172,7 @@ export async function fetchGoals() {
  * @param {object} goalData
  * @param {string} goalData.name - Title of the savings goal
  * @param {number|string} goalData.targetAmount - Target savings balance
+ * @param {number|string} [goalData.savedAmount=0] - Initial saved balance
  * @param {string} goalData.targetDate - Target completion deadline
  * @param {string} [goalData.category='General'] - Savings category
  * @returns {Promise<SavingsGoal>} Created savings goal record

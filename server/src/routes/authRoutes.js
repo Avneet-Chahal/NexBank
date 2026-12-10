@@ -5,10 +5,14 @@ import {
   findUserByEmail,
   createUser,
   verifyPassword,
-  sanitizeUser
+  sanitizeUser,
+  updateFallbackUser
 } from "../data/userStore.js";
 import { User } from "../models/User.js";
+import { Account } from "../models/Account.js";
 import { Session } from "../models/Session.js";
+import { LoginOTP } from "../models/LoginOTP.js";
+import { SecurityLog } from "../models/SecurityLog.js";
 import { PasswordReset } from "../models/PasswordReset.js";
 import { isDbConnected } from "../config/db.js";
 import {
@@ -16,15 +20,25 @@ import {
   validateLoginInput
 } from "../middleware/authValidation.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
-import { loginRateLimiter, passwordResetRateLimiter } from "../middleware/rateLimiter.js";
+import {
+  loginRateLimiter,
+  passwordResetRateLimiter,
+  otpVerifyRateLimiter,
+  otpResendRateLimiter
+} from "../middleware/rateLimiter.js";
 import {
   parseUserAgent,
   getClientIp,
   validatePasswordStrength,
   generateSecureToken,
   hashToken,
+  generateNumericOtp,
+  hashOtp,
+  verifyOtpHash,
+  maskEmail,
   recordSecurityEvent
 } from "../utils/securityUtils.js";
+import { sendRegistrationEmail, sendLoginOtpEmail } from "../utils/emailService.js";
 
 const router = Router();
 
@@ -37,14 +51,14 @@ function logAuthFlow(event, details = {}) {
 /**
  * Signs a JSON Web Token (JWT) with standard claims, role and optional sessionId
  */
-function generateToken(user, sessionId = null) {
+function generateToken(user, sessionId = null, rememberMe = false) {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     throw new Error("JWT_SECRET is not configured in server environment.");
   }
 
   const userId = user._id ? user._id.toString() : user.id;
-  const expiresIn = process.env.JWT_EXPIRES_IN || "24h";
+  const expiresIn = rememberMe ? "7d" : process.env.JWT_EXPIRES_IN || "24h";
 
   const payload = {
     id: userId,
@@ -120,6 +134,18 @@ router.post("/register", validateRegisterInput, async (req, res, next) => {
         role: "customer"
       });
 
+      await Account.create({
+        user: newDbUser._id,
+        accountNumber: newDbUser.accountNumber,
+        accountType: newDbUser.accountType,
+        nickname: "Primary Account",
+        balance: newDbUser.balance,
+        currency: newDbUser.currency,
+        accountStatus: newDbUser.accountStatus || "Active",
+        isPrimary: true,
+        isExternal: false
+      }).catch(() => {});
+
       const sanitized = newDbUser.toJSON();
       const sessionIdentifier = `SES-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
       const device = parseUserAgent(req.headers["user-agent"]);
@@ -142,9 +168,29 @@ router.post("/register", validateRegisterInput, async (req, res, next) => {
         metadata: { action: "User Registered" }
       });
 
+      // Send welcome email once after successful registration
+      const emailResult = await sendRegistrationEmail({
+        to: newDbUser.email,
+        name: newDbUser.name,
+        accountNumber: newDbUser.accountNumber,
+        accountType: newDbUser.accountType
+      });
+
+      await recordSecurityEvent({
+        user: newDbUser,
+        eventType: emailResult.sent ? "REGISTRATION_EMAIL_SENT" : "REGISTRATION_EMAIL_FAILED",
+        status: emailResult.sent ? "SUCCESS" : "WARNING",
+        req,
+        metadata: {
+          messageId: emailResult.messageId || null,
+          reason: emailResult.reason || null
+        }
+      });
+
       return res.status(201).json({
         success: true,
         message: "Your NexBank account has been created successfully.",
+        emailSent: emailResult.sent,
         token,
         sessionId: sessionIdentifier,
         user: sanitized,
@@ -320,76 +366,463 @@ router.post("/login", logLoginRoute, loginRateLimiter, validateLoginInput, async
       // Password matches: reset failed login attempts counter
       await user.resetLoginAttempts();
 
-      // Create persistent session
-      const sessionIdentifier = `SES-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
-      const device = parseUserAgent(userAgent);
-      const sessionExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h session
-
-      const session = await Session.create({
+      // Account-based sliding window OTP abuse protection (max 8 OTP sends per 15 min across challenges)
+      const otpWindowStart = new Date(Date.now() - 15 * 60 * 1000);
+      const recentAccountOtpCount = await SecurityLog.countDocuments({
         user: user._id,
-        sessionIdentifier,
-        device,
-        ipAddress: clientIp,
-        expiresAt: sessionExpiresAt,
-        status: "active"
+        eventType: { $in: ["LOGIN_OTP_REQUESTED", "LOGIN_OTP_RESENT"] },
+        timestamp: { $gte: otpWindowStart }
       });
 
-      const sanitized = user.toJSON();
-      const token = generateToken(sanitized, sessionIdentifier);
+      if (recentAccountOtpCount >= 8) {
+        return res.status(429).json({
+          success: false,
+          error: {
+            message: "Too many OTP verification requests for this account. Please wait 15 minutes before trying again.",
+            statusCode: 429
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      // Invalidate any prior unconsumed OTP challenges for this user
+      await LoginOTP.updateMany(
+        { user: user._id, consumed: false },
+        { $set: { consumed: true } }
+      );
+
+      // Generate cryptographically secure 6-digit OTP and login challenge
+      const challengeId = crypto.randomBytes(24).toString("hex");
+      const otp = generateNumericOtp();
+      const otpHash = hashOtp(otp, challengeId);
+      const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+      const device = parseUserAgent(userAgent);
+      const deviceSummary = `${device.browser} on ${device.os}`;
+
+      await LoginOTP.create({
+        user: user._id,
+        challengeId,
+        otpHash,
+        expiresAt,
+        attempts: 0,
+        resendCount: 0,
+        lastSentAt: new Date(),
+        consumed: false,
+        rememberMe: Boolean(req.body?.rememberMe),
+        ipAddress: clientIp,
+        userAgent: deviceSummary
+      });
 
       await recordSecurityEvent({
         user,
-        eventType: "LOGIN_SUCCESS",
+        eventType: "LOGIN_OTP_REQUESTED",
         status: "SUCCESS",
         req,
-        metadata: { sessionId: sessionIdentifier, device: `${device.browser} on ${device.os}` }
+        metadata: { challengeId, device: deviceSummary }
+      });
+
+      // Deliver 6-digit OTP to user's registered email address
+      const emailResult = await sendLoginOtpEmail({
+        to: user.email,
+        name: user.name,
+        otp,
+        expiresInMinutes: 5,
+        timestamp: new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
+        deviceInfo: deviceSummary,
+        ipAddress: clientIp
+      });
+
+      if (!emailResult.sent) {
+        // Fail closed: invalidate challenge and do NOT issue JWT or session
+        await LoginOTP.updateOne({ challengeId }, { $set: { consumed: true } });
+
+        await recordSecurityEvent({
+          user,
+          eventType: "LOGIN_OTP_FAILED",
+          status: "FAILED",
+          req,
+          metadata: { challengeId, reason: emailResult.reason || "SMTP delivery failed" }
+        });
+
+        return res.status(503).json({
+          success: false,
+          error: {
+            message:
+              "Unable to deliver your verification OTP email right now. Login cannot proceed without email two-factor verification.",
+            statusCode: 503
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      await recordSecurityEvent({
+        user,
+        eventType: "LOGIN_OTP_SENT",
+        status: "SUCCESS",
+        req,
+        metadata: { challengeId, messageId: emailResult.messageId || null, device: deviceSummary }
       });
 
       return res.status(200).json({
         success: true,
-        message: `Welcome back, ${sanitized.name}! Sign in successful.`,
-        token,
-        sessionId: sessionIdentifier,
-        user: sanitized,
+        requiresOtp: true,
+        challengeId,
+        maskedEmail: maskEmail(user.email),
+        expiresInSeconds: 300,
+        resendCooldownSeconds: 60,
+        message: "A 6-digit verification code has been sent to your registered email address.",
         timestamp: new Date().toISOString()
       });
     }
 
-    // B. Development fallback
-    const user = findUserByEmail(email);
-    logAuthFlow("Fallback user lookup completed", { found: Boolean(user) });
-    if (!user) {
+    // Fail closed if MongoDB is offline (never bypass email OTP verification in offline mode)
+    return res.status(503).json({
+      success: false,
+      error: {
+        message: "Email two-factor authentication requires an active database connection. Please try again shortly.",
+        statusCode: 503
+      },
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route   POST /api/auth/verify-login-otp
+ * @desc    Stage 2 of 2FA Login: Verify 6-digit email OTP, consume challenge atomically, create session & issue JWT
+ * @access  Public (requires valid Stage 1 challengeId + OTP)
+ */
+router.post("/verify-login-otp", otpVerifyRateLimiter, async (req, res, next) => {
+  try {
+    if (!isDbConnected()) {
+      return res.status(503).json({
+        success: false,
+        error: { message: "Authentication service unavailable without database connection.", statusCode: 503 }
+      });
+    }
+
+    const { challengeId, otp } = req.body || {};
+    const cleanChallengeId = String(challengeId || "").trim();
+    const cleanOtp = String(otp || "").trim();
+
+    if (!cleanChallengeId || !/^\d{6}$/.test(cleanOtp)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Please enter a valid 6-digit verification code.", statusCode: 400 }
+      });
+    }
+
+    const challenge = await LoginOTP.findOne({ challengeId: cleanChallengeId });
+    if (!challenge) {
+      return res.status(401).json({
+        success: false,
+        error: { message: "Invalid or expired login verification session. Please sign in again.", statusCode: 401 }
+      });
+    }
+
+    const user = await User.findById(challenge.user);
+    if (!user || user.accountStatus !== "Active") {
+      await LoginOTP.updateOne({ _id: challenge._id }, { $set: { consumed: true } });
+      return res.status(403).json({
+        success: false,
+        error: { message: "Account is unavailable or suspended. Please contact customer support.", statusCode: 403 }
+      });
+    }
+
+    if (challenge.consumed) {
+      return res.status(401).json({
+        success: false,
+        error: { message: "This verification code has already been used or invalidated. Please sign in again.", statusCode: 401 }
+      });
+    }
+
+    if (challenge.expiresAt.getTime() < Date.now()) {
+      await LoginOTP.updateOne({ _id: challenge._id }, { $set: { consumed: true } });
+      await recordSecurityEvent({
+        user,
+        eventType: "LOGIN_OTP_EXPIRED",
+        status: "WARNING",
+        req,
+        metadata: { challengeId: cleanChallengeId }
+      });
+
       return res.status(401).json({
         success: false,
         error: {
-          message: "Invalid email or password. Please verify your credentials.",
-          statusCode: 401
-        },
-        timestamp: new Date().toISOString()
+          message: "Your verification code has expired. Please request a new OTP or sign in again.",
+          statusCode: 401,
+          code: "OTP_EXPIRED"
+        }
       });
     }
 
-    const isMatch = await verifyPassword(password, user.passwordHash);
-    logAuthFlow("Fallback password comparison completed", { matched: isMatch });
-    if (!isMatch) {
+    if (challenge.attempts >= 5) {
+      await LoginOTP.updateOne({ _id: challenge._id }, { $set: { consumed: true } });
+      return res.status(429).json({
+        success: false,
+        error: {
+          message: "Maximum OTP verification attempts exceeded. Please sign in again to request a new code.",
+          statusCode: 429,
+          code: "OTP_MAX_ATTEMPTS"
+        }
+      });
+    }
+
+    const isValid = verifyOtpHash(cleanOtp, cleanChallengeId, challenge.otpHash);
+    if (!isValid) {
+      const updated = await LoginOTP.findOneAndUpdate(
+        { _id: challenge._id, consumed: false },
+        { $inc: { attempts: 1 } },
+        { new: true }
+      );
+      const currentAttempts = updated ? updated.attempts : challenge.attempts + 1;
+      const exhausted = currentAttempts >= 5;
+      if (exhausted) {
+        await LoginOTP.updateOne({ _id: challenge._id }, { $set: { consumed: true } });
+      }
+
+      await recordSecurityEvent({
+        user,
+        eventType: "LOGIN_OTP_FAILED",
+        status: "FAILED",
+        req,
+        metadata: { challengeId: cleanChallengeId, attempts: currentAttempts }
+      });
+
+      return res.status(exhausted ? 429 : 401).json({
+        success: false,
+        error: {
+          message: exhausted
+            ? "Maximum OTP verification attempts exceeded. Please sign in again."
+            : `Invalid verification code. ${Math.max(0, 5 - currentAttempts)} attempt(s) remaining.`,
+          statusCode: exhausted ? 429 : 401,
+          attemptsRemaining: Math.max(0, 5 - currentAttempts)
+        }
+      });
+    }
+
+    // Atomic single-use consumption to prevent concurrent double-consumption
+    const consumedChallenge = await LoginOTP.findOneAndUpdate(
+      {
+        _id: challenge._id,
+        consumed: false,
+        expiresAt: { $gt: new Date() },
+        attempts: { $lt: 5 }
+      },
+      {
+        $set: { consumed: true, verifiedAt: new Date() }
+      },
+      { new: true }
+    );
+
+    if (!consumedChallenge) {
       return res.status(401).json({
         success: false,
         error: {
-          message: "Invalid email or password. Please verify your credentials.",
+          message: "This verification code has already been used or expired. Please sign in again.",
           statusCode: 401
-        },
-        timestamp: new Date().toISOString()
+        }
       });
     }
 
-    const sanitizedUser = sanitizeUser(user);
-    const token = generateToken(sanitizedUser);
+    // Update lastLoginAt and create persistent session + JWT
+    const loginTimestamp = new Date();
+    user.lastLoginAt = loginTimestamp;
+    await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: loginTimestamp } }).catch(() => {});
 
-    res.status(200).json({
+    const sessionIdentifier = `SES-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+    const device = parseUserAgent(req.headers["user-agent"] || "");
+    const sessionDurationMs = consumedChallenge.rememberMe ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+
+    await Session.create({
+      user: user._id,
+      sessionIdentifier,
+      device,
+      ipAddress: getClientIp(req),
+      expiresAt: new Date(Date.now() + sessionDurationMs),
+      status: "active"
+    });
+
+    const sanitized = user.toJSON();
+    const token = generateToken(sanitized, sessionIdentifier, consumedChallenge.rememberMe);
+
+    await recordSecurityEvent({
+      user,
+      eventType: "LOGIN_OTP_VERIFIED",
+      status: "SUCCESS",
+      req,
+      metadata: { challengeId: cleanChallengeId, sessionId: sessionIdentifier }
+    });
+
+    await recordSecurityEvent({
+      user,
+      eventType: "LOGIN_SUCCESS",
+      status: "SUCCESS",
+      req,
+      metadata: { sessionId: sessionIdentifier, device: `${device.browser} on ${device.os}`, twoFactor: "EMAIL_OTP" }
+    });
+
+    return res.status(200).json({
       success: true,
-      message: `Welcome back, ${sanitizedUser.name}! Sign in successful.`,
+      message: `Welcome back, ${sanitized.name}! Sign in successful.`,
       token,
-      user: sanitizedUser,
+      sessionId: sessionIdentifier,
+      user: sanitized,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route   POST /api/auth/resend-login-otp
+ * @desc    Resend 6-digit email OTP with 60s cooldown, max 3 resends, and previous OTP invalidation
+ * @access  Public (requires valid unconsumed challengeId)
+ */
+router.post("/resend-login-otp", otpResendRateLimiter, async (req, res, next) => {
+  try {
+    if (!isDbConnected()) {
+      return res.status(503).json({
+        success: false,
+        error: { message: "Authentication service unavailable without database connection.", statusCode: 503 }
+      });
+    }
+
+    const { challengeId } = req.body || {};
+    const cleanChallengeId = String(challengeId || "").trim();
+    if (!cleanChallengeId) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Challenge identifier is required.", statusCode: 400 }
+      });
+    }
+
+    const challenge = await LoginOTP.findOne({ challengeId: cleanChallengeId, consumed: false });
+    if (!challenge) {
+      return res.status(404).json({
+        success: false,
+        error: { message: "Login challenge not found or already completed. Please sign in again.", statusCode: 404 }
+      });
+    }
+
+    const user = await User.findById(challenge.user);
+    if (!user || user.accountStatus !== "Active") {
+      await LoginOTP.updateOne({ _id: challenge._id }, { $set: { consumed: true } });
+      return res.status(403).json({
+        success: false,
+        error: { message: "Account is unavailable or suspended.", statusCode: 403 }
+      });
+    }
+
+    if (challenge.resendCount >= 3) {
+      return res.status(429).json({
+        success: false,
+        error: {
+          message: "Maximum OTP resend limit (3) reached for this login session. Please sign in again.",
+          statusCode: 429
+        }
+      });
+    }
+
+    const elapsedMs = Date.now() - new Date(challenge.lastSentAt).getTime();
+    if (elapsedMs < 60000) {
+      const retryAfterSeconds = Math.ceil((60000 - elapsedMs) / 1000);
+      return res.status(429).json({
+        success: false,
+        error: {
+          message: `Please wait ${retryAfterSeconds} second(s) before requesting a new verification code.`,
+          statusCode: 429,
+          retryAfterSeconds
+        }
+      });
+    }
+
+    // Account-based sliding window OTP abuse protection across challenges
+    const otpWindowStart = new Date(Date.now() - 15 * 60 * 1000);
+    const recentAccountOtpCount = await SecurityLog.countDocuments({
+      user: user._id,
+      eventType: { $in: ["LOGIN_OTP_REQUESTED", "LOGIN_OTP_RESENT"] },
+      timestamp: { $gte: otpWindowStart }
+    });
+    if (recentAccountOtpCount >= 8) {
+      return res.status(429).json({
+        success: false,
+        error: {
+          message: "Too many OTP requests for this account. Please wait 15 minutes before trying again.",
+          statusCode: 429
+        }
+      });
+    }
+
+    const newOtp = generateNumericOtp();
+    const newOtpHash = hashOtp(newOtp, cleanChallengeId);
+    const newExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    const device = parseUserAgent(req.headers["user-agent"] || "");
+    const deviceSummary = `${device.browser} on ${device.os}`;
+    const clientIp = getClientIp(req);
+
+    // Send email first before overwriting or fail closed if SMTP fails
+    const emailResult = await sendLoginOtpEmail({
+      to: user.email,
+      name: user.name,
+      otp: newOtp,
+      expiresInMinutes: 5,
+      timestamp: new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
+      deviceInfo: deviceSummary,
+      ipAddress: clientIp
+    });
+
+    if (!emailResult.sent) {
+      await recordSecurityEvent({
+        user,
+        eventType: "LOGIN_OTP_FAILED",
+        status: "FAILED",
+        req,
+        metadata: { challengeId: cleanChallengeId, reason: emailResult.reason || "SMTP resend failed" }
+      });
+
+      return res.status(503).json({
+        success: false,
+        error: {
+          message: "Unable to resend verification OTP email right now. Please try again shortly.",
+          statusCode: 503
+        }
+      });
+    }
+
+    const updated = await LoginOTP.findOneAndUpdate(
+      { _id: challenge._id, consumed: false },
+      {
+        $set: {
+          otpHash: newOtpHash,
+          expiresAt: newExpiresAt,
+          attempts: 0,
+          lastSentAt: new Date()
+        },
+        $inc: { resendCount: 1 }
+      },
+      { new: true }
+    );
+
+    await recordSecurityEvent({
+      user,
+      eventType: "LOGIN_OTP_RESENT",
+      status: "SUCCESS",
+      req,
+      metadata: { challengeId: cleanChallengeId, resendCount: updated?.resendCount || challenge.resendCount + 1 }
+    });
+
+    return res.status(200).json({
+      success: true,
+      challengeId: cleanChallengeId,
+      maskedEmail: maskEmail(user.email),
+      expiresInSeconds: 300,
+      resendCooldownSeconds: 60,
+      resendsRemaining: Math.max(0, 3 - (updated?.resendCount || challenge.resendCount + 1)),
+      message: "A new 6-digit verification code has been sent to your registered email address.",
       timestamp: new Date().toISOString()
     });
   } catch (error) {

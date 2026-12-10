@@ -166,10 +166,28 @@ export async function optionalAuth(req, res, next) {
 }
 
 /**
- * Role-Based Authorization Guard: Requires admin role
+ * Returns the designated administrator email configured in backend environment variables.
+ * Uses INITIAL_ADMIN_EMAIL, falling back to BREVO_SENDER_EMAIL or ADMIN_EMAIL.
+ */
+export function getDesignatedAdminEmail() {
+  return (
+    process.env.INITIAL_ADMIN_EMAIL ||
+    process.env.BREVO_SENDER_EMAIL ||
+    process.env.ADMIN_EMAIL ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Role-Based Authorization Guard: Requires admin role AND configured designated admin email
  */
 export function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== "admin") {
+  const designatedEmail = getDesignatedAdminEmail();
+  const userEmail = (req.user?.email || "").trim().toLowerCase();
+
+  if (!designatedEmail || !req.user || req.user.role !== "admin" || userEmail !== designatedEmail) {
     return res.status(403).json({
       success: false,
       error: {

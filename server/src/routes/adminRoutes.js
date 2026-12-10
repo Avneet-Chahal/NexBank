@@ -1,6 +1,6 @@
 import { Router } from "express";
 import mongoose from "mongoose";
-import { requireAuth, requireAdmin } from "../middleware/authMiddleware.js";
+import { requireAuth, requireAdmin, getDesignatedAdminEmail } from "../middleware/authMiddleware.js";
 import { isDbConnected } from "../config/db.js";
 
 // Models
@@ -19,8 +19,16 @@ import { AccountClosureRequest } from "../models/AccountClosureRequest.js";
 import { getActiveTransactionQuery } from "../utils/activeTransactionQuery.js";
 
 // Utilities & Services
-import { recordSecurityEvent } from "../utils/securityUtils.js";
+import { recordSecurityEvent, validatePasswordStrength } from "../utils/securityUtils.js";
 import { getActiveAiProvider } from "../services/aiProvider.js";
+import {
+  listFallbackUsers,
+  findUserByEmail as findFallbackUserByEmail,
+  findUserById as findFallbackUserById,
+  createUser as createFallbackUser,
+  updateFallbackUser,
+  deactivateFallbackUser
+} from "../data/userStore.js";
 
 const router = Router();
 
@@ -40,13 +48,20 @@ router.use(requireAdmin);
 router.get("/dashboard", async (req, res, next) => {
   try {
     if (!isDbConnected()) {
+      const fbUsers = listFallbackUsers();
       return res.status(200).json({
         success: true,
         source: "In-Memory Simulation",
         data: {
-          users: { totalUsers: 2, activeUsers: 2, suspendedUsers: 0, customers: 1, admins: 1 },
+          users: {
+            totalUsers: fbUsers.length,
+            activeUsers: fbUsers.filter((u) => u.accountStatus === "Active").length,
+            suspendedUsers: fbUsers.filter((u) => u.accountStatus === "Suspended").length,
+            customers: fbUsers.filter((u) => u.role === "customer").length,
+            admins: fbUsers.filter((u) => u.role === "admin").length
+          },
           accounts: { totalAccounts: 2, internalAccounts: 2, externalAccounts: 0, totalInternalBalance: 125000 },
-          transactions: { totalTransactions: 5, completedTransactions: 5, totalVolume: 45000, monthlyTrends: [] },
+          transactions: { totalTransactions: 5, completedTransactions: 5, pendingTransactions: 0, totalVolume: 45000, monthlyTrends: [] },
           imports: { totalBatches: 0, totalImportedRows: 0 },
           support: { totalTickets: 0, openTickets: 0, inReviewTickets: 0, resolvedTickets: 0 },
           nexai: { totalQueries: 0, blockedQueries: 0, activeProvider: "Deterministic Rule Engine" }
@@ -102,13 +117,14 @@ router.get("/dashboard", async (req, res, next) => {
     const [
       totalTransactions,
       completedTransactions,
+      pendingTransactions,
       reversedOrFailedTransactions,
       txVolumeAgg,
       monthlyTrendsAgg
     ] = await Promise.all([
       Transaction.countDocuments(txFilter),
-      Transaction.countDocuments({ ...txFilter, status: "Completed", isReversed: { $ne: true } }),
-      Transaction.countDocuments({ ...txFilter, status: { $in: ["Failed", "Cancelled", "Reversed", "Reverted"] } }),
+      Transaction.countDocuments({ ...txFilter, status: "Completed" }),
+      Transaction.countDocuments({ ...txFilter, status: { $in: ["Failed", "Cancelled", "Reversed"] } }),
       Transaction.aggregate([
         { $match: { ...txFilter, ...getActiveTransactionQuery() } },
         { $group: { _id: null, total: { $sum: "$amount" } } }
@@ -196,6 +212,7 @@ router.get("/dashboard", async (req, res, next) => {
         transactions: {
           totalTransactions,
           completedTransactions,
+          pendingTransactions,
           reversedOrFailedTransactions,
           totalVolume: Math.round(totalVolume * 100) / 100,
           monthlyTrends
@@ -236,7 +253,11 @@ router.get("/dashboard", async (req, res, next) => {
  */
 router.get("/users", async (req, res, next) => {
   try {
-    const { search, status, role, page = 1, limit = 20, sortBy = "createdAt" } = req.query;
+    const { search, status, role, page = 1, limit = 20, sortBy = "createdAt", sortOrder = "desc" } = req.query;
+
+    const allowedSortFields = ["createdAt", "lastLoginAt", "name", "email", "role", "accountStatus", "balance"];
+    const safeSortBy = allowedSortFields.includes(sortBy) ? sortBy : "createdAt";
+    const safeSortDir = sortOrder === "asc" ? 1 : -1;
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
@@ -266,7 +287,7 @@ router.get("/users", async (req, res, next) => {
       const total = await User.countDocuments(filter);
       const users = await User.find(filter)
         .select("-password -__v") // Never expose passwords, hashes, or secrets
-        .sort({ [sortBy]: -1 })
+        .sort({ [safeSortBy]: safeSortDir })
         .skip(skip)
         .limit(limitNum);
 
@@ -280,13 +301,15 @@ router.get("/users", async (req, res, next) => {
       });
     }
 
+    const fallbackList = listFallbackUsers({ search, status, role });
+    const pagedFallback = fallbackList.slice(skip, skip + limitNum);
     res.status(200).json({
       success: true,
-      count: 0,
-      total: 0,
-      page: 1,
-      totalPages: 1,
-      data: []
+      count: pagedFallback.length,
+      total: fallbackList.length,
+      page: pageNum,
+      totalPages: Math.ceil(fallbackList.length / limitNum) || 1,
+      data: pagedFallback
     });
   } catch (error) {
     next(error);
@@ -410,7 +433,7 @@ router.patch("/users/:id/status", async (req, res, next) => {
             ? `Your banking access has been suspended. Reason: ${reason || "Administrative review"}. Please contact customer support.`
             : "Your account access has been reactivated. You may now perform normal banking operations.",
         type: "security"
-      }).catch(() => {});
+      }).catch(() => { });
 
       const sanitizedUser = user.toJSON();
       delete sanitizedUser.password;
@@ -493,6 +516,477 @@ router.patch("/users/:id/role", async (req, res, next) => {
     }
 
     res.status(200).json({ success: true, message: `User role updated to ${role} (demo mode).` });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route   POST /api/admin/users
+ * @desc    Create a new user account securely (hashes password via Mongoose pre-save hook)
+ * @access  Private (Admin only)
+ */
+router.post("/users", async (req, res, next) => {
+  try {
+    const {
+      name,
+      email,
+      password,
+      role = "customer",
+      accountStatus = "Active",
+      mobile = "",
+      accountType = "Savings Account"
+    } = req.body || {};
+
+    const cleanName = String(name || "").trim();
+    const cleanEmail = String(email || "").trim().toLowerCase();
+
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Full name must be between 2 and 100 characters.", statusCode: 400 }
+      });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Please provide a valid email address.", statusCode: 400 }
+      });
+    }
+
+    const strength = validatePasswordStrength(password);
+    if (!strength.valid) {
+      return res.status(400).json({
+        success: false,
+        error: { message: strength.message, statusCode: 400 }
+      });
+    }
+
+    if (!["customer", "admin"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Role must be either 'customer' or 'admin'.", statusCode: 400 }
+      });
+    }
+
+    const designatedEmail = getDesignatedAdminEmail();
+    if (role === "admin" && cleanEmail !== designatedEmail) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: `Privilege safeguard: Admin Panel role can only be assigned to the designated administrator email (${designatedEmail}).`,
+          statusCode: 400
+        }
+      });
+    }
+
+    if (!["Active", "Suspended", "Deactivated"].includes(accountStatus)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Account status must be 'Active', 'Suspended', or 'Deactivated'.", statusCode: 400 }
+      });
+    }
+
+    if (!isDbConnected()) {
+      const existingFallback = findFallbackUserByEmail(cleanEmail);
+      if (existingFallback) {
+        return res.status(409).json({
+          success: false,
+          error: { message: "A user with this email address already exists.", statusCode: 409 }
+        });
+      }
+      const created = await createFallbackUser({
+        fullName: cleanName,
+        email: cleanEmail,
+        password,
+        mobile: String(mobile || "").trim(),
+        accountType,
+        role,
+        accountStatus
+      });
+      return res.status(201).json({
+        success: true,
+        message: `User '${created.name}' created successfully.`,
+        data: created
+      });
+    }
+
+    const existing = await User.findOne({ email: cleanEmail });
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        error: { message: "A user with this email address already exists.", statusCode: 409 }
+      });
+    }
+
+    // Generate unique account number
+    let accountNumber = `NB${Math.floor(100000 + Math.random() * 900000)}`;
+    for (let i = 0; i < 5; i++) {
+      const clash = await User.findOne({ accountNumber });
+      if (!clash) break;
+      accountNumber = `NB${Math.floor(100000 + Math.random() * 900000)}`;
+    }
+
+    const avatar =
+      cleanName
+        .split(/\s+/)
+        .map((p) => p[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2) || "NX";
+
+    const createdUser = await User.create({
+      name: cleanName,
+      email: cleanEmail,
+      password,
+      mobile: String(mobile || "").trim(),
+      accountNumber,
+      accountType: ["Savings Account", "Current Account", "Checking Account", "Premier Checking Account"].includes(accountType)
+        ? accountType
+        : "Savings Account",
+      accountStatus,
+      balance: 0,
+      currency: "INR",
+      avatar,
+      role
+    });
+
+    await Account.create({
+      user: createdUser._id,
+      accountNumber: createdUser.accountNumber,
+      accountType: createdUser.accountType,
+      nickname: "Primary Account",
+      balance: createdUser.balance,
+      currency: createdUser.currency,
+      accountStatus: createdUser.accountStatus,
+      isPrimary: true,
+      isExternal: false
+    }).catch(() => { });
+
+    await recordSecurityEvent({
+      user: req.user,
+      eventType: "ADMIN_ACTION",
+      status: "SUCCESS",
+      req,
+      metadata: {
+        action: "USER_CREATED",
+        targetUserId: createdUser._id.toString(),
+        targetEmail: createdUser.email,
+        assignedRole: createdUser.role,
+        accountStatus: createdUser.accountStatus
+      }
+    });
+
+    const sanitizedUser = createdUser.toJSON();
+    delete sanitizedUser.password;
+
+    return res.status(201).json({
+      success: true,
+      message: `User '${createdUser.name}' created successfully.`,
+      data: sanitizedUser
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route   PATCH /api/admin/users/:id
+ * @desc    Update user profile, role, and account status with safety guards
+ * @access  Private (Admin only)
+ */
+router.patch("/users/:id", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, email, mobile, role, accountStatus, reason } = req.body || {};
+
+    const currentAdminId = req.user?._id?.toString() || req.user?.id?.toString();
+    const isSelf = currentAdminId === id;
+
+    if (!isDbConnected()) {
+      const fbUser = findFallbackUserById(id);
+      if (!fbUser) {
+        return res.status(404).json({
+          success: false,
+          error: { message: "Target user not found.", statusCode: 404 }
+        });
+      }
+      if (isSelf && ((role && role !== fbUser.role) || (accountStatus && accountStatus !== "Active"))) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "Administrative safeguard: You cannot modify your own role or status.", statusCode: 400 }
+        });
+      }
+      const cleanEmail = email !== undefined ? String(email).trim().toLowerCase() : fbUser.email;
+      if (cleanEmail !== fbUser.email && findFallbackUserByEmail(cleanEmail)) {
+        return res.status(409).json({
+          success: false,
+          error: { message: "Another user is already registered with this email address.", statusCode: 409 }
+        });
+      }
+      const updated = updateFallbackUser(id, {
+        ...(name !== undefined ? { name: String(name).trim() } : {}),
+        ...(email !== undefined ? { email: cleanEmail } : {}),
+        ...(mobile !== undefined ? { mobile: String(mobile).trim() } : {}),
+        ...(role !== undefined ? { role } : {}),
+        ...(accountStatus !== undefined ? { accountStatus } : {})
+      });
+      return res.status(200).json({
+        success: true,
+        message: `User '${updated.name}' updated successfully.`,
+        data: updated
+      });
+    }
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Invalid user identifier specified.", statusCode: 400 }
+      });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { message: "Target user not found.", statusCode: 404 }
+      });
+    }
+
+    // Validate & apply name
+    if (name !== undefined) {
+      const cleanName = String(name).trim();
+      if (cleanName.length < 2 || cleanName.length > 100) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "Full name must be between 2 and 100 characters.", statusCode: 400 }
+        });
+      }
+      user.name = cleanName;
+    }
+
+    // Validate & apply email uniqueness
+    if (email !== undefined) {
+      const cleanEmail = String(email).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "Please provide a valid email address.", statusCode: 400 }
+        });
+      }
+      if (cleanEmail !== user.email) {
+        const duplicate = await User.findOne({ email: cleanEmail, _id: { $ne: id } });
+        if (duplicate) {
+          return res.status(409).json({
+            success: false,
+            error: { message: "Another user is already registered with this email address.", statusCode: 409 }
+          });
+        }
+        user.email = cleanEmail;
+      }
+    }
+
+    if (mobile !== undefined) {
+      user.mobile = String(mobile).trim();
+    }
+
+    const nextRole = role !== undefined ? role : user.role;
+    const nextStatus = accountStatus !== undefined ? accountStatus : user.accountStatus;
+
+    if (!["customer", "admin"].includes(nextRole)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Role must be either 'customer' or 'admin'.", statusCode: 400 }
+      });
+    }
+
+    if (!["Active", "Suspended", "Deactivated"].includes(nextStatus)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Account status must be 'Active', 'Suspended', or 'Deactivated'.", statusCode: 400 }
+      });
+    }
+
+    const designatedEmail = getDesignatedAdminEmail();
+    if (nextRole === "admin" && user.email.toLowerCase() !== designatedEmail) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: `Privilege safeguard: Admin role is restricted to the designated administrator email (${designatedEmail}).`,
+          statusCode: 400
+        }
+      });
+    }
+
+    // Self-protection guards
+    if (isSelf && nextRole !== user.role) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Administrative safeguard: You cannot modify your own role.", statusCode: 400 }
+      });
+    }
+    if (isSelf && nextStatus !== "Active") {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Administrative safeguard: You cannot suspend or deactivate your own account.", statusCode: 400 }
+      });
+    }
+
+    // Last-active-admin protection
+    const wasActiveAdmin = user.role === "admin" && user.accountStatus === "Active";
+    const willBeActiveAdmin = nextRole === "admin" && nextStatus === "Active";
+    if (wasActiveAdmin && !willBeActiveAdmin) {
+      const otherActiveAdmins = await User.countDocuments({
+        role: "admin",
+        accountStatus: "Active",
+        _id: { $ne: id }
+      });
+      if (otherActiveAdmins === 0) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "Administrative safeguard: Cannot demote or deactivate the last active administrator.", statusCode: 400 }
+        });
+      }
+    }
+
+    const previousState = {
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      accountStatus: user.accountStatus
+    };
+
+    user.role = nextRole;
+    user.accountStatus = nextStatus;
+    await user.save();
+
+    if (nextStatus !== "Active") {
+      await Session.updateMany({ user: id, status: "active" }, { $set: { status: "revoked" } }).catch(() => { });
+    }
+
+    await recordSecurityEvent({
+      user: req.user,
+      eventType: "ADMIN_ACTION",
+      status: "SUCCESS",
+      req,
+      metadata: {
+        action: "USER_UPDATED",
+        targetUserId: user._id.toString(),
+        targetEmail: user.email,
+        previousState,
+        newRole: user.role,
+        newStatus: user.accountStatus,
+        reason: reason || "User record updated via Admin Panel"
+      }
+    });
+
+    const sanitizedUser = user.toJSON();
+    delete sanitizedUser.password;
+
+    return res.status(200).json({
+      success: true,
+      message: `User '${user.name}' updated successfully.`,
+      data: sanitizedUser
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route   DELETE /api/admin/users/:id
+ * @desc    Safely deactivate (soft-delete) a user while preserving financial ledger and audit history
+ * @access  Private (Admin only)
+ */
+router.delete("/users/:id", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body || {};
+
+    const currentAdminId = req.user?._id?.toString() || req.user?.id?.toString();
+    if (currentAdminId === id) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Administrative safeguard: You cannot delete or deactivate your own administrator account.", statusCode: 400 }
+      });
+    }
+
+    if (!isDbConnected()) {
+      const fbUser = findFallbackUserById(id);
+      if (!fbUser) {
+        return res.status(404).json({
+          success: false,
+          error: { message: "Target user not found.", statusCode: 404 }
+        });
+      }
+      const deactivated = deactivateFallbackUser(id);
+      return res.status(200).json({
+        success: true,
+        message: `User '${deactivated.name}' has been safely deactivated. Financial and audit records remain intact.`,
+        data: deactivated
+      });
+    }
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Invalid user identifier specified.", statusCode: 400 }
+      });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { message: "Target user not found.", statusCode: 404 }
+      });
+    }
+
+    if (user.role === "admin" && user.accountStatus === "Active") {
+      const otherActiveAdmins = await User.countDocuments({
+        role: "admin",
+        accountStatus: "Active",
+        _id: { $ne: id }
+      });
+      if (otherActiveAdmins === 0) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "Administrative safeguard: Cannot delete or deactivate the last active administrator.", statusCode: 400 }
+        });
+      }
+    }
+
+    const previousStatus = user.accountStatus;
+    user.accountStatus = "Deactivated";
+    await user.save();
+
+    // Revoke active sessions for the deactivated user
+    await Session.updateMany({ user: id, status: "active" }, { $set: { status: "revoked" } }).catch(() => { });
+
+    await recordSecurityEvent({
+      user: req.user,
+      eventType: "ADMIN_ACTION",
+      status: "SUCCESS",
+      req,
+      metadata: {
+        action: "USER_DEACTIVATED",
+        targetUserId: user._id.toString(),
+        targetEmail: user.email,
+        previousStatus,
+        newStatus: "Deactivated",
+        reason: reason || "User safely deactivated via Admin Panel (financial records preserved)"
+      }
+    });
+
+    const sanitizedUser = user.toJSON();
+    delete sanitizedUser.password;
+
+    return res.status(200).json({
+      success: true,
+      message: `User '${user.name}' has been safely deactivated. Financial and audit records remain intact.`,
+      data: sanitizedUser
+    });
   } catch (error) {
     next(error);
   }
@@ -604,13 +1098,15 @@ router.get("/transactions", async (req, res, next) => {
       });
     }
 
+    const fallbackList = listFallbackUsers({ search, status, role });
+    const pagedFallback = fallbackList.slice(skip, skip + limitNum);
     res.status(200).json({
       success: true,
-      count: 0,
-      total: 0,
-      page: 1,
-      totalPages: 1,
-      data: []
+      count: pagedFallback.length,
+      total: fallbackList.length,
+      page: pageNum,
+      totalPages: Math.ceil(fallbackList.length / limitNum) || 1,
+      data: pagedFallback
     });
   } catch (error) {
     next(error);
@@ -764,7 +1260,7 @@ router.post("/transactions/:id/reverse", async (req, res, next) => {
         title: `Transaction Reversal: ${originalTx.transactionId}`,
         message: `Your transaction of ₹${originalTx.amount} (${originalTx.title}) was reversed by bank administration. Reversal Ref: ${reversalTxId}.`,
         type: "transaction"
-      }).catch(() => {});
+      }).catch(() => { });
 
       return res.status(200).json({
         success: true,
@@ -847,6 +1343,27 @@ router.get("/accounts", async (req, res, next) => {
     }
 
     if (isDbConnected()) {
+      // Sync primary Account documents for any users that only have User-level account fields
+      const existingAccountUserIds = await Account.distinct("user");
+      const usersWithoutAccount = await User.find({
+        _id: { $nin: existingAccountUserIds }
+      }).select("name accountNumber accountType balance currency accountStatus");
+
+      if (usersWithoutAccount.length > 0) {
+        const docsToInsert = usersWithoutAccount.map((u) => ({
+          user: u._id,
+          accountNumber: u.accountNumber || `NB${Math.floor(1000000 + Math.random() * 9000000)}`,
+          accountType: u.accountType || "Savings Account",
+          nickname: "Primary Account",
+          balance: u.balance !== undefined ? u.balance : 0,
+          currency: u.currency || "INR",
+          accountStatus: u.accountStatus || "Active",
+          isPrimary: true,
+          isExternal: false
+        }));
+        await Account.insertMany(docsToInsert, { ordered: false }).catch(() => { });
+      }
+
       const total = await Account.countDocuments(filter);
       const accounts = await Account.find(filter)
         .populate("user", "name email accountNumber role")
@@ -864,13 +1381,34 @@ router.get("/accounts", async (req, res, next) => {
       });
     }
 
+    const fallbackUsers = listFallbackUsers({ search, status });
+    const fallbackAccounts = fallbackUsers.map((u) => ({
+      _id: `ACC-${u.id}`,
+      accountNumber: u.accountNumber,
+      accountType: u.accountType || "Savings Account",
+      nickname: "Primary Account",
+      balance: u.balance ?? 0,
+      currency: u.currency || "INR",
+      accountStatus: u.accountStatus || "Active",
+      isPrimary: true,
+      isExternal: false,
+      user: {
+        _id: u.id,
+        name: u.name,
+        email: u.email,
+        accountNumber: u.accountNumber,
+        role: u.role
+      },
+      createdAt: u.createdAt
+    }));
+    const pagedFallback = fallbackAccounts.slice(skip, skip + limitNum);
     res.status(200).json({
       success: true,
-      count: 0,
-      total: 0,
-      page: 1,
-      totalPages: 1,
-      data: []
+      count: pagedFallback.length,
+      total: fallbackAccounts.length,
+      page: pageNum,
+      totalPages: Math.ceil(fallbackAccounts.length / limitNum) || 1,
+      data: pagedFallback
     });
   } catch (error) {
     next(error);
@@ -1014,7 +1552,7 @@ router.patch("/accounts/applications/:applicationId/review", async (req, res, ne
           ? `Congratulations! Your application for a ${appDoc.accountType} was approved. Your new account number is ${appDoc.resultingAccountNumber}.`
           : `Your account application (${appDoc.applicationId}) status is now ${reviewStatus}. Remarks: ${adminRemarks || "None"}.`,
         type: "system"
-      }).catch(() => {});
+      }).catch(() => { });
 
       return res.status(200).json({
         success: true,
@@ -1157,7 +1695,7 @@ router.patch("/accounts/closure-requests/:requestId/review", async (req, res, ne
           ? `Your account (${closureReq.accountNumber}) has been closed. Historical ledger records remain safely archived.`
           : `Your account closure request (${closureReq.requestId}) was ${reviewStatus}. Remarks: ${adminRemarks || "None"}.`,
         type: "system"
-      }).catch(() => {});
+      }).catch(() => { });
 
       return res.status(200).json({
         success: true,
@@ -1260,7 +1798,7 @@ router.patch("/accounts/:id/status", async (req, res, next) => {
         title: `Account Status Updated`,
         message: `Your account (${account.maskedAccountNumber || account.accountNumber}) status was updated to ${status}. Reason: ${reason || "Administrative review"}.`,
         type: "system"
-      }).catch(() => {});
+      }).catch(() => { });
 
       return res.status(200).json({
         success: true,
@@ -1333,13 +1871,15 @@ const handleGetSupportTickets = async (req, res, next) => {
       });
     }
 
+    const fallbackList = listFallbackUsers({ search, status, role });
+    const pagedFallback = fallbackList.slice(skip, skip + limitNum);
     res.status(200).json({
       success: true,
-      count: 0,
-      total: 0,
-      page: 1,
-      totalPages: 1,
-      data: []
+      count: pagedFallback.length,
+      total: fallbackList.length,
+      page: pageNum,
+      totalPages: Math.ceil(fallbackList.length / limitNum) || 1,
+      data: pagedFallback
     });
   } catch (error) {
     next(error);
@@ -1434,7 +1974,7 @@ const handlePatchSupportTicket = async (req, res, next) => {
             ? `Admin response: "${adminResponse.trim().slice(0, 120)}..." (Status: ${ticket.status})`
             : `Your support ticket status has been updated to "${ticket.status}".`,
           type: "system"
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       // Log action in SecurityLog
@@ -1617,13 +2157,15 @@ const handleGetSecurityEvents = async (req, res, next) => {
       });
     }
 
+    const fallbackList = listFallbackUsers({ search, status, role });
+    const pagedFallback = fallbackList.slice(skip, skip + limitNum);
     res.status(200).json({
       success: true,
-      count: 0,
-      total: 0,
-      page: 1,
-      totalPages: 1,
-      data: []
+      count: pagedFallback.length,
+      total: fallbackList.length,
+      page: pageNum,
+      totalPages: Math.ceil(fallbackList.length / limitNum) || 1,
+      data: pagedFallback
     });
   } catch (error) {
     next(error);
