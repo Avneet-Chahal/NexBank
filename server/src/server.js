@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import fs from "fs";
 import { fileURLToPath } from "url";
 import path from "path";
 
@@ -38,11 +39,14 @@ import importRoutes from "./routes/importRoutes.js";
 import nexAiRoutes from "./routes/nexAiRoutes.js";
 import nexShieldRoutes from "./routes/nexShieldRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import { verifyEmailConfig } from "./utils/emailService.js";
 
 // Initialize Express Application
 const app = express();
 const PORT = process.env.PORT || 5000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+const CLIENT_DIST_DIR = path.resolve(__dirname, "../../dist");
+const allowedOrigins = new Set([CLIENT_ORIGIN, process.env.RENDER_EXTERNAL_URL].filter(Boolean));
 
 // =============================================================================
 // 1. Core Global Middleware Pipeline
@@ -51,7 +55,10 @@ const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 // Cross-Origin Resource Sharing (CORS) configured for the Vite frontend
 app.use(
   cors({
-    origin: CLIENT_ORIGIN,
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+      return callback(new Error("Origin is not allowed by CORS."));
+    },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
@@ -76,6 +83,7 @@ app.use(requestLogger);
 
 // Static file serving for user uploads (avatars)
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+app.use(express.static(CLIENT_DIST_DIR));
 
 // =============================================================================
 // 2. Modular API Route Mounting
@@ -83,6 +91,9 @@ app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 // Root welcome endpoint
 app.get("/", (req, res) => {
+  if (fs.existsSync(path.join(CLIENT_DIST_DIR, "index.html"))) {
+    return res.sendFile(path.join(CLIENT_DIST_DIR, "index.html"));
+  }
   res.status(200).json({
     success: true,
     message: "Welcome to NexBank Core Banking API",
@@ -124,6 +135,14 @@ app.use("/api/nexai", nexAiRoutes);
 app.use("/api/nexshield", nexShieldRoutes);
 app.use("/api/admin", adminRoutes);
 
+// Client-side routes (React Router) fall back to the production Vite entrypoint.
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/") || !fs.existsSync(path.join(CLIENT_DIST_DIR, "index.html"))) {
+    return next();
+  }
+  return res.sendFile(path.join(CLIENT_DIST_DIR, "index.html"));
+});
+
 // =============================================================================
 // 3. Error Handling Middleware
 // =============================================================================
@@ -142,22 +161,24 @@ import User from "./models/User.js";
 
 async function seedDefaultUserIfMissing() {
   try {
-    const existing = await User.findOne({ email: "demo@nexbank.com" });
-    if (!existing) {
-      await User.create({
-        name: "Demo Customer",
-        email: "demo@nexbank.com",
-        password: "Demo@123",
-        accountNumber: "NB8577145",
-        accountType: "Premier Checking Account",
-        balance: 84250.75,
-        currency: "INR",
-        mobile: "9876543210",
-        avatar: "DC",
-        accountStatus: "Active",
-        role: "customer"
-      });
-      console.log("[DATABASE] Default demo customer (demo@nexbank.com) created in MongoDB Atlas.");
+    if (process.env.NODE_ENV !== "production" || process.env.SEED_DEMO_USER === "true") {
+      const existing = await User.findOne({ email: "demo@nexbank.com" });
+      if (!existing) {
+        await User.create({
+          name: "Demo Customer",
+          email: "demo@nexbank.com",
+          password: "Demo@123",
+          accountNumber: "NB8577145",
+          accountType: "Premier Checking Account",
+          balance: 84250.75,
+          currency: "INR",
+          mobile: "9876543210",
+          avatar: "DC",
+          accountStatus: "Active",
+          role: "customer"
+        });
+        console.log("[DATABASE] Default demo customer (demo@nexbank.com) created in MongoDB Atlas.");
+      }
     }
 
     const adminEmail = (
@@ -195,25 +216,44 @@ async function seedDefaultUserIfMissing() {
 // Initialize goal reminder scheduler for 10-day milestone notifications
 import { startGoalReminderScheduler, stopGoalReminderScheduler } from "./services/goalReminderScheduler.js";
 
-// Connect to MongoDB Atlas (safe asynchronous connection initialization)
-connectDB().then((connected) => {
-  if (connected) {
-    seedDefaultUserIfMissing();
+async function startServer() {
+  const isProduction = process.env.NODE_ENV === "production";
+  if (isProduction) {
+    const requiredVariables = ["MONGO_URI", "JWT_SECRET", "OTP_HASH_SECRET"];
+    const missingVariables = requiredVariables.filter((key) => !String(process.env[key] || "").trim());
+    if (missingVariables.length) {
+      throw new Error(`Missing required production environment variables: ${missingVariables.join(", ")}`);
+    }
+    const emailConfig = await verifyEmailConfig();
+    if (!emailConfig.configured) {
+      throw new Error(`Production email is not configured: ${emailConfig.reason}`);
+    }
   }
-  // Start background goal reminder milestone processing
-  startGoalReminderScheduler();
-});
 
-const server = app.listen(PORT, () => {
-  console.log("=================================================");
-  console.log(` NexBank Core Express Server Running`);
-  console.log(` Port:        http://localhost:${PORT}`);
-  console.log(` Environment: ${process.env.NODE_ENV || "development"}`);
-  console.log(` Allowed CORS Origin: ${CLIENT_ORIGIN}`);
-  console.log(` Health:      http://localhost:${PORT}/api/health`);
-  console.log(` Summary:     http://localhost:${PORT}/api/accounts/summary`);
-  console.log(` Transactions:http://localhost:${PORT}/api/transactions`);
-  console.log("=================================================");
+  const connected = await connectDB();
+  if (isProduction && !connected) {
+    throw new Error("MongoDB connection is required in production; refusing to start in fallback mode.");
+  }
+  if (connected) {
+    await seedDefaultUserIfMissing();
+    startGoalReminderScheduler();
+  }
+
+  return app.listen(PORT, () => {
+    console.log("=================================================");
+    console.log(` NexBank Core Express Server Running`);
+    console.log(` Port:        ${PORT}`);
+    console.log(` Environment: ${process.env.NODE_ENV || "development"}`);
+    console.log(` Allowed CORS Origin: ${CLIENT_ORIGIN}`);
+    console.log(` Health:      /api/health`);
+    console.log("=================================================");
+  });
+}
+
+const server = await startServer().catch((error) => {
+  console.error(`[STARTUP] NexBank could not start safely: ${error.message}`);
+  process.exitCode = 1;
+  return null;
 });
 
 // Graceful shutdown handling
@@ -221,6 +261,7 @@ process.on("SIGINT", async () => {
   console.log("\n[SHUTDOWN] Received SIGINT. Closing HTTP server & database connection...");
   stopGoalReminderScheduler();
   await disconnectDB();
+  if (!server) return process.exit(0);
   server.close(() => {
     console.log("[SHUTDOWN] NexBank server terminated cleanly.");
     process.exit(0);
@@ -231,6 +272,7 @@ process.on("SIGTERM", async () => {
   console.log("\n[SHUTDOWN] Received SIGTERM. Closing HTTP server & database connection...");
   stopGoalReminderScheduler();
   await disconnectDB();
+  if (!server) return process.exit(0);
   server.close(() => {
     console.log("[SHUTDOWN] NexBank server terminated cleanly.");
     process.exit(0);

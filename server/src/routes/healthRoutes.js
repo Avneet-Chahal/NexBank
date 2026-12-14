@@ -11,13 +11,15 @@ const router = Router();
  */
 router.get("/", async (req, res) => {
   const emailStatus = await verifyEmailConfig();
-  res.status(200).json({
-    success: true,
-    message: "NexBank Core API is fully operational",
+  const databaseConnected = isDbConnected();
+  const productionReady = process.env.NODE_ENV !== "production" || (databaseConnected && emailStatus.configured);
+  res.status(productionReady ? 200 : 503).json({
+    success: productionReady,
+    message: productionReady ? "NexBank Core API is operational" : "NexBank production dependencies are not ready",
     data: {
       service: "nexbank-server",
-      status: "HEALTHY",
-      database: isDbConnected() ? "Connected (MongoDB Atlas)" : "Offline / Resilient Fallback",
+      status: productionReady ? "HEALTHY" : "NOT_READY",
+      database: databaseConnected ? "Connected (MongoDB Atlas)" : "Unavailable",
       emailService: emailStatus,
       uptimeSeconds: Math.floor(process.uptime()),
       nodeVersion: process.version,
