@@ -3,6 +3,7 @@ import Transaction from "../models/Transaction.js";
 import Budget from "../models/Budget.js";
 import SavingsGoal from "../models/SavingsGoal.js";
 import RecurringPayment from "../models/RecurringPayment.js";
+import { Card } from "../models/Card.js";
 import { isDbConnected } from "../config/db.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import {
@@ -20,6 +21,10 @@ const router = Router();
 router.get("/financial-insights", requireAuth, async (req, res, next) => {
   try {
     const userId = req.user._id;
+    const requestedCardId = String(req.query.cardId || "").trim();
+    let selectedCard = null;
+    let transactionQuery = { user: userId };
+    let isSecondaryCard = false;
 
     if (!userId) {
       return res.status(401).json({
@@ -35,17 +40,42 @@ router.get("/financial-insights", requireAuth, async (req, res, next) => {
       });
     }
 
+    if (requestedCardId) {
+      selectedCard = await Card.findOne({ _id: requestedCardId, user: userId });
+      if (!selectedCard) {
+        return res.status(404).json({
+          success: false,
+          error: { message: "Selected card not found or access denied." }
+        });
+      }
+      isSecondaryCard = !selectedCard.isPrimary;
+      transactionQuery = isSecondaryCard
+        ? { user: userId, cardId: selectedCard._id }
+        : { user: userId, $or: [{ cardId: selectedCard._id }, { cardId: null }] };
+    }
+
     // 1. Fetch all user transactions sorted by date
-    const transactions = await Transaction.find({ user: userId }).sort({ date: 1 }).lean();
+    const transactions = await Transaction.find(transactionQuery).sort({ date: 1 }).lean();
 
     // 2. Fetch user active budgets
-    const budgets = await Budget.find({ user: userId }).lean();
+    const budgets = isSecondaryCard
+      ? []
+      : await Budget.find({ user: userId }).lean();
 
     // 3. Fetch user savings goals
-    const goals = await SavingsGoal.find({ user: userId }).lean();
+    const goals = isSecondaryCard
+      ? []
+      : await SavingsGoal.find({ user: userId }).lean();
 
     // 4. Fetch recurring payments
-    const subscriptions = await RecurringPayment.find({ user: userId, status: "Active" }).lean();
+    const subscriptionQuery = isSecondaryCard
+      ? { user: userId, status: "Active", card: selectedCard._id }
+      : {
+          user: userId,
+          status: "Active",
+          ...(selectedCard ? { $or: [{ card: selectedCard._id }, { card: null }] } : {})
+        };
+    const subscriptions = await RecurringPayment.find(subscriptionQuery).lean();
 
     const now = new Date();
     const insightMetrics = calculateFinancialInsights({ transactions, budgets, now });

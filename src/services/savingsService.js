@@ -10,6 +10,7 @@
 
 import { getAuthToken } from "./authService.js";
 import { getStorageItem, setStorageItem } from "../utils/storage.js";
+import { API_BASE_URL } from "./apiConfig.js";
 
 const LOCAL_GOALS_KEY = "nexbank_local_savings_goals";
 
@@ -148,7 +149,7 @@ export async function fetchGoals() {
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const response = await fetch("http://localhost:5000/api/goals", { headers });
+    const response = await fetch(`${API_BASE_URL}/goals`, { headers });
     if (response.ok) {
       const result = await response.json();
       return {
@@ -190,7 +191,7 @@ export async function createGoal(goalData) {
     Authorization: `Bearer ${token}`
   };
 
-  const response = await fetch("http://localhost:5000/api/goals", {
+  const response = await fetch(`${API_BASE_URL}/goals`, {
     method: "POST",
     headers,
     body: JSON.stringify(goalData)
@@ -228,7 +229,7 @@ export async function updateGoal(id, updates) {
     Authorization: `Bearer ${token}`
   };
 
-  const response = await fetch(`http://localhost:5000/api/goals/${id}`, {
+  const response = await fetch(`${API_BASE_URL}/goals/${id}`, {
     method: "PATCH",
     headers,
     body: JSON.stringify(updates)
@@ -268,7 +269,7 @@ export async function contributeToGoal(id, amount, reference) {
     Authorization: `Bearer ${token}`
   };
 
-  const response = await fetch(`http://localhost:5000/api/goals/${id}/contribute`, {
+  const response = await fetch(`${API_BASE_URL}/goals/${id}/contribute`, {
     method: "POST",
     headers,
     body: JSON.stringify({ amount: contributionAmount, reference })
@@ -304,7 +305,7 @@ export async function deleteGoal(id) {
     Authorization: `Bearer ${token}`
   };
 
-  const response = await fetch(`http://localhost:5000/api/goals/${id}`, {
+  const response = await fetch(`${API_BASE_URL}/goals/${id}`, {
     method: "DELETE",
     headers
   });

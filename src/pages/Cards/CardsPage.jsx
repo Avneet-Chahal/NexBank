@@ -1,24 +1,29 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import DataSourceBadge from "../Dashboard/components/DataSourceBadge";
 import {
   fetchCards,
-  issueCard,
   updateCardSettings,
   toggleCardFreeze,
   blockCardPermanently,
   reportCardSecurity,
   simulateCardTransaction,
-  fetchCardTransactions
+  fetchCardTransactions,
+  getSelectedCardId,
+  setSelectedCardId
 } from "../../services/cardService";
 import { fetchAccounts } from "../../services/accountService";
-import { formatCurrency, getAuthoritativeBalance } from "../../services/dashboardService";
+import { formatCurrency } from "../../services/dashboardService";
 import { useNotification } from "../../context/NotificationContext";
 import "./Cards.css";
+
+function getCardId(card) {
+  return String(card?._id || card?.id || "");
+}
 
 export function CardsPage({ user, onNavigate, onLogout }) {
   const { showToast: showGlobalToast } = useNotification();
   const [cards, setCards] = useState([]);
-  const [selectedCardId, setSelectedCardId] = useState(null);
+  const [selectedCardId, setSelectedCardIdState] = useState(getSelectedCardId);
   const [dataSource, setDataSource] = useState("Loading...");
   const [isLoading, setIsLoading] = useState(true);
   const [showDetails, setShowDetails] = useState(false);
@@ -26,7 +31,6 @@ export function CardsPage({ user, onNavigate, onLogout }) {
   const [activeTab, setActiveTab] = useState("controls"); // 'controls' | 'security' | 'transactions' | 'simulator'
   const [toastMessage, setToastMessage] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
-  const [accountBalance, setAccountBalance] = useState(null);
   const [isBalanceLoading, setIsBalanceLoading] = useState(true);
   const [balanceError, setBalanceError] = useState(null);
 
@@ -36,18 +40,9 @@ export function CardsPage({ user, onNavigate, onLogout }) {
   // Card specific transactions
   const [cardTransactions, setCardTransactions] = useState([]);
   const [isTxsLoading, setIsTxsLoading] = useState(false);
+  const cardTxRequestRef = useRef(0);
 
   // Modals state
-  const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
-  const [issueForm, setIssueForm] = useState({
-    cardType: "Visa Infinite Virtual",
-    nickname: "Secondary Virtual Card",
-    network: "Visa",
-    accountNumber: "NB8577145",
-    isVirtual: true
-  });
-  const [isIssuing, setIsIssuing] = useState(false);
-
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [blockReason, setBlockReason] = useState("Lost / Stolen");
   const [blockConfirmText, setBlockConfirmText] = useState("");
@@ -94,10 +89,9 @@ export function CardsPage({ user, onNavigate, onLogout }) {
   useEffect(() => {
     loadAllCards();
     loadAccountsList();
-    loadBalance();
 
     const handleTxUpdate = () => {
-      loadBalance();
+      loadAccountsList();
     };
 
     window.addEventListener("nexbank_transaction_updated", handleTxUpdate);
@@ -116,11 +110,20 @@ export function CardsPage({ user, onNavigate, onLogout }) {
 
       // Select initial active card
       if (cardList.length > 0) {
-        const primary = cardList.find((c) => c.isPrimary) || cardList[0];
-        const initialId = primary._id || primary.id;
+        const storedCardId = getSelectedCardId();
+        const initialCard =
+          cardList.find((c) => getCardId(c) === storedCardId) ||
+          cardList.find((c) => c.isPrimary) ||
+          cardList[0];
+        const initialId = getCardId(initialCard);
+        setSelectedCardIdState(initialId);
         setSelectedCardId(initialId);
-        populateCardForms(primary);
+        populateCardForms(initialCard);
         loadTransactionsForCard(initialId);
+      } else {
+        setSelectedCardIdState(null);
+        setSelectedCardId(null);
+        setCardTransactions([]);
       }
     } catch (err) {
       console.error("Failed to load cards:", err);
@@ -130,28 +133,15 @@ export function CardsPage({ user, onNavigate, onLogout }) {
   };
 
   const loadAccountsList = async () => {
+    setIsBalanceLoading(true);
+    setBalanceError(null);
     try {
       const res = await fetchAccounts();
       if (res && res.accounts) {
         setAccounts(res.accounts);
-        if (res.accounts.length > 0 && !issueForm.accountNumber) {
-          setIssueForm((prev) => ({ ...prev, accountNumber: res.accounts[0].accountNumber }));
-        }
       }
     } catch (err) {
       console.warn("Failed to fetch customer accounts for cards:", err);
-    }
-  };
-
-  const loadBalance = async () => {
-    setIsBalanceLoading(true);
-    setBalanceError(null);
-    try {
-      const base = user?.balance !== undefined ? user.balance : 84250.75;
-      const res = await getAuthoritativeBalance(base);
-      setAccountBalance(res.availableBalance);
-    } catch (err) {
-      console.error("Failed to load balance:", err);
       setBalanceError("Unable to retrieve balance");
     } finally {
       setIsBalanceLoading(false);
@@ -159,14 +149,29 @@ export function CardsPage({ user, onNavigate, onLogout }) {
   };
 
   const loadTransactionsForCard = async (cardId) => {
+    const requestId = ++cardTxRequestRef.current;
+    if (!cardId) {
+      setCardTransactions([]);
+      setIsTxsLoading(false);
+      return;
+    }
+
     setIsTxsLoading(true);
+    setCardTransactions([]);
     try {
       const txs = await fetchCardTransactions(cardId);
-      setCardTransactions(txs);
+      if (requestId === cardTxRequestRef.current) {
+        setCardTransactions(txs);
+      }
     } catch (err) {
       console.warn("Card transactions load error:", err);
+      if (requestId === cardTxRequestRef.current) {
+        setCardTransactions([]);
+      }
     } finally {
-      setIsTxsLoading(false);
+      if (requestId === cardTxRequestRef.current) {
+        setIsTxsLoading(false);
+      }
     }
   };
 
@@ -189,10 +194,19 @@ export function CardsPage({ user, onNavigate, onLogout }) {
     });
   };
 
-  const currentCard = cards.find((c) => (c._id || c.id) === selectedCardId) || cards[0];
+  const currentCard = cards.find((c) => getCardId(c) === selectedCardId) || null;
+  const selectedCardAccount = accounts.find(
+    (a) =>
+      (currentCard?.account && (a._id === currentCard.account || a.id === currentCard.account)) ||
+      (currentCard?.accountNumber && a.accountNumber === currentCard.accountNumber)
+  );
+  const displayCardBalance = currentCard?.isPrimary
+    ? selectedCardAccount?.availableBalance ?? selectedCardAccount?.balance ?? null
+    : selectedCardAccount?.balance ?? null;
 
   const handleSelectCard = (card) => {
-    const id = card._id || card.id;
+    const id = getCardId(card);
+    setSelectedCardIdState(id);
     setSelectedCardId(id);
     populateCardForms(card);
     setSimResult(null);
@@ -249,24 +263,6 @@ export function CardsPage({ user, onNavigate, onLogout }) {
       ...prev,
       [channelKey]: !prev[channelKey]
     }));
-  };
-
-  // Issue New Card
-  const handleIssueCardSubmit = async (e) => {
-    e.preventDefault();
-    setIsIssuing(true);
-    try {
-      const newCard = await issueCard(issueForm);
-      setCards((prev) => [...prev, newCard]);
-      setSelectedCardId(newCard._id || newCard.id);
-      populateCardForms(newCard);
-      setIsIssueModalOpen(false);
-      showToast(`New ${newCard.cardType} generated and activated successfully!`);
-    } catch (err) {
-      alert("Issuance error: " + err.message);
-    } finally {
-      setIsIssuing(false);
-    }
   };
 
   // Permanent Block
@@ -333,7 +329,7 @@ export function CardsPage({ user, onNavigate, onLogout }) {
         details: res.data
       });
       showToast("Transaction authorized and debited from ledger!");
-      loadBalance();
+      loadAccountsList();
       loadTransactionsForCard(cardId);
       window.dispatchEvent(new Event("nexbank_transaction_updated"));
     } catch (err) {
@@ -348,17 +344,17 @@ export function CardsPage({ user, onNavigate, onLogout }) {
 
   const updateCardInState = (updatedCard) => {
     if (!updatedCard) return;
-    const uId = updatedCard._id || updatedCard.id;
-    setCards((prev) => prev.map((c) => ((c._id || c.id) === uId ? updatedCard : c)));
+    const uId = getCardId(updatedCard);
+    setCards((prev) => prev.map((c) => (getCardId(c) === uId ? updatedCard : c)));
   };
 
   const maskedNumber = currentCard?.cardNumber
     ? showDetails
       ? currentCard.cardNumber
       : `•••• •••• •••• ${currentCard.cardNumber.slice(-4)}`
-    : "•••• •••• •••• 9104";
+    : "No card selected";
 
-  const maskedCvv = showDetails ? (currentCard?.cvv || "842") : "•••";
+  const maskedCvv = showDetails ? (currentCard?.cvv || "—") : "•••";
 
   return (
     <div className="cards-layout">
@@ -380,18 +376,6 @@ export function CardsPage({ user, onNavigate, onLogout }) {
 
           <div className="cards-header__actions">
             <DataSourceBadge source={dataSource} />
-            <button
-              type="button"
-              className="cards-issue-btn"
-              onClick={() => setIsIssueModalOpen(true)}
-              id="issue-new-card-btn"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="16" height="16">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>+ Issue New Card</span>
-            </button>
           </div>
         </div>
 
@@ -411,7 +395,7 @@ export function CardsPage({ user, onNavigate, onLogout }) {
           <span className="cards-selector-label">Your Cards ({cards.length}):</span>
           <div className="cards-pill-list">
             {cards.map((c) => {
-              const cId = c._id || c.id;
+              const cId = getCardId(c);
               const isSel = cId === selectedCardId;
               const isBlk = c.status === "Blocked";
               const isFrz = c.status === "Frozen" || c.isFrozen;
@@ -494,7 +478,7 @@ export function CardsPage({ user, onNavigate, onLogout }) {
                   {/* Card Nickname & Associated Account */}
                   <div className="card-association-tag">
                     <span>{currentCard?.nickname || "Virtual Debit Card"}</span>
-                    <span className="account-tag">Acct: {currentCard?.accountNumber || "NB8577145"}</span>
+                    <span className="account-tag">Acct: {currentCard?.accountNumber || "—"}</span>
                   </div>
 
                   {/* Number row */}
@@ -525,13 +509,13 @@ export function CardsPage({ user, onNavigate, onLogout }) {
                   <div className="card-bottom-row">
                     <div>
                       <span className="card-meta-label">Cardholder</span>
-                      <span className="card-holder-name">{user?.name || currentCard?.cardHolder || "Demo Customer"}</span>
+                      <span className="card-holder-name">{currentCard?.cardHolder || user?.name || "—"}</span>
                     </div>
 
                     <div className="card-meta-group">
                       <div>
                         <span className="card-meta-label">Expires</span>
-                        <span className="card-meta-val">{currentCard?.expiryDate || "08/29"}</span>
+                        <span className="card-meta-val">{currentCard?.expiryDate || "—"}</span>
                       </div>
                       <div>
                         <span className="card-meta-label">CVV</span>
@@ -551,8 +535,10 @@ export function CardsPage({ user, onNavigate, onLogout }) {
                       <span className="card-balance-loading">Loading balance...</span>
                     ) : balanceError ? (
                       <span className="card-balance-error">{balanceError}</span>
+                    ) : showBalance && displayCardBalance !== null ? (
+                      formatCurrency(displayCardBalance)
                     ) : showBalance ? (
-                      formatCurrency(accountBalance !== null ? accountBalance : (user?.balance || 84250.75))
+                      "Unavailable"
                     ) : (
                       "••••••••"
                     )}
@@ -643,6 +629,67 @@ export function CardsPage({ user, onNavigate, onLogout }) {
 
             {/* Right: Tabbed Configuration Panel */}
             <div className="card-controls-card">
+              {/* Selected Card Manager Banner & Selector */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                  padding: "14px 18px",
+                  marginBottom: "14px",
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "12px"
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64748b" }}>
+                    Card Manager &bull; Active Selection
+                  </div>
+                  <div style={{ fontSize: "0.98rem", fontWeight: 700, color: "#0f172a", marginTop: "2px" }}>
+                    {currentCard?.nickname || "Virtual Card"} ({currentCard?.maskedNumber || `•••• ${String(currentCard?.cardNumber || "").slice(-4)}`})
+                  </div>
+                  <div style={{ fontSize: "0.8rem", color: "#475569", marginTop: "2px" }}>
+                    Acct: {currentCard?.accountNumber || "—"} &bull; Balance: <strong>{showBalance && displayCardBalance !== null ? formatCurrency(displayCardBalance) : showBalance ? "Unavailable" : "••••"}</strong> &bull; Status: <strong>{currentCard?.isFrozen ? "Frozen" : currentCard?.status || "Active"}</strong>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: "200px" }}>
+                  <label htmlFor="card-manager-select" style={{ fontSize: "0.74rem", fontWeight: 600, color: "#475569" }}>
+                    Select Card to Manage
+                  </label>
+                  <select
+                    id="card-manager-select"
+                    value={getCardId(currentCard)}
+                    onChange={(e) => {
+                      const picked = cards.find((c) => getCardId(c) === e.target.value);
+                      if (picked) handleSelectCard(picked);
+                    }}
+                    style={{
+                      padding: "8px 10px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      background: "#ffffff",
+                      color: "#0f172a",
+                      fontSize: "0.85rem",
+                      fontWeight: 600
+                    }}
+                  >
+                    {cards.map((c) => {
+                      const cId = getCardId(c);
+                      const last4 = String(c.cardNumber || "").slice(-4) || "9104";
+                      return (
+                        <option key={cId} value={cId}>
+                          {c.nickname || "Card"} (•••• {last4}){c.isPrimary ? " — Primary" : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              </div>
+
               {/* Tabs */}
               <div className="cards-tab-header">
                 <button
@@ -678,11 +725,20 @@ export function CardsPage({ user, onNavigate, onLogout }) {
               {/* TAB 1: Controls & Limits */}
               {activeTab === "controls" && (
                 <form className="card-tab-pane" onSubmit={handleSaveControls}>
-                  <div className="control-card-header">
-                    <h3 className="control-group-header">Channel Authorizations</h3>
-                    <p className="control-group-desc">
-                      Enable or disable payment rails. Disabled channels are strictly rejected by the NexBank backend engine.
-                    </p>
+                  <div className="control-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
+                    <div>
+                      <h3 className="control-group-header">Channel Authorizations</h3>
+                      <p className="control-group-desc">
+                        Enable or disable payment rails for <strong>{currentCard?.nickname || "selected card"}</strong>. Click Save Changes to apply.
+                      </p>
+                    </div>
+                    <button
+                      type="submit"
+                      className="card-save-btn"
+                      disabled={isUpdating || currentCard?.status === "Blocked"}
+                    >
+                      {isUpdating ? "Saving..." : "Save Changes"}
+                    </button>
                   </div>
 
                   {/* Channel toggles */}
@@ -1048,88 +1104,6 @@ export function CardsPage({ user, onNavigate, onLogout }) {
                   )}
                 </div>
               )}
-            </div>
-          </div>
-        )}
-
-        {/* MODAL 1: Issue New Card */}
-        {isIssueModalOpen && (
-          <div className="cards-modal-overlay">
-            <div className="cards-modal">
-              <div className="cards-modal-header">
-                <h3>Issue New Debit Card</h3>
-                <button
-                  type="button"
-                  className="modal-close-btn"
-                  onClick={() => setIsIssueModalOpen(false)}
-                >
-                  &times;
-                </button>
-              </div>
-
-              <form onSubmit={handleIssueCardSubmit} className="cards-modal-form">
-                <div className="form-group">
-                  <label>Card Type &amp; Network</label>
-                  <select
-                    value={issueForm.cardType}
-                    onChange={(e) => {
-                      const ct = e.target.value;
-                      const net = ct.includes("Mastercard") ? "Mastercard" : ct.includes("RuPay") ? "RuPay" : "Visa";
-                      setIssueForm({ ...issueForm, cardType: ct, network: net });
-                    }}
-                  >
-                    <option value="Visa Infinite Virtual">Visa Infinite Virtual (Instant)</option>
-                    <option value="Mastercard Platinum Debit">Mastercard Platinum Debit</option>
-                    <option value="RuPay Select Debit">RuPay Select Domestic Debit</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label>Card Nickname / Purpose</label>
-                  <input
-                    type="text"
-                    value={issueForm.nickname}
-                    onChange={(e) => setIssueForm({ ...issueForm, nickname: e.target.value })}
-                    placeholder="e.g. Shopping Virtual Card, Travel Expense"
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Associated Customer Account</label>
-                  <select
-                    value={issueForm.accountNumber}
-                    onChange={(e) => setIssueForm({ ...issueForm, accountNumber: e.target.value })}
-                  >
-                    {accounts.length > 0 ? (
-                      accounts.map((acc) => (
-                        <option key={acc._id} value={acc.accountNumber}>
-                          {acc.accountNumber} — {acc.accountType} (₹{acc.balance})
-                        </option>
-                      ))
-                    ) : (
-                      <option value="NB8577145">NB8577145 (Primary Checking)</option>
-                    )}
-                  </select>
-                </div>
-
-                <div className="modal-disclaimer-box">
-                  <strong>Simulated Provisioning:</strong> Virtual cards are provisioned instantly with simulated CVV and 16-digit credentials. No physical plastics are dispatched.
-                </div>
-
-                <div className="modal-actions-row">
-                  <button
-                    type="button"
-                    className="modal-cancel-btn"
-                    onClick={() => setIsIssueModalOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="modal-confirm-btn" disabled={isIssuing}>
-                    {isIssuing ? "Provisioning..." : "Activate & Issue Card"}
-                  </button>
-                </div>
-              </form>
             </div>
           </div>
         )}

@@ -5,6 +5,7 @@ import { handleCsvUpload } from "../middleware/uploadMiddleware.js";
 import { isDbConnected } from "../config/db.js";
 import Transaction from "../models/Transaction.js";
 import Account from "../models/Account.js";
+import Card from "../models/Card.js";
 import { computeAccountBalance } from "../services/accountBalanceService.js";
 import ImportBatch from "../models/ImportBatch.js";
 import {
@@ -498,12 +499,24 @@ router.get("/financial-transactions", requireAuth, async (req, res, next) => {
       startDate,
       endDate,
       search,
+      cardId,
       page = 1,
       limit = 20
     } = req.query;
 
     if (isDbConnected()) {
       const query = { user: userId };
+
+      if (cardId) {
+        if (!mongoose.isValidObjectId(cardId)) {
+          return res.status(400).json({ success: false, error: { message: "Invalid card selection.", statusCode: 400 } });
+        }
+        const selectedCard = await Card.findOne({ _id: cardId, user: userId });
+        if (!selectedCard) {
+          return res.status(404).json({ success: false, error: { message: "Selected card not found.", statusCode: 404 } });
+        }
+        if (!selectedCard.isPrimary) query.cardId = selectedCard._id;
+      }
 
       if (sourceType && sourceType !== "all") {
         query.sourceType = sourceType;

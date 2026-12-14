@@ -14,7 +14,7 @@ const ISSUE_CATEGORIES = [
 ];
 
 export function SupportTicketsPage({ user, onNavigate, onLogout }) {
-  const { showToast } = useNotification();
+  const { showToast, refreshNotifications } = useNotification();
   const [tickets, setTickets] = useState([]);
   const [userTransactions, setUserTransactions] = useState([]);
   const [dataSource, setDataSource] = useState("Loading...");
@@ -92,6 +92,7 @@ export function SupportTicketsPage({ user, onNavigate, onLogout }) {
       const ticket = await createTicket(form, ticketSubmissionKey);
       setIsCreateModalOpen(false);
       loadData();
+      refreshNotifications();
       const generatedTicketId = ticket?.ticketId || ticket?.id || "Ticket created";
       showToast({
         type: ticket?.source === "Local Storage" || ticket?.idempotent ? "info" : "success",

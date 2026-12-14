@@ -11,6 +11,7 @@ import { getAllTransactions } from "../data/transactionStore.js";
 import { Transaction } from "../models/Transaction.js";
 import { User } from "../models/User.js";
 import { Account } from "../models/Account.js";
+import { Card } from "../models/Card.js";
 import { findUserByEmail } from "../data/userStore.js";
 import { AccountApplication } from "../models/AccountApplication.js";
 import { AccountClosureRequest } from "../models/AccountClosureRequest.js";
@@ -44,12 +45,33 @@ function getStatementTypeValues(type) {
   return normalizedType ? [normalizedType] : [];
 }
 
-async function loadStatementLedger(user) {
+async function loadStatementLedger(user, requestedCardId = "") {
   const userId = user._id || user.id;
   if (isDbConnected() && userId) {
+    let cardFilter = {};
+    let accountFilter = { user: userId };
+    if (requestedCardId) {
+      if (!mongoose.isValidObjectId(requestedCardId)) {
+        const error = new Error("Invalid selected card.");
+        error.statusCode = 400;
+        throw error;
+      }
+      const selectedCard = await Card.findOne({ _id: requestedCardId, user: userId });
+      if (!selectedCard) {
+        const error = new Error("Selected card not found or access denied.");
+        error.statusCode = 404;
+        throw error;
+      }
+      if (!selectedCard.isPrimary) {
+        cardFilter = { cardId: selectedCard._id };
+        accountFilter = selectedCard.account
+          ? { user: userId, _id: selectedCard.account }
+          : { user: userId, accountNumber: selectedCard.accountNumber };
+      }
+    }
     const [accounts, transactions] = await Promise.all([
-      Account.find({ user: userId }).sort({ isPrimary: -1, createdAt: 1 }),
-      Transaction.find({ user: userId }).sort({ date: -1 })
+      Account.find(accountFilter).sort({ isPrimary: -1, createdAt: 1 }),
+      Transaction.find({ user: userId, ...cardFilter }).sort({ date: -1 })
     ]);
     return { accounts, transactions, source: "MongoDB Atlas" };
   }
@@ -250,7 +272,7 @@ router.get("/statement/sample", (req, res, next) => {
 router.get("/statement/export", requireAuth, async (req, res, next) => {
   try {
     const userId = req.user._id ? req.user._id.toString() : req.user.id;
-    const { accounts, transactions } = await loadStatementLedger(req.user);
+    const { accounts, transactions } = await loadStatementLedger(req.user, req.query.cardId);
     const view = buildStatementView({
       accounts,
       transactions,
@@ -289,7 +311,7 @@ router.get("/statement/export", requireAuth, async (req, res, next) => {
 
 router.get("/statement", requireAuth, async (req, res, next) => {
   try {
-    const { accounts, transactions, source } = await loadStatementLedger(req.user);
+    const { accounts, transactions, source } = await loadStatementLedger(req.user, req.query.cardId);
     const view = buildStatementView({
       accounts,
       transactions,
@@ -326,7 +348,7 @@ router.get("/statement", requireAuth, async (req, res, next) => {
 
 router.get("/statement/pdf", requireAuth, async (req, res, next) => {
   try {
-    const { accounts, transactions } = await loadStatementLedger(req.user);
+    const { accounts, transactions } = await loadStatementLedger(req.user, req.query.cardId);
     const view = buildStatementView({
       accounts,
       transactions,
@@ -1041,6 +1063,7 @@ router.get("/:accountId", requireAuth, async (req, res, next) => {
     const userId = req.user._id || req.user.id;
     const { accountId } = req.params;
     const unmask = req.query.unmask === "true";
+    const requestedCardId = String(req.query.cardId || "").trim();
 
     if (isDbConnected()) {
       await ensurePrimaryAccount(req.user);
@@ -1062,11 +1085,29 @@ router.get("/:accountId", requireAuth, async (req, res, next) => {
         });
       }
 
-      const authBalance = await computeAccountBalance(req.user, account);
+      let selectedCard = null;
+      let isSecondaryCard = false;
+      if (requestedCardId) {
+        selectedCard = await Card.findOne({ _id: requestedCardId, user: userId });
+        if (!selectedCard) {
+          return res.status(404).json({
+            success: false,
+            error: { message: "Selected card not found or access denied.", statusCode: 404 }
+          });
+        }
+        isSecondaryCard = !selectedCard.isPrimary;
+      }
+
+      const authBalance = isSecondaryCard
+        ? Number(account.balance || 0)
+        : await computeAccountBalance(req.user, account);
 
       // Fetch recent transactions for this account/user
       const txQuery = { user: userId };
-      if (account.accountNumber) {
+      if (isSecondaryCard) {
+        txQuery.cardId = selectedCard._id;
+      }
+      if (account.accountNumber && !isSecondaryCard) {
         txQuery.$or = [
           { accountNumber: account.accountNumber },
           { accountNumber: { $exists: false } },
@@ -1285,7 +1326,7 @@ router.patch("/:accountId/limits", requireAuth, async (req, res, next) => {
  */
 router.get("/:accountId/statement", requireAuth, async (req, res, next) => {
   try {
-    const { accounts, transactions, source } = await loadStatementLedger(req.user);
+    const { accounts, transactions, source } = await loadStatementLedger(req.user, req.query.cardId);
     const view = buildStatementView({
       accounts,
       transactions,

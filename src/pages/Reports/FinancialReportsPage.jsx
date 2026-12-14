@@ -6,6 +6,7 @@ import {
   downloadPdfReport
 } from "../../services/reportService";
 import { formatCurrency } from "../../services/dashboardService";
+import { getSelectedCardId, SELECTED_CARD_CHANGED_EVENT } from "../../services/cardService";
 import { getFinancialTransactionTypeLabel } from "../../../shared/financialTransactionRules.js";
 import {
   filterReportLedgerTransactions,
@@ -49,10 +50,16 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
     loadReport();
   }, [period, year, month, user]);
 
+  useEffect(() => {
+    const handleCardChange = () => loadReport();
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+    return () => window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+  }, [period, year, month]);
+
   const loadReport = async () => {
     setIsLoading(true);
     try {
-      const res = await fetchFinancialReport(period, year, month);
+      const res = await fetchFinancialReport(period, year, month, getSelectedCardId());
       setReport(res);
     } catch (err) {
       console.error("Failed to load financial report:", err);
@@ -64,7 +71,7 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
   const handleDownloadCsv = async () => {
     setIsExporting(true);
     try {
-      await downloadCsvReport(period, year, month);
+      await downloadCsvReport(period, year, month, getSelectedCardId());
       showToast("CSV report generated and downloaded successfully.");
     } catch (err) {
       alert("CSV export error: " + err.message);
@@ -76,7 +83,7 @@ export function FinancialReportsPage({ user, onNavigate, onLogout }) {
   const handleDownloadPdf = async () => {
     setIsExporting(true);
     try {
-      await downloadPdfReport(period, year, month);
+      await downloadPdfReport(period, year, month, getSelectedCardId());
       showToast("Official PDF report compiled and downloaded.");
     } catch (err) {
       alert("PDF export error: " + err.message);

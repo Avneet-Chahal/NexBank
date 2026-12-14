@@ -107,7 +107,7 @@ export async function verifyEmailConfig() {
 /**
  * Sends email via Google Apps Script Web App over HTTPS (port 443, no SMTP required).
  */
-async function sendViaGas({ to, subject, htmlContent, textContent }) {
+async function sendViaGas({ to, subject, htmlContent, textContent, replyTo }) {
   if (!isValidEmail(to)) {
     return { sent: false, reason: "Invalid or missing recipient email address" };
   }
@@ -115,6 +115,10 @@ async function sendViaGas({ to, subject, htmlContent, textContent }) {
   const cfg = getGasConfig();
   if (!cfg.valid) {
     return { sent: false, reason: cfg.reason };
+  }
+
+  if (replyTo && !isValidEmail(replyTo)) {
+    return { sent: false, reason: "Invalid reply-to email address" };
   }
 
   const controller = new AbortController();
@@ -133,7 +137,8 @@ async function sendViaGas({ to, subject, htmlContent, textContent }) {
         senderName: cfg.senderName,
         subject,
         htmlBody: htmlContent,
-        textBody: textContent
+        textBody: textContent,
+        ...(replyTo ? { replyTo: String(replyTo).trim() } : {})
       }),
       signal: controller.signal
     });
@@ -173,7 +178,7 @@ async function sendTransactionalEmail(params) {
 /**
  * Core Brevo transactional email sender with AbortController timeout.
  */
-async function sendViaBrevo({ to, toName, subject, htmlContent, textContent }) {
+async function sendViaBrevo({ to, toName, subject, htmlContent, textContent, replyTo }) {
   if (!isValidEmail(to)) {
     return { sent: false, reason: "Invalid or missing recipient email address" };
   }
@@ -181,6 +186,11 @@ async function sendViaBrevo({ to, toName, subject, htmlContent, textContent }) {
   const cfg = getBrevoConfig();
   if (!cfg.valid) {
     return { sent: false, reason: cfg.reason };
+  }
+
+  const effectiveReplyTo = replyTo || cfg.replyTo;
+  if (effectiveReplyTo && !isValidEmail(effectiveReplyTo)) {
+    return { sent: false, reason: "Invalid reply-to email address" };
   }
 
   const payload = {
@@ -199,8 +209,8 @@ async function sendViaBrevo({ to, toName, subject, htmlContent, textContent }) {
     textContent
   };
 
-  if (cfg.replyTo) {
-    payload.replyTo = { email: cfg.replyTo };
+  if (effectiveReplyTo) {
+    payload.replyTo = { email: String(effectiveReplyTo).trim() };
   }
 
   const controller = new AbortController();
@@ -445,10 +455,99 @@ export async function sendLoginEmail({ to, name, timestamp }) {
   return sendTransactionalEmail({ to, toName: name, subject, htmlContent, textContent });
 }
 
+/**
+ * Sends a new support ticket notification to the designated NexBank administrator.
+ * The customer's email is set as reply-to so the admin can respond directly.
+ */
+export async function sendSupportTicketAdminEmail({
+  to,
+  customerName,
+  customerEmail,
+  accountNumber,
+  ticketId,
+  category,
+  subject,
+  description,
+  transactionReference,
+  priority
+}) {
+  const adminEmail = String(to || "").trim();
+  const rawCustomerName = String(customerName || "NexBank Customer").trim();
+  const rawCustomerEmail = String(customerEmail || "").trim();
+  const safeCustomerName = escapeHtml(rawCustomerName);
+  const safeCustomerEmail = escapeHtml(rawCustomerEmail || "Not provided");
+  const safeAccountNumber = escapeHtml(accountNumber || "Not provided");
+  const safeTicketId = escapeHtml(ticketId || "Unavailable");
+  const safeCategory = escapeHtml(category || "General Inquiry");
+  const safeSubject = escapeHtml(subject || "Support ticket");
+  const safeDescription = escapeHtml(description || "No description provided");
+  const safeTransactionReference = escapeHtml(transactionReference || "Not provided");
+  const safePriority = escapeHtml(priority || "Normal");
+
+  if (!isValidEmail(adminEmail)) {
+    return { sent: false, reason: "Designated administrator email is missing or invalid" };
+  }
+
+  const emailSubject = `New NexBank Support Ticket ${ticketId || "Unavailable"} — ${subject || "Support ticket"}`;
+  const textContent = `New NexBank support ticket received.
+
+Ticket ID: ${ticketId || "Unavailable"}
+Priority: ${priority || "Normal"}
+Category: ${category || "General Inquiry"}
+Subject: ${subject || "Support ticket"}
+
+Customer: ${rawCustomerName}
+Customer Email: ${rawCustomerEmail || "Not provided"}
+Account Number: ${accountNumber || "Not provided"}
+Transaction Reference: ${transactionReference || "Not provided"}
+
+Issue Description:
+${description || "No description provided"}
+
+Reply to this email to contact the customer.`;
+
+  const htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /></head>
+<body style="margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a;">
+  <div style="max-width:680px;margin:24px auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+    <div style="padding:24px;background:#0f172a;color:#ffffff;">
+      <h1 style="margin:0;font-size:22px;">New NexBank Support Ticket</h1>
+      <p style="margin:8px 0 0;color:#cbd5e1;">A customer submitted a new issue for review.</p>
+    </div>
+    <div style="padding:24px;">
+      <p style="margin-top:0;"><strong>Ticket:</strong> ${safeTicketId}</p>
+      <p><strong>Priority:</strong> ${safePriority}</p>
+      <p><strong>Category:</strong> ${safeCategory}</p>
+      <p><strong>Subject:</strong> ${safeSubject}</p>
+      <hr style="border:0;border-top:1px solid #e2e8f0;margin:20px 0;" />
+      <p><strong>Submitted by:</strong> ${safeCustomerName}</p>
+      <p><strong>Customer Email:</strong> ${safeCustomerEmail}</p>
+      <p><strong>Account Number:</strong> ${safeAccountNumber}</p>
+      <p><strong>Transaction Reference:</strong> ${safeTransactionReference}</p>
+      <h2 style="font-size:16px;margin-top:24px;">Issue Description</h2>
+      <div style="padding:14px;border-left:4px solid #2563eb;background:#eff6ff;border-radius:8px;white-space:pre-wrap;">${safeDescription}</div>
+      <p style="margin-top:24px;color:#475569;font-size:13px;">Reply to this email to contact the customer directly.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return sendTransactionalEmail({
+    to: adminEmail,
+    toName: "NexBank Administrator",
+    subject: emailSubject,
+    htmlContent,
+    textContent,
+    replyTo: isValidEmail(rawCustomerEmail) ? rawCustomerEmail : null
+  });
+}
+
 export default {
   getBrevoConfig,
   verifyEmailConfig,
   sendRegistrationEmail,
   sendLoginOtpEmail,
-  sendLoginEmail
+  sendLoginEmail,
+  sendSupportTicketAdminEmail
 };

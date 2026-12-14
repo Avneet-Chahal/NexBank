@@ -64,7 +64,7 @@ router.get("/dashboard", async (req, res, next) => {
           transactions: { totalTransactions: 5, completedTransactions: 5, pendingTransactions: 0, totalVolume: 45000, monthlyTrends: [] },
           imports: { totalBatches: 0, totalImportedRows: 0 },
           support: { totalTickets: 0, openTickets: 0, inReviewTickets: 0, resolvedTickets: 0 },
-          nexai: { totalQueries: 0, blockedQueries: 0, activeProvider: "Deterministic Rule Engine" }
+          nexai: { totalQueries: 0, blockedQueries: 0, activeProvider: "Deterministic Rule Engine", dailyTrends: [] }
         }
       });
     }
@@ -124,6 +124,7 @@ router.get("/dashboard", async (req, res, next) => {
     ] = await Promise.all([
       Transaction.countDocuments(txFilter),
       Transaction.countDocuments({ ...txFilter, status: "Completed" }),
+      Transaction.countDocuments({ ...txFilter, status: "Pending" }),
       Transaction.countDocuments({ ...txFilter, status: { $in: ["Failed", "Cancelled", "Reversed"] } }),
       Transaction.aggregate([
         { $match: { ...txFilter, ...getActiveTransactionQuery() } },

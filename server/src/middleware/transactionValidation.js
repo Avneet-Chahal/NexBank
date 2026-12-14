@@ -159,7 +159,8 @@ export function validateTransactionCreate(req, res, next) {
     amount: parsedAmount,
     date: date ? new Date(date).toISOString().slice(0, 10) : undefined,
     paymentMethod: typeof body.paymentMethod === "string" && body.paymentMethod.trim() ? body.paymentMethod.trim() : "Debit Card",
-    description: typeof body.description === "string" ? body.description.trim() : ""
+    description: typeof body.description === "string" ? body.description.trim() : "",
+    cardId: typeof body.cardId === "string" ? body.cardId.trim() : undefined
   };
 
   next();

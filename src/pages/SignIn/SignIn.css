@@ -371,33 +371,33 @@
   align-items: center;
 }
 
-.form-input {
+.signin-layout .form-input {
   width: 100%;
   height: 48px;
   padding: 0 16px;
   font-size: 0.94rem;
   font-family: var(--font-sans);
-  color: #FFFFFF;
-  background-color: #090F1E;
-  border: 1px solid #1E293B;
+  color: #172033;
+  background-color: #fbfcfd;
+  border: 1px solid #d9dee7;
   border-radius: var(--radius-md);
   outline: none;
   transition: all var(--transition-fast);
 }
 
-.form-input::placeholder {
+.signin-layout .form-input::placeholder {
   color: #64748B;
 }
 
-.form-input:hover:not(:focus):not(.form-input--error) {
-  border-color: #334155;
-  background-color: #0B1327;
+.signin-layout .form-input:hover:not(:focus):not(.form-input--error) {
+  border-color: #94a3b8;
+  background-color: #ffffff;
 }
 
-.form-input:focus {
+.signin-layout .form-input:focus {
   border-color: #2563EB;
-  background-color: #0D1527;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
   outline: none;
 }
 
@@ -585,7 +585,7 @@
 /* ==========================================================================
    5. Modal for Forgot Password Hint
    ========================================================================== */
-.modal-overlay {
+.signin-layout .modal-overlay {
   position: fixed;
   inset: 0;
   background: rgba(7, 13, 27, 0.85);
@@ -598,7 +598,7 @@
   animation: fadeIn 180ms ease-out;
 }
 
-.modal-card {
+.signin-layout .modal-card {
   background: #0F172A;
   border-radius: 20px;
   max-width: 440px;
@@ -609,14 +609,14 @@
   color: #FFFFFF;
 }
 
-.modal-header {
+.signin-layout .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16px;
 }
 
-.modal-title {
+.signin-layout .modal-title {
   font-family: var(--font-heading);
   font-size: 1.25rem;
   font-weight: 800;
@@ -624,14 +624,14 @@
   letter-spacing: -0.02em;
 }
 
-.modal-body {
+.signin-layout .modal-body {
   font-size: 0.92rem;
   color: #CBD5E1;
   line-height: 1.6;
   margin-bottom: 24px;
 }
 
-.modal-body code {
+.signin-layout .modal-body code {
   background: #1E293B;
   color: #60A5FA;
   padding: 2px 8px;
@@ -639,7 +639,7 @@
   font-family: 'SFMono-Regular', Consolas, monospace;
 }
 
-.modal-close-btn {
+.signin-layout .modal-close-btn {
   width: 100%;
   height: 44px;
   background: linear-gradient(135deg, #2563EB 0%, #2563EB 100%);
@@ -652,7 +652,7 @@
   transition: all var(--transition-fast);
 }
 
-.modal-close-btn:hover {
+.signin-layout .modal-close-btn:hover {
   filter: brightness(1.08);
   box-shadow: 0 4px 18px rgba(37, 99, 235, 0.4);
 }
@@ -821,7 +821,7 @@
   color: #344054;
 }
 
-.signin-layout .form-input {
+.signin-layout .signin-layout .form-input {
   color: #172033;
   background: #fbfcfd;
   border-color: #d9dee7;
@@ -889,22 +889,22 @@
   border-top: 1px solid #edf0f3;
 }
 
-.modal-card {
+.signin-layout .modal-card {
   color: #172033;
   background: #fff;
   border-color: #e1e5eb;
   box-shadow: 0 25px 60px rgba(15, 23, 42, 0.24);
 }
 
-.modal-title {
+.signin-layout .modal-title {
   color: #172033;
 }
 
-.modal-body {
+.signin-layout .modal-body {
   color: #596579;
 }
 
-.modal-body code {
+.signin-layout .modal-body code {
   background: #fff2e8;
   color: #a64e1d;
 }
@@ -976,6 +976,7 @@
   font-weight: 600;
 }
 
+.signin-layout .otp-code-input,
 .otp-code-input {
   text-align: center;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -983,6 +984,9 @@
   font-weight: 700;
   letter-spacing: 0.35em;
   padding: 14px 16px;
+  color: #0f172a !important;
+  background-color: #ffffff !important;
+  caret-color: #2563eb;
 }
 
 .otp-meta-row {

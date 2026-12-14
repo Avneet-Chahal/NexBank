@@ -599,11 +599,25 @@ export function parseAndNormalizeTransactions({
     });
 
     const referenceKey = reference.toLowerCase();
-    const duplicateReference = referenceKey &&
-      (existingReferences.has(referenceKey) || seenReferencesInBatch.has(referenceKey));
-    const isDuplicate = existingFingerprints.has(fingerprint) ||
-      seenFingerprintsInBatch.has(fingerprint) ||
-      duplicateReference;
+    let isDuplicate = false;
+    let duplicateReason = "";
+
+    if (referenceKey) {
+      if (existingReferences.has(referenceKey)) {
+        isDuplicate = true;
+        duplicateReason = "Reference already exists in NexBank ledger";
+      } else if (seenReferencesInBatch.has(referenceKey)) {
+        isDuplicate = true;
+        duplicateReason = "Duplicate reference within this CSV";
+      }
+    } else if (existingFingerprints.has(fingerprint)) {
+      isDuplicate = true;
+      duplicateReason = "Matching transaction already in NexBank ledger";
+    } else if (seenFingerprintsInBatch.has(fingerprint)) {
+      isDuplicate = true;
+      duplicateReason = "Duplicate entry within this CSV";
+    }
+
     if (isDuplicate) {
       duplicateCount++;
     } else {
@@ -638,6 +652,7 @@ export function parseAndNormalizeTransactions({
       balanceAfter,
       fingerprint,
       isDuplicate,
+      duplicateReason,
       rawRow: row
     });
   }

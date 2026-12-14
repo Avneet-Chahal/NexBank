@@ -10,6 +10,7 @@ import {
 } from "../../services/savingsService";
 import { formatCurrency } from "../../services/dashboardService";
 import { useNotification } from "../../context/NotificationContext";
+import { fetchCards, getSelectedCardId, SELECTED_CARD_CHANGED_EVENT } from "../../services/cardService";
 import "./SavingsGoals.css";
 
 const GOAL_CATEGORIES = ["Emergency", "Gadgets", "Education", "Travel", "Home", "Vehicle", "General"];
@@ -20,6 +21,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
   const [dataSource, setDataSource] = useState("Loading...");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedSecondaryCard, setSelectedSecondaryCard] = useState(null);
 
   // Filters & Sorting
   const [tabFilter, setTabFilter] = useState("all"); // 'all' | 'active' | 'completed'
@@ -48,11 +50,21 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
     loadGoals();
   }, []);
 
+  useEffect(() => {
+    const handleCardChange = () => loadGoals();
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+    return () => window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+  }, []);
+
   const loadGoals = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetchGoals();
+      const [res, cardsRes] = await Promise.all([fetchGoals(), fetchCards()]);
+      const activeCard = (cardsRes.cards || []).find((card) =>
+        String(card._id || card.id || "") === String(getSelectedCardId() || "")
+      ) || (cardsRes.cards || []).find((card) => card.isPrimary) || null;
+      setSelectedSecondaryCard(activeCard && !activeCard.isPrimary ? activeCard : null);
       setGoals(res.goals || []);
       setDataSource(res.source || "Demo Store");
     } catch (err) {
@@ -65,6 +77,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
 
   // Open Create Modal
   const handleOpenCreate = () => {
+    if (selectedSecondaryCard) return;
     setEditingGoal(null);
     setGoalForm({
       name: "",
@@ -78,6 +91,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
 
   // Open Edit Modal
   const handleOpenEdit = (goal) => {
+    if (selectedSecondaryCard) return;
     setEditingGoal(goal);
     const dateFormatted = goal.targetDate ? new Date(goal.targetDate).toISOString().slice(0, 10) : "";
     setGoalForm({
@@ -93,6 +107,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
   // Handle Save Goal
   const handleSaveGoal = async (e) => {
     e.preventDefault();
+    if (selectedSecondaryCard) return;
     if (isSubmitting) return;
 
     if (!goalForm.name.trim()) {
@@ -157,6 +172,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
 
   // Open Contribution Modal
   const handleOpenContribute = (goal) => {
+    if (selectedSecondaryCard) return;
     setContributeTargetGoal(goal);
     setContributeAmount("");
     setContributionReference(createContributionReference());
@@ -205,6 +221,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
 
   // Delete Goal
   const handleDeleteGoal = async (id) => {
+    if (selectedSecondaryCard) return;
     if (window.confirm("Are you sure you want to delete this savings goal?")) {
       try {
         const deletedGoal = goals.find((goal) => String(goal.id || goal._id) === String(id));
@@ -264,13 +281,15 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
           <div>
             <h1 className="goals-header__title">Savings Goals</h1>
             <p className="goals-header__subtitle">
-              Plan and simulate contributions towards your financial aspirations and milestones.
+              {selectedSecondaryCard
+                ? `Shared savings goals are read-only while ${selectedSecondaryCard.nickname || "your secondary card"} is selected, to protect primary account data.`
+                : "Plan and simulate contributions towards your financial aspirations and milestones."}
             </p>
           </div>
 
           <div className="goals-header__actions">
             <DataSourceBadge source={dataSource} />
-            <button type="button" className="create-budget-btn" onClick={handleOpenCreate}>
+            <button type="button" className="create-budget-btn" onClick={handleOpenCreate} disabled={Boolean(selectedSecondaryCard)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="16" height="16">
                 <line x1="12" y1="5" x2="12" y2="19" />
                 <line x1="5" y1="12" x2="19" y2="12" />
@@ -424,6 +443,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
                           type="button"
                           className="goal-contribute-btn"
                           onClick={() => handleOpenContribute(goal)}
+                          disabled={Boolean(selectedSecondaryCard)}
                         >
                           Allocate Funds
                         </button>
@@ -432,6 +452,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
                             type="button"
                             className="budget-card-btn"
                             onClick={() => handleOpenEdit(goal)}
+                            disabled={Boolean(selectedSecondaryCard)}
                             title="Edit goal"
                           >
                             Edit
@@ -440,6 +461,7 @@ export function SavingsGoalsPage({ user, onNavigate, onLogout }) {
                             type="button"
                             className="budget-card-btn budget-card-btn--delete"
                             onClick={() => handleDeleteGoal(goal.id || goal._id)}
+                            disabled={Boolean(selectedSecondaryCard)}
                             title="Delete goal"
                           >
                             Delete

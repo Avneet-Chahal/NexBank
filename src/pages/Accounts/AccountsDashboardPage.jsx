@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { fetchAccounts } from "../../services/accountService";
+import {
+  fetchCards,
+  getSelectedCardId,
+  SELECTED_CARD_CHANGED_EVENT
+} from "../../services/cardService";
 import { formatCurrency } from "../../services/dashboardService";
 import "./AccountsDashboard.css";
 
@@ -15,14 +20,40 @@ export function AccountsDashboardPage({ user, onNavigate, onLogout }) {
 
   useEffect(() => {
     window.addEventListener("nexbank_transaction_updated", loadAccounts);
-    return () => window.removeEventListener("nexbank_transaction_updated", loadAccounts);
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, loadAccounts);
+    return () => {
+      window.removeEventListener("nexbank_transaction_updated", loadAccounts);
+      window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, loadAccounts);
+    };
   }, []);
 
   const loadAccounts = async () => {
     setIsLoading(true);
     try {
-      const res = await fetchAccounts();
-      setAccounts(res.accounts || []);
+      const [res, cardsRes] = await Promise.all([fetchAccounts(), fetchCards()]);
+      const allAccounts = res.accounts || [];
+      const storedCardId = getSelectedCardId();
+      const selectedCard = (cardsRes.cards || []).find((card) =>
+        String(card._id || card.id || "") === storedCardId
+      );
+
+      if (selectedCard && !selectedCard.isPrimary) {
+        const linkedAccount = allAccounts.find((account) =>
+          (selectedCard.account && String(account._id || account.id || "") === String(selectedCard.account)) ||
+          (selectedCard.accountNumber && account.accountNumber === selectedCard.accountNumber)
+        );
+        const rawBalance = Number(linkedAccount?.balance || 0);
+        setAccounts(linkedAccount ? [{
+          ...linkedAccount,
+          nickname: selectedCard.nickname || linkedAccount.nickname,
+          balance: rawBalance,
+          availableBalance: rawBalance,
+          ledgerBalance: rawBalance,
+          isPrimary: false
+        }] : []);
+      } else {
+        setAccounts(allAccounts);
+      }
       setDataSource(res.source || "Database");
     } catch (err) {
       console.error("Failed to load accounts:", err);

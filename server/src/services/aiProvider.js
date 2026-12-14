@@ -73,6 +73,16 @@ export async function generateAiExplanation({
 }) {
   const providerInfo = getActiveAiProvider();
 
+  // Website navigation guidance is deterministic and must not depend on an external LLM.
+  if (queryType === "WEBSITE_GUIDANCE") {
+    return generateDeterministicRuleExplanation({
+      user,
+      userPrompt,
+      queryType,
+      financialData
+    });
+  }
+
   // If live LLM is configured, attempt call with graceful fallback
   if (providerInfo.isLiveLLM) {
     try {
@@ -197,6 +207,83 @@ export function generateDeterministicRuleExplanation({ user, userPrompt, queryTy
   let explanation = "";
 
   switch (queryType) {
+    case "ACCOUNT_BALANCE_SUMMARY": {
+      const {
+        accountCount,
+        internalBalance,
+        externalBalance,
+        totalBalance,
+        primaryAccount,
+        accounts
+      } = financialData;
+
+      explanation = `### 🏦 NexBank Account Balance Summary\n\n` +
+        `You currently have **${accountCount} active account record(s)** tracked in NexBank.\n\n` +
+        `- **Total Available Balance:** **₹${formatInr(totalBalance)}**\n` +
+        `- **NexBank Accounts:** ₹${formatInr(internalBalance)}\n` +
+        `- **External / Manual Accounts:** ₹${formatInr(externalBalance)}\n\n` +
+        (primaryAccount
+          ? `**Primary Account:** ${primaryAccount.name} (${primaryAccount.accountType}) — ₹${formatInr(primaryAccount.balance)}\n\n`
+          : "") +
+        `**Tracked Accounts:**\n` +
+        accounts
+          .map((account) => `- **${account.name}** (${account.isExternal ? "External" : "NexBank"}): ₹${formatInr(account.balance)}${account.isPrimary ? " — Primary" : ""}`)
+          .join("\n");
+      break;
+    }
+
+    case "RECENT_TRANSACTIONS": {
+      const { count, transactions } = financialData;
+      if (count === 0) {
+        explanation = `You have **no recent active transactions** recorded in NexBank yet. Transactions will appear here after you make a transfer, pay a bill, or import a statement.`;
+      } else {
+        explanation = `### 🧾 Your Latest NexBank Transactions\n\n` +
+          `Here are your **${count} most recent active transaction(s)**:\n\n` +
+          transactions
+            .map((transaction) => {
+              const direction = ["income", "credit"].includes(String(transaction.type).toLowerCase()) ? "+" : "-";
+              const date = transaction.date ? new Date(transaction.date).toLocaleDateString("en-IN") : "Date unavailable";
+              return `- **${date}** — ${transaction.title}: ${direction}₹${formatInr(transaction.amount)} (${transaction.category})`;
+            })
+            .join("\n") +
+          `\n\nYou can inspect full details and filters in the Transactions page.`;
+      }
+      break;
+    }
+
+    case "WEBSITE_GUIDANCE": {
+      const prompt = String(userPrompt || "").toLowerCase();
+      let guidance = "";
+
+      if (/external account|external bank|track account|connect account/.test(prompt)) {
+        guidance = `### 🏦 Add an External Account\n\n` +
+          `Open **Nex Finance** from the customer navigation, then select **Add External Account**. Enter the bank/institution name, account nickname, account type, masked account number, and current balance.\n\n` +
+          `External accounts are manual records for tracking and are clearly marked as **Unverified**. NexBank does not connect to or move money through external banks.`;
+      } else if (/import statement|statement import|csv/.test(prompt)) {
+        guidance = `### 📥 Import a Bank Statement\n\n` +
+          `Open **Statement Imports** from the customer navigation. Upload a supported statement file, map the columns, review the parsed rows, and confirm the import.\n\n` +
+          `Imported lines are shown in Nex Finance and can be used by NexAI for spending, income, and financial-health calculations.`;
+      } else if (/budget|spending limit/.test(prompt)) {
+        guidance = `### 📑 Create a Category Budget\n\n` +
+          `Open **Budgets** from the customer navigation, choose **Create Budget**, select a category, enter a monthly limit, and save it.\n\n` +
+          `NexBank will compare your tracked spending against that limit and show utilization warnings.`;
+      } else if (/saving goal|savings goal|goal/.test(prompt)) {
+        guidance = `### 🎯 Create a Savings Goal\n\n` +
+          `Open **Savings Goals**, select **Create Goal**, and enter your target name, amount, and deadline. NexAI can then calculate the monthly contribution needed to reach it.`;
+      } else if (/recurring|subscription|bill/.test(prompt)) {
+        guidance = `### 🔄 Track a Recurring Payment\n\n` +
+          `Open **Recurring Payments**, select **Add Subscription**, and enter the merchant, amount, billing frequency, next due date, payment account, and reminder schedule.\n\n` +
+          `This creates reminders and a NexBank expense record; it does not charge an external card.`;
+      } else {
+        guidance = `### 🧭 NexBank Website Guide\n\n` +
+          `Use **Nex Finance** for balances and a unified ledger, **Transactions** for activity, **Budgets** for category limits, **Savings Goals** for targets, **Recurring Payments** for subscriptions, and **Statement Imports** for external statement files.\n\n` +
+          `Ask NexAI for a balance, latest transactions, spending summary, savings rate, recurring cost, budget status, or a financial-health overview.`;
+      }
+
+      explanation = guidance;
+      break;
+    }
+
     case "TOP_SPENDING_CATEGORIES": {
       const { period, totalExpenditure, topCategories, primarySpendingCategory } = financialData;
       if (!topCategories || topCategories.length === 0) {
@@ -403,6 +490,24 @@ export function generateDeterministicRuleExplanation({ user, userPrompt, queryTy
  */
 export function generateFollowUpSuggestions(queryType, financialData = {}) {
   switch (queryType) {
+    case "ACCOUNT_BALANCE_SUMMARY":
+      return [
+        "Show my latest transactions",
+        "Give me a summary of my financial health",
+        "How do I add an external account?"
+      ];
+    case "RECENT_TRANSACTIONS":
+      return [
+        "Where did I spend the most this month?",
+        "How much income did I receive?",
+        "Give me a summary of my financial health"
+      ];
+    case "WEBSITE_GUIDANCE":
+      return [
+        "How do I import a statement?",
+        "How do I create a budget?",
+        "What is my current NexBank account balance?"
+      ];
     case "TOP_SPENDING_CATEGORIES":
       return [
         "Compare my expenses with last month",

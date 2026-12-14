@@ -1,15 +1,17 @@
 import { getAuthToken } from "./authService.js";
+import { API_BASE_URL } from "./apiConfig.js";
 
 /**
  * Fetch all recurring payments & subscriptions
  */
-export async function fetchRecurringPayments() {
+export async function fetchRecurringPayments(cardId = null) {
   try {
     const token = getAuthToken();
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetch("http://localhost:5000/api/recurring", { headers });
+    const query = cardId ? `?cardId=${encodeURIComponent(cardId)}` : "";
+    const res = await fetch(`${API_BASE_URL}/recurring${query}`, { headers });
     if (res.ok) {
       const json = await res.json();
       return json.data;
@@ -38,7 +40,7 @@ export async function createRecurringPayment(payload) {
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch("http://localhost:5000/api/recurring", {
+  const res = await fetch(`${API_BASE_URL}/recurring`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload)
@@ -59,7 +61,7 @@ export async function updateRecurringPayment(id, payload) {
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`http://localhost:5000/api/recurring/${id}`, {
+  const res = await fetch(`${API_BASE_URL}/recurring/${id}`, {
     method: "PATCH",
     headers,
     body: JSON.stringify(payload)
@@ -77,7 +79,7 @@ export async function deleteRecurringPayment(id) {
   const headers = { Accept: "application/json" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`http://localhost:5000/api/recurring/${id}`, {
+  const res = await fetch(`${API_BASE_URL}/recurring/${id}`, {
     method: "DELETE",
     headers
   });
@@ -97,7 +99,7 @@ export async function logRecurringPayment(id, expectedNextDueDate) {
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`http://localhost:5000/api/recurring/${id}/log-payment`, {
+  const res = await fetch(`${API_BASE_URL}/recurring/${id}/log-payment`, {
     method: "POST",
     headers,
     body: JSON.stringify({ expectedNextDueDate })

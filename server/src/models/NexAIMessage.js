@@ -18,6 +18,12 @@ const nexAiMessageSchema = new mongoose.Schema(
       default: () => `CONV-${Date.now().toString(36)}-${Math.floor(1000 + Math.random() * 9000)}`,
       index: true
     },
+    card: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Card",
+      default: null,
+      index: true
+    },
     role: {
       type: String,
       enum: ["user", "assistant", "system"],
@@ -41,6 +47,9 @@ const nexAiMessageSchema = new mongoose.Schema(
         "BUDGET_UTILIZATION",
         "FINANCIAL_HEALTH_SUMMARY",
         "WHAT_IF_SCENARIO",
+        "ACCOUNT_BALANCE_SUMMARY",
+        "RECENT_TRANSACTIONS",
+        "WEBSITE_GUIDANCE",
         "GENERAL_FINANCIAL_HELP",
         "UNKNOWN_QUERY"
       ],
@@ -59,7 +68,8 @@ const nexAiMessageSchema = new mongoose.Schema(
           "Statement Import",
           "Manual External Account",
           "Budgets & Goals",
-          "Recurring Subscriptions"
+          "Recurring Subscriptions",
+          "NexBank Website Navigation"
         ]
       }
     ],

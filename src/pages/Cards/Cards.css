@@ -778,26 +778,6 @@ input:disabled + .slider {
 .cards-breadcrumbs span:hover { color: var(--primary-600); text-decoration: underline; }
 .cards-breadcrumbs .current { color: var(--navy-700); font-weight: 600; cursor: default; text-decoration: none !important; }
 
-.cards-issue-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  color: #ffffff;
-  border: none;
-  border-radius: var(--radius-md);
-  padding: 10px 18px;
-  font-size: 0.88rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-}
-.cards-issue-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
-}
-
 .cards-selector-bar {
   background: var(--white);
   border: 1px solid var(--navy-200);
@@ -999,9 +979,15 @@ input:disabled + .slider {
 }
 
 .channel-toggles-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .channel-toggles-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .channel-toggle-item {
   display: flex;
@@ -1246,17 +1232,17 @@ input:disabled + .slider {
   margin-bottom: 18px;
 }
 .cards-modal-header h3 { margin: 0; font-size: 1.15rem; color: var(--navy-900); }
-.modal-close-btn { background: none; border: none; font-size: 1.5rem; color: var(--navy-400); cursor: pointer; }
+.cards-layout .modal-close-btn { background: none; border: none; font-size: 1.5rem; color: var(--navy-400); cursor: pointer; }
 .cards-modal-form { display: flex; flex-direction: column; gap: 14px; }
-.form-group label { display: block; font-size: 0.84rem; font-weight: 700; color: var(--navy-700); margin-bottom: 6px; }
-.form-group input, .form-group select, .form-group textarea {
+.cards-layout .form-group label { display: block; font-size: 0.84rem; font-weight: 700; color: var(--navy-700); margin-bottom: 6px; }
+.cards-layout .form-group input, .cards-layout .form-group select, .cards-layout .form-group textarea {
   width: 100%;
   padding: 10px;
   border: 1px solid var(--navy-300);
   border-radius: var(--radius-sm);
   font-size: 0.88rem;
 }
-.modal-disclaimer-box {
+.cards-layout .modal-disclaimer-box {
   background: var(--navy-50);
   border-left: 3px solid var(--primary-500);
   padding: 10px 14px;
@@ -1264,7 +1250,7 @@ input:disabled + .slider {
   color: var(--navy-600);
   border-radius: 4px;
 }
-.modal-warning-alert {
+.cards-layout .modal-warning-alert {
   background: #fef2f2;
   border-left: 3px solid #dc2626;
   padding: 10px 14px;
@@ -1272,13 +1258,13 @@ input:disabled + .slider {
   color: #991b1b;
   border-radius: 4px;
 }
-.modal-actions-row {
+.cards-layout .modal-actions-row {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 10px;
 }
-.modal-cancel-btn {
+.cards-layout .modal-cancel-btn {
   background: var(--navy-100);
   color: var(--navy-700);
   border: none;
@@ -1287,7 +1273,7 @@ input:disabled + .slider {
   font-weight: 600;
   cursor: pointer;
 }
-.modal-confirm-btn {
+.cards-layout .modal-confirm-btn {
   background: #2563eb;
   color: #ffffff;
   border: none;
@@ -1296,7 +1282,7 @@ input:disabled + .slider {
   font-weight: 700;
   cursor: pointer;
 }
-.modal-danger-btn {
+.cards-layout .modal-danger-btn {
   background: #dc2626;
   color: #ffffff;
   border: none;
@@ -1330,8 +1316,16 @@ input:disabled + .slider {
 }
 
 .cards-content-grid {
-  grid-template-columns: minmax(0, 1.08fr) minmax(340px, 0.92fr);
+  grid-template-columns: minmax(340px, 0.9fr) minmax(0, 1.15fr);
   gap: 24px;
+  align-items: start;
+}
+
+@media (min-width: 993px) {
+  .card-visual-column {
+    position: sticky;
+    top: 84px;
+  }
 }
 
 .premium-card {
@@ -1349,14 +1343,12 @@ input:disabled + .slider {
   box-shadow: 0 5px 18px rgba(19, 31, 40, 0.045);
 }
 
-.cards-issue-btn,
 .sim-submit-btn,
-.modal-confirm-btn {
+.cards-layout .modal-confirm-btn {
   background: var(--primary-gradient);
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
 }
 
-.cards-issue-btn:hover,
 .sim-submit-btn:hover {
   background: var(--primary-hover-gradient);
   box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);

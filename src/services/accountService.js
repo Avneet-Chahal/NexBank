@@ -95,11 +95,12 @@ export async function fetchAccounts({ requireBackend = false } = {}) {
  * @param {boolean} unmask
  * @returns {Promise<object>}
  */
-export async function fetchAccountDetails(accountId, unmask = false) {
+export async function fetchAccountDetails(accountId, unmask = false, cardId = null) {
   const token = getAuthToken();
   if (token) {
     try {
-      const res = await apiClient.get(`/accounts/${accountId}?unmask=${unmask}`);
+      const params = { unmask, ...(cardId ? { cardId } : {}) };
+      const res = await apiClient.get(`/accounts/${accountId}`, { params });
       if (res.data?.success && res.data.data) {
         return res.data.data;
       }

@@ -1,7 +1,35 @@
 import { getAuthToken } from "./authService.js";
 import { getStorageItem, setStorageItem } from "../utils/storage.js";
+import { API_BASE_URL } from "./apiConfig.js";
 
 const LOCAL_CARD_KEY = "nexbank_local_card_settings";
+const SELECTED_CARD_STORAGE_KEY = "nexbank_selected_card_id";
+export const SELECTED_CARD_CHANGED_EVENT = "nexbank_selected_card_changed";
+
+export function getSelectedCardId() {
+  try {
+    return window.sessionStorage.getItem(SELECTED_CARD_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setSelectedCardId(cardId) {
+  try {
+    if (cardId) {
+      window.sessionStorage.setItem(SELECTED_CARD_STORAGE_KEY, String(cardId));
+    } else {
+      window.sessionStorage.removeItem(SELECTED_CARD_STORAGE_KEY);
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(SELECTED_CARD_CHANGED_EVENT, {
+        detail: { cardId: cardId ? String(cardId) : null }
+      }));
+    }
+  } catch {
+    // Selection remains available in component state when storage is unavailable.
+  }
+}
 
 const INITIAL_DEMO_CARD = {
   id: "CARD-8801",
@@ -64,7 +92,7 @@ export async function fetchCards() {
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetch("http://localhost:5000/api/cards", { headers });
+    const res = await fetch(`${API_BASE_URL}/cards`, { headers });
     if (res.ok) {
       const data = await res.json();
       return {
@@ -94,48 +122,6 @@ export async function fetchCard() {
 }
 
 /**
- * Issue a new virtual or physical debit card
- */
-export async function issueCard(payload) {
-  try {
-    const token = getAuthToken();
-    const headers = {
-      "Content-Type": "application/json",
-      Accept: "application/json"
-    };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-
-    const res = await fetch("http://localhost:5000/api/cards", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload)
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "Failed to issue new card.");
-    }
-    return data.data;
-  } catch (err) {
-    console.warn("Card issuance offline fallback:", err.message);
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    return {
-      id: `CARD-${Date.now().toString().slice(-4)}`,
-      cardNumber: `4501 8820 ${Math.floor(1000 + Math.random() * 9000)} ${randomSuffix}`,
-      cardHolder: "Demo Customer",
-      nickname: payload.nickname || "Secondary Virtual Card",
-      expiryDate: "12/30",
-      cvv: "591",
-      cardType: payload.cardType || "Visa Infinite Virtual",
-      status: "Active",
-      isFrozen: false,
-      limits: { atmLimit: 25000, posLimit: 50000, onlineLimit: 75000, contactlessLimit: 5000, dailyLimit: 100000 },
-      channels: { onlineTransactionsEnabled: true, contactlessEnabled: true, atmWithdrawalsEnabled: true, posTransactionsEnabled: true, internationalEnabled: false }
-    };
-  }
-}
-
-/**
  * Update card settings (freeze toggle, limit, contactless, etc. for backward compatibility)
  */
 export async function updateCardSettings(settings, cardId = null) {
@@ -148,8 +134,8 @@ export async function updateCardSettings(settings, cardId = null) {
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
     const endpoint = cardId
-      ? `http://localhost:5000/api/cards/${cardId}/controls`
-      : "http://localhost:5000/api/cards/settings";
+      ? `${API_BASE_URL}/cards/${cardId}/controls`
+      : `${API_BASE_URL}/cards/settings`;
 
     const res = await fetch(endpoint, {
       method: "PATCH",
@@ -179,7 +165,7 @@ export async function toggleCardFreeze(cardId) {
   const headers = { Accept: "application/json" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`http://localhost:5000/api/cards/${cardId}/freeze`, {
+  const res = await fetch(`${API_BASE_URL}/cards/${cardId}/freeze`, {
     method: "POST",
     headers
   });
@@ -199,7 +185,7 @@ export async function blockCardPermanently(cardId, reason = "Customer Request") 
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`http://localhost:5000/api/cards/${cardId}/block`, {
+  const res = await fetch(`${API_BASE_URL}/cards/${cardId}/block`, {
     method: "POST",
     headers,
     body: JSON.stringify({ reason, confirmation: true })
@@ -220,7 +206,7 @@ export async function reportCardSecurity(cardId, payload) {
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`http://localhost:5000/api/cards/${cardId}/report-security`, {
+  const res = await fetch(`${API_BASE_URL}/cards/${cardId}/report-security`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload)
@@ -241,7 +227,7 @@ export async function simulateCardTransaction(cardId, payload) {
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`http://localhost:5000/api/cards/${cardId}/simulate-transaction`, {
+  const res = await fetch(`${API_BASE_URL}/cards/${cardId}/simulate-transaction`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload)
@@ -257,12 +243,14 @@ export async function simulateCardTransaction(cardId, payload) {
  * Fetch transaction history specifically associated with this card
  */
 export async function fetchCardTransactions(cardId) {
+  if (!cardId) return [];
+
   try {
     const token = getAuthToken();
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetch(`http://localhost:5000/api/cards/${cardId}/transactions`, { headers });
+    const res = await fetch(`${API_BASE_URL}/cards/${cardId}/transactions`, { headers });
     if (res.ok) {
       const data = await res.json();
       return data.data || [];

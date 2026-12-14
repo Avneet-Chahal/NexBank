@@ -7,7 +7,7 @@ import {
   deleteRecurringPayment,
   logRecurringPayment
 } from "../../services/recurringService";
-import { fetchCards } from "../../services/cardService";
+import { fetchCards, getSelectedCardId, setSelectedCardId } from "../../services/cardService";
 import { fetchAccounts } from "../../services/accountService";
 import { formatCurrency } from "../../services/dashboardService";
 import { useNotification } from "../../context/NotificationContext";
@@ -58,7 +58,7 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
   const loadSubscriptions = async () => {
     setIsLoading(true);
     try {
-      const res = await fetchRecurringPayments();
+      const res = await fetchRecurringPayments(getSelectedCardId());
       setData(res || {});
     } catch (err) {
       console.error("Failed to load subscriptions:", err);
@@ -70,7 +70,23 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
   const loadMeta = async () => {
     try {
       const [cardsRes, accountsRes] = await Promise.all([fetchCards(), fetchAccounts()]);
-      if (cardsRes?.cards) setCards(cardsRes.cards);
+      if (cardsRes?.cards) {
+        setCards(cardsRes.cards);
+        const selectedCardId = getSelectedCardId();
+        const selectedCard = cardsRes.cards.find((card) =>
+          String(card._id || card.id || "") === selectedCardId
+        );
+        const fallbackCard = cardsRes.cards.find((card) => card.isPrimary) || cardsRes.cards[0];
+        const activeCardId = selectedCard
+          ? String(selectedCard._id || selectedCard.id)
+          : String(fallbackCard?._id || fallbackCard?.id || "");
+        setSelectedCardId(activeCardId);
+        setForm((current) => ({
+          ...current,
+          cardId: activeCardId
+        }));
+        loadSubscriptions();
+      }
       if (accountsRes?.accounts) {
         const availableAccounts = accountsRes.accounts.filter((account) =>
           !account.isExternal && account.accountStatus === "Active"
@@ -101,7 +117,7 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
         nextDueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
         paymentMethod: "Debit Card",
         accountId: accounts.find((account) => account.isPrimary)?._id || accounts[0]?._id || "",
-        cardId: "",
+        cardId: getSelectedCardId() || "",
         autoReminder: true,
         reminderDaysBefore: 3
       });
@@ -444,23 +460,35 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
 
         {/* MODAL: Record New Recurring Payment */}
         {isModalOpen && (
-          <div className="recurring-modal-overlay">
-            <div className="recurring-modal">
+          <div className="recurring-modal-overlay" onClick={() => setIsModalOpen(false)}>
+            <div
+              className="recurring-modal"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="recurring-modal-title"
+            >
               <div className="recurring-modal-header">
-                <h3>Record New Recurring Subscription</h3>
+                <div>
+                  <span className="recurring-modal-badge">RECURRING PAYMENT</span>
+                  <h3 id="recurring-modal-title">Record New Recurring Subscription</h3>
+                  <p>Track a subscription and choose when NexBank should remind you.</p>
+                </div>
                 <button
                   type="button"
-                  className="modal-close-btn"
+                  className="recurring-modal-close-btn"
                   onClick={() => setIsModalOpen(false)}
+                  aria-label="Close recurring payment form"
                 >
                   &times;
                 </button>
               </div>
 
               <form onSubmit={handleCreateSubmit} className="recurring-modal-form">
-                <div className="form-group">
-                  <label>Merchant / Subscription Name</label>
+                <div className="recurring-form-group">
+                  <label htmlFor="recurring-name">Merchant / Subscription Name</label>
                   <input
+                    id="recurring-name"
                     type="text"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -469,10 +497,11 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                   />
                 </div>
 
-                <div className="form-row-2">
-                  <div className="form-group">
-                    <label>Amount (₹)</label>
+                <div className="recurring-form-row">
+                  <div className="recurring-form-group">
+                    <label htmlFor="recurring-amount">Amount (₹)</label>
                     <input
+                      id="recurring-amount"
                       type="number"
                       value={form.amount}
                       onChange={(e) => setForm({ ...form, amount: e.target.value })}
@@ -482,9 +511,10 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label>Billing Frequency</label>
+                  <div className="recurring-form-group">
+                    <label htmlFor="recurring-frequency">Billing Frequency</label>
                     <select
+                      id="recurring-frequency"
                       value={form.frequency}
                       onChange={(e) => setForm({ ...form, frequency: e.target.value })}
                     >
@@ -497,10 +527,11 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                   </div>
                 </div>
 
-                <div className="form-row-2">
-                  <div className="form-group">
-                    <label>Category</label>
+                <div className="recurring-form-row">
+                  <div className="recurring-form-group">
+                    <label htmlFor="recurring-category">Category</label>
                     <select
+                      id="recurring-category"
                       value={form.category}
                       onChange={(e) => setForm({ ...form, category: e.target.value })}
                     >
@@ -513,9 +544,10 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                     </select>
                   </div>
 
-                  <div className="form-group">
-                    <label>Next Due Date</label>
+                  <div className="recurring-form-group">
+                    <label htmlFor="recurring-due-date">Next Due Date</label>
                     <input
+                      id="recurring-due-date"
                       type="date"
                       value={form.nextDueDate}
                       onChange={(e) => setForm({ ...form, nextDueDate: e.target.value })}
@@ -524,10 +556,11 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                   </div>
                 </div>
 
-                <div className="form-row-2">
-                  <div className="form-group">
-                    <label>Payment Method</label>
+                <div className="recurring-form-row">
+                  <div className="recurring-form-group">
+                    <label htmlFor="recurring-payment-method">Payment Method</label>
                     <select
+                      id="recurring-payment-method"
                       value={form.paymentMethod}
                       onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
                     >
@@ -538,9 +571,10 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                     </select>
                   </div>
 
-                  <div className="form-group">
-                    <label>Payment Account</label>
+                  <div className="recurring-form-group">
+                    <label htmlFor="recurring-account">Payment Account</label>
                     <select
+                      id="recurring-account"
                       value={form.accountId}
                       onChange={(e) => setForm({ ...form, accountId: e.target.value })}
                       required
@@ -554,9 +588,10 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                     </select>
                   </div>
 
-                  <div className="form-group">
-                    <label>Reminder Schedule</label>
+                  <div className="recurring-form-group recurring-form-group--wide">
+                    <label htmlFor="recurring-reminder">Reminder Schedule</label>
                     <select
+                      id="recurring-reminder"
                       value={form.reminderDaysBefore}
                       onChange={(e) => setForm({ ...form, reminderDaysBefore: Number(e.target.value) })}
                     >
@@ -568,21 +603,21 @@ export function RecurringPaymentsPage({ user, onNavigate, onLogout }) {
                   </div>
                 </div>
 
-                <div className="modal-disclaimer-box">
+                <div className="recurring-modal-disclaimer">
                   <strong>Expense Tracking Only:</strong> Creating this record adds reminders; selecting Log Paid later records an internal NexBank ledger expense. No external card rails are charged.
                 </div>
 
-                <div className="modal-actions-row">
+                <div className="recurring-modal-actions">
                   <button
                     type="button"
-                    className="modal-cancel-btn"
+                    className="recurring-modal-cancel"
                     onClick={() => setIsModalOpen(false)}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="modal-confirm-btn"
+                    className="recurring-modal-confirm"
                     disabled={isSubmitting}
                   >
                     {isSubmitting ? "Saving..." : "Add Subscription"}

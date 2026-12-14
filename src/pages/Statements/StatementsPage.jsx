@@ -9,6 +9,7 @@ import {
   fetchAccounts
 } from "../../services/accountService";
 import { useNotification } from "../../context/NotificationContext";
+import { fetchCards, getSelectedCardId, SELECTED_CARD_CHANGED_EVENT } from "../../services/cardService";
 import { isCreditTransaction, isReversedTransaction } from "../../../shared/financialTransactionRules.js";
 import "./Statements.css";
 
@@ -40,6 +41,9 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
   const urlAccountId = searchParams.get("accountId") || "all";
   const [accounts, setAccounts] = useState([]);
   const [selectedAccountId, setSelectedAccountId] = useState(urlAccountId);
+  const [isSecondaryCardScope, setIsSecondaryCardScope] = useState(false);
+  const [cardScopeReady, setCardScopeReady] = useState(false);
+  const [selectedCardId, setSelectedCardId] = useState("");
   const [statement, setStatement] = useState(null);
   const [dataSource, setDataSource] = useState("Loading...");
   const [isLoading, setIsLoading] = useState(true);
@@ -63,7 +67,8 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
     from: startDate || undefined,
     to: endDate || undefined,
     type: typeFilter,
-    status: statusFilter
+    status: statusFilter,
+    ...(isSecondaryCardScope && selectedCardId ? { cardId: selectedCardId } : {})
   };
   const pageTransactions = statement?.transactions || [];
   const pagination = statement?.pagination || { page: 1, total: 0, totalPages: 1 };
@@ -101,25 +106,55 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
     let active = true;
     const loadAccounts = async () => {
       try {
-        const response = await fetchAccounts();
-        if (active) setAccounts(response.accounts || []);
+        const [response, cardsResponse] = await Promise.all([fetchAccounts(), fetchCards()]);
+        if (active) {
+          const allAccounts = response.accounts || [];
+          const selectedCard = (cardsResponse.cards || []).find((card) =>
+            String(card._id || card.id || "") === String(getSelectedCardId() || "")
+          ) || (cardsResponse.cards || []).find((card) => card.isPrimary) || null;
+          setSelectedCardId(selectedCard && !selectedCard.isPrimary ? String(selectedCard._id || selectedCard.id) : "");
+          const linkedAccount = selectedCard && !selectedCard.isPrimary
+            ? allAccounts.find((account) =>
+                (selectedCard.account && String(account._id || account.id) === String(selectedCard.account)) ||
+                (selectedCard.accountNumber && account.accountNumber === selectedCard.accountNumber)
+              )
+            : null;
+          setIsSecondaryCardScope(Boolean(selectedCard && !selectedCard.isPrimary));
+          setAccounts(linkedAccount ? [linkedAccount] : allAccounts);
+          if (!selectedCard?.isPrimary) {
+            const linkedAccountId = linkedAccount?._id || linkedAccount?.id;
+            setSelectedAccountId(linkedAccountId ? String(linkedAccountId) : "");
+          }
+          setCardScopeReady(true);
+        }
       } catch (loadError) {
-        if (active) setError(getErrorMessage(loadError, "Unable to load your accounts."));
+        if (active) {
+          setError(getErrorMessage(loadError, "Unable to load your accounts."));
+          setCardScopeReady(true);
+        }
       }
     };
     loadAccounts();
     const handleTransactionUpdate = () => setRefreshKey((current) => current + 1);
+    const handleCardChange = () => {
+      loadAccounts();
+      setRefreshKey((current) => current + 1);
+    };
     window.addEventListener("nexbank_transaction_updated", handleTransactionUpdate);
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
     return () => {
       active = false;
       window.removeEventListener("nexbank_transaction_updated", handleTransactionUpdate);
+      window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
     };
   }, []);
 
   useEffect(() => {
-    setSelectedAccountId(urlAccountId);
+    if (urlAccountId !== "all" || !isSecondaryCardScope) {
+      setSelectedAccountId(urlAccountId);
+    }
     setPage(1);
-  }, [urlAccountId]);
+  }, [urlAccountId, isSecondaryCardScope]);
 
   useEffect(() => {
     let active = true;
@@ -130,6 +165,13 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
       return () => {
         active = false;
       };
+    }
+    if (!cardScopeReady) return undefined;
+    if (isSecondaryCardScope && !selectedAccountId) {
+      setStatement(null);
+      setError("The selected secondary card has no linked account for statements.");
+      setIsLoading(false);
+      return undefined;
     }
 
     setIsLoading(true);
@@ -156,7 +198,7 @@ export function StatementsPage({ user, onNavigate, onLogout }) {
     return () => {
       active = false;
     };
-  }, [selectedAccountId, startDate, endDate, typeFilter, statusFilter, page, dateRangeError, refreshKey]);
+  }, [selectedAccountId, startDate, endDate, typeFilter, statusFilter, page, dateRangeError, refreshKey, cardScopeReady, isSecondaryCardScope]);
 
   useEffect(() => {
     if (!printStatement) return undefined;

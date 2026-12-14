@@ -5,6 +5,7 @@ import {
   fetchBillHistory
 } from "../../services/billPaymentService";
 import { fetchAccounts } from "../../services/accountService";
+import { fetchCards, getSelectedCardId } from "../../services/cardService";
 import { formatCurrency } from "../../services/dashboardService";
 import { useNotification } from "../../context/NotificationContext";
 import "./BillPayments.css";
@@ -89,10 +90,13 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
   const [selectedSourceAccountId, setSelectedSourceAccountId] = useState("");
   const [accountLoadError, setAccountLoadError] = useState("");
   const [billHistory, setBillHistory] = useState([]);
+  const [historyFilter, setHistoryFilter] = useState("All");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [paidReceipt, setPaidReceipt] = useState(null);
+  const [selectedCardId, setSelectedCardId] = useState(getSelectedCardId);
+  const [selectedCardIsPrimary, setSelectedCardIsPrimary] = useState(true);
 
   useEffect(() => {
     loadData();
@@ -103,14 +107,19 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
   );
   const availableBalance = Number(selectedSourceAccount?.availableBalance ?? 0);
 
-  const updateSourceAccounts = (accounts) => {
+  const updateSourceAccounts = (accounts, isPrimaryCard = selectedCardIsPrimary) => {
     const activeAccounts = (accounts || []).filter((account) =>
       account.accountStatus === "Active" &&
       account.availableBalance !== undefined &&
       account.availableBalance !== null &&
       Number.isFinite(Number(account.availableBalance))
     );
-    setSourceAccounts(activeAccounts);
+    setSourceAccounts(activeAccounts.map((account) => ({
+      ...account,
+      availableBalance: isPrimaryCard
+        ? Number(account.availableBalance)
+        : Number(account.balance)
+    })));
     setSelectedSourceAccountId((currentId) => {
       if (activeAccounts.some((account) =>
         String(account._id || account.id) === String(currentId)
@@ -124,13 +133,31 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
 
   const loadData = async () => {
     setIsLoading(true);
+    let isPrimaryCardForLoad = true;
     try {
-      const [billersData, historyData] = await Promise.all([
+      const [billersData, cardsData] = await Promise.all([
         fetchBillers(),
-        fetchBillHistory()
+        fetchCards()
       ]);
 
       setCategories(billersData || {});
+
+      const storedCardId = getSelectedCardId();
+      const availableCards = cardsData.cards || [];
+      const selectedCard =
+        availableCards.find((card) =>
+          String(card._id || card.id || "") === storedCardId
+        ) ||
+        availableCards.find((card) => card.isPrimary) ||
+        availableCards[0] ||
+        null;
+      const activeCardId = String(selectedCard?._id || selectedCard?.id || "");
+      const isPrimary = Boolean(selectedCard?.isPrimary);
+      isPrimaryCardForLoad = isPrimary;
+      setSelectedCardId(activeCardId);
+      setSelectedCardIsPrimary(isPrimary);
+
+      const historyData = await fetchBillHistory(activeCardId, isPrimary);
       setBillHistory(historyData.bills || []);
 
       if (billersData?.Electricity?.length > 0) {
@@ -142,7 +169,7 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
 
     try {
       const accountsData = await fetchAccounts({ requireBackend: true });
-      updateSourceAccounts(accountsData.accounts);
+      updateSourceAccounts(accountsData.accounts, isPrimaryCardForLoad);
       setAccountLoadError("");
     } catch (err) {
       updateSourceAccounts([]);
@@ -198,6 +225,7 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
         amount: numAmount,
         paymentAccountId: selectedSourceAccount._id || selectedSourceAccount.id,
         paymentAccount: selectedSourceAccount.accountNumber,
+        cardId: selectedCardId,
         otp: "123456"
       };
 
@@ -225,7 +253,7 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
         console.error("Bill payment account refresh error:", refreshError);
       }
       try {
-        const historyRes = await fetchBillHistory();
+        const historyRes = await fetchBillHistory(selectedCardId, selectedCardIsPrimary);
         setBillHistory(historyRes.bills || []);
       } catch (historyError) {
         console.error("Bill payment history refresh error:", historyError);
@@ -459,12 +487,37 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
 
           {/* Past Paid Bills History Card */}
           <div className="bills-history-card">
-            <h3 className="history-card-title">Recent Bill Payments</h3>
-            <p className="history-card-desc">Audit history of your settled utility bills.</p>
+            <div className="bills-history-header">
+              <div>
+                <h3 className="history-card-title">Recent Bill Payments</h3>
+                <p className="history-card-desc">Audit history of your settled utility bills.</p>
+              </div>
+              <select
+                className="bills-history-filter"
+                value={historyFilter}
+                onChange={(e) => setHistoryFilter(e.target.value)}
+                aria-label="Filter recent bill payments by category"
+              >
+                <option value="All">All Bills</option>
+                <option value="Electricity">Electricity</option>
+                <option value="Water">Water</option>
+                <option value="Gas">Gas</option>
+                <option value="Broadband">Broadband</option>
+                <option value="Mobile">Mobile</option>
+                <option value="DTH">DTH</option>
+              </select>
+            </div>
 
-            {billHistory.length > 0 ? (
+            {(() => {
+              const filteredHistory =
+                historyFilter === "All"
+                  ? billHistory
+                  : billHistory.filter((b) =>
+                      (b.category || "").toLowerCase().includes(historyFilter.toLowerCase())
+                    );
+              return filteredHistory.length > 0 ? (
               <div className="bills-history-list">
-                {billHistory.map((b) => (
+                {filteredHistory.map((b) => (
                   <div key={b._id || b.paymentId} className="bill-history-item">
                     <div className="bill-item-icon">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
@@ -497,9 +550,14 @@ export function BillPaymentsPage({ onNavigate, onLogout }) {
                   <circle cx="12" cy="12" r="10" />
                   <polyline points="12 6 12 12 16 14" />
                 </svg>
-                <p>No past utility payments on record.</p>
+                <p>
+                  {historyFilter === "All"
+                    ? "No past utility payments on record."
+                    : `No ${historyFilter} bill payments found.`}
+                </p>
               </div>
-            )}
+            );
+            })()}
           </div>
         </div>
 

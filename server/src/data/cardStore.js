@@ -119,56 +119,6 @@ export function getUserCard(userId, userName = "Demo Customer", cardId = null) {
   return card;
 }
 
-export function createInMemoryCard(userId, userName, cardData = {}) {
-  const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-  const newId = `CARD-${Date.now().toString().slice(-4)}`;
-  const newCard = {
-    id: newId,
-    _id: newId,
-    userId,
-    user: userId,
-    accountNumber: cardData.accountNumber || "NB8577145",
-    cardNumber: cardData.cardNumber || `4501 8820 ${Math.floor(1000 + Math.random() * 9000)} ${randomSuffix}`,
-    cardHolder: userName,
-    nickname: cardData.nickname || "Secondary Virtual Card",
-    expiryDate: cardData.expiryDate || "12/30",
-    cvv: String(Math.floor(100 + Math.random() * 900)),
-    cardType: cardData.cardType || "Mastercard Platinum Debit",
-    isVirtual: cardData.isVirtual !== undefined ? Boolean(cardData.isVirtual) : true,
-    isPrimary: false,
-    status: "Active",
-    isFrozen: false,
-    monthlyLimit: cardData.monthlyLimit || 50000,
-    limits: {
-      atmLimit: cardData.limits?.atmLimit || 25000,
-      posLimit: cardData.limits?.posLimit || 50000,
-      onlineLimit: cardData.limits?.onlineLimit || 75000,
-      contactlessLimit: cardData.limits?.contactlessLimit || 5000,
-      dailyLimit: cardData.limits?.dailyLimit || 100000
-    },
-    channels: {
-      onlineTransactionsEnabled: cardData.channels?.onlineTransactionsEnabled !== false,
-      contactlessEnabled: cardData.channels?.contactlessEnabled !== false,
-      atmWithdrawalsEnabled: cardData.channels?.atmWithdrawalsEnabled !== false,
-      posTransactionsEnabled: cardData.channels?.posTransactionsEnabled !== false,
-      internationalEnabled: Boolean(cardData.channels?.internationalEnabled)
-    },
-    contactlessEnabled: cardData.channels?.contactlessEnabled !== false,
-    internationalEnabled: Boolean(cardData.channels?.internationalEnabled),
-    onlineTransactionsEnabled: cardData.channels?.onlineTransactionsEnabled !== false,
-    security: {
-      isBlocked: false,
-      blockReason: null,
-      blockedAt: null,
-      reports: []
-    },
-    academicDisclaimer: "Simulated debit card for educational and prototyping purposes only.",
-    createdAt: new Date().toISOString()
-  };
-  cards.push(newCard);
-  return newCard;
-}
-
 export function updateCardSettings(userId, settings = {}, cardId = null) {
   const card = getUserCard(userId, "Demo Customer", cardId);
   if (!card) return null;

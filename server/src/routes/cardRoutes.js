@@ -1,5 +1,4 @@
 import { Router } from "express";
-import mongoose from "mongoose";
 import { Card } from "../models/Card.js";
 import { Account } from "../models/Account.js";
 import { Transaction } from "../models/Transaction.js";
@@ -7,11 +6,10 @@ import { Notification } from "../models/Notification.js";
 import User from "../models/User.js";
 import { isDbConnected } from "../config/db.js";
 import { getActiveTransactionQuery } from "../utils/activeTransactionQuery.js";
-import { requireAuth, optionalAuth, ensureActiveAccount } from "../middleware/authMiddleware.js";
+import { requireAuth, optionalAuth } from "../middleware/authMiddleware.js";
 import {
   getUserCard,
   getUserCards,
-  createInMemoryCard,
   updateCardSettings as updateInMemorySettings
 } from "../data/cardStore.js";
 import { recordSecurityEvent } from "../utils/securityUtils.js";
@@ -25,15 +23,6 @@ function getActiveUserId(req) {
     return req.user._id ? req.user._id.toString() : req.user.id;
   }
   return DEFAULT_CUSTOMER_ID;
-}
-
-/**
- * Generate a simulated 16-digit card number
- */
-function generateSimulatedCardNumber(prefix = "4501 8820") {
-  const p3 = Math.floor(1000 + Math.random() * 9000);
-  const p4 = Math.floor(1000 + Math.random() * 9000);
-  return `${prefix} ${p3} ${p4}`;
 }
 
 /**
@@ -111,121 +100,6 @@ router.get("/", optionalAuth, async (req, res, next) => {
       source: "Development In-Memory Store",
       data: primaryCard,
       cards: allCards,
-      timestamp: new Date().toISOString()
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
-/**
- * @route   POST /api/cards
- * @desc    Issue a new virtual or physical debit card
- * @access  Private
- */
-router.post("/", requireAuth, ensureActiveAccount, async (req, res, next) => {
-  try {
-    const {
-      accountId,
-      accountNumber,
-      cardType = "Visa Infinite Virtual",
-      nickname = "New Virtual Card",
-      isVirtual = true,
-      network = "Visa"
-    } = req.body;
-
-    const currentUserId = getActiveUserId(req);
-    const userName = req.user ? req.user.name : "Demo Customer";
-
-    // Prefix based on network
-    const prefix = network === "Mastercard" ? "5241 6890" : network === "RuPay" ? "6071 8812" : "4501 8820";
-    const cardNumber = generateSimulatedCardNumber(prefix);
-    const randomCvv = String(Math.floor(100 + Math.random() * 900));
-
-    // Expiry: 5 years from now
-    const now = new Date();
-    const expMonth = String(now.getMonth() + 1).padStart(2, "0");
-    const expYear = String((now.getFullYear() + 5) % 100).padStart(2, "0");
-    const expiryDate = `${expMonth}/${expYear}`;
-
-    // MongoDB Atlas
-    if (isDbConnected() && req.user && req.user._id) {
-      // Find associated account
-      let linkedAccount = null;
-      if (accountId && mongoose.isValidObjectId(accountId)) {
-        linkedAccount = await Account.findOne({ _id: accountId, user: req.user._id });
-      } else if (accountNumber) {
-        linkedAccount = await Account.findOne({ accountNumber, user: req.user._id });
-      }
-      if (!linkedAccount) {
-        linkedAccount = await Account.findOne({ user: req.user._id, isPrimary: true });
-      }
-
-      const accNumber = linkedAccount ? linkedAccount.accountNumber : accountNumber || "NB8577145";
-
-      const newCard = await Card.create({
-        user: req.user._id,
-        account: linkedAccount?._id || null,
-        accountNumber: accNumber,
-        cardNumber,
-        cardHolder: userName,
-        nickname,
-        expiryDate,
-        cvv: randomCvv,
-        cardType,
-        isVirtual: Boolean(isVirtual),
-        isPrimary: false,
-        status: "Active",
-        isFrozen: false,
-        monthlyLimit: 50000,
-        limits: {
-          atmLimit: 25000,
-          posLimit: 50000,
-          onlineLimit: 75000,
-          contactlessLimit: 5000,
-          dailyLimit: 100000
-        },
-        channels: {
-          onlineTransactionsEnabled: true,
-          contactlessEnabled: true,
-          atmWithdrawalsEnabled: true,
-          posTransactionsEnabled: true,
-          internationalEnabled: false
-        }
-      });
-
-      // Issue in-app notification
-      await Notification.create({
-        user: req.user._id,
-        title: "New Debit Card Issued",
-        message: `Your new ${cardType} (${newCard.maskedNumber}) was successfully activated for account ${accNumber}.`,
-        type: "security"
-      }).catch((notificationError) => {
-        console.error("[CARDS] Card settings notification error:", notificationError.message);
-      });
-
-      return res.status(201).json({
-        success: true,
-        message: "New debit card successfully generated and activated.",
-        data: newCard,
-        timestamp: new Date().toISOString()
-      });
-    }
-
-    // In-memory fallback
-    const fallbackCard = createInMemoryCard(currentUserId, userName, {
-      accountNumber,
-      cardType,
-      nickname,
-      isVirtual,
-      cardNumber,
-      expiryDate
-    });
-
-    res.status(201).json({
-      success: true,
-      message: "New debit card generated (in-memory demo).",
-      data: fallbackCard,
       timestamp: new Date().toISOString()
     });
   } catch (error) {
@@ -897,10 +771,7 @@ router.get("/:cardId/transactions", requireAuth, async (req, res, next) => {
 
       const txs = await Transaction.find({
         user: req.user._id,
-        $or: [
-          { cardId: card._id },
-          { paymentMethod: "Debit Card", accountNumber: card.accountNumber }
-        ]
+        cardId: card._id
       })
         .sort({ date: -1 })
         .limit(50);

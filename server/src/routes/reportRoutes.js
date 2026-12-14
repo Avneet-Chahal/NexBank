@@ -2,6 +2,7 @@ import { Router } from "express";
 import PDFDocument from "pdfkit";
 import Transaction from "../models/Transaction.js";
 import Budget from "../models/Budget.js";
+import { Card } from "../models/Card.js";
 import User from "../models/User.js";
 import { isDbConnected } from "../config/db.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
@@ -33,11 +34,31 @@ function getPeriodDateRange(period = "monthly", year = new Date().getFullYear(),
 /**
  * Compute report metrics from transactions
  */
-async function computeReportData(userId, start, end, label) {
-  const txs = await Transaction.find({
+async function computeReportData(userId, start, end, label, cardId = null) {
+  let transactionQuery = {
     user: userId,
     date: { $gte: start, $lte: end }
-  }).sort({ date: 1 }).lean();
+  };
+  let isSecondaryCard = false;
+
+  if (cardId) {
+    const selectedCard = await Card.findOne({ _id: cardId, user: userId });
+    if (!selectedCard) {
+      const error = new Error("Selected card not found or access denied.");
+      error.statusCode = 404;
+      throw error;
+    }
+    isSecondaryCard = !selectedCard.isPrimary;
+    transactionQuery = isSecondaryCard
+      ? { user: userId, cardId: selectedCard._id, date: { $gte: start, $lte: end } }
+      : {
+          user: userId,
+          $or: [{ cardId: selectedCard._id }, { cardId: null }],
+          date: { $gte: start, $lte: end }
+        };
+  }
+
+  const txs = await Transaction.find(transactionQuery).sort({ date: 1 }).lean();
 
   const { summary, categoryBreakdown } = calculateFinancialReportMetrics(txs);
   const categoryMap = Object.fromEntries(
@@ -45,7 +66,9 @@ async function computeReportData(userId, start, end, label) {
   );
 
   // Fetch budgets
-  const budgets = await Budget.find({ user: userId }).lean();
+  const budgets = isSecondaryCard
+    ? []
+    : await Budget.find({ user: userId }).lean();
   const budgetPerformance = budgets.map((b) => {
     const catSpent = categoryMap[b.category]?.total || 0;
     const cap = Number(b.amount) || 1;
@@ -76,7 +99,7 @@ async function computeReportData(userId, start, end, label) {
  */
 router.get("/financial", requireAuth, async (req, res, next) => {
   try {
-    const { period = "monthly", year, month } = req.query;
+    const { period = "monthly", year, month, cardId } = req.query;
     const userId = req.user._id;
 
     const { start, end, label } = getPeriodDateRange(period, year, month);
@@ -95,7 +118,7 @@ router.get("/financial", requireAuth, async (req, res, next) => {
       });
     }
 
-    const report = await computeReportData(userId, start, end, label);
+    const report = await computeReportData(userId, start, end, label, cardId);
 
     return res.status(200).json({
       success: true,
@@ -115,12 +138,12 @@ router.get("/financial", requireAuth, async (req, res, next) => {
  */
 router.get("/financial/csv", requireAuth, async (req, res, next) => {
   try {
-    const { period = "monthly", year, month } = req.query;
+    const { period = "monthly", year, month, cardId } = req.query;
     const userId = req.user._id;
     const { start, end, label } = getPeriodDateRange(period, year, month);
 
     const report = isDbConnected() && userId
-      ? await computeReportData(userId, start, end, label)
+      ? await computeReportData(userId, start, end, label, cardId)
       : {
           label,
           summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: null },
@@ -175,12 +198,12 @@ router.get("/financial/csv", requireAuth, async (req, res, next) => {
  */
 router.get("/financial/pdf", requireAuth, async (req, res, next) => {
   try {
-    const { period = "monthly", year, month } = req.query;
+    const { period = "monthly", year, month, cardId } = req.query;
     const userId = req.user._id;
     const { start, end, label } = getPeriodDateRange(period, year, month);
 
     const report = isDbConnected() && userId
-      ? await computeReportData(userId, start, end, label)
+      ? await computeReportData(userId, start, end, label, cardId)
       : {
           label,
           summary: { totalIncome: 0, totalExpense: 0, netSavings: 0, savingsRate: null, transactionCount: 0 },

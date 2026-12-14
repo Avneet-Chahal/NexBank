@@ -7,6 +7,10 @@ import {
   submitAccountClosure
 } from "../../services/accountService";
 import { formatCurrency } from "../../services/dashboardService";
+import {
+  getSelectedCardId,
+  SELECTED_CARD_CHANGED_EVENT
+} from "../../services/cardService";
 import "./AccountDetails.css";
 
 export function AccountDetailsPage({ user, onNavigate, onLogout }) {
@@ -43,10 +47,16 @@ export function AccountDetailsPage({ user, onNavigate, onLogout }) {
     loadData();
   }, [accountId, isUnmasked]);
 
+  useEffect(() => {
+    const handleCardChange = () => loadData();
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+    return () => window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+  }, [accountId, isUnmasked]);
+
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const data = await fetchAccountDetails(accountId, isUnmasked);
+      const data = await fetchAccountDetails(accountId, isUnmasked, getSelectedCardId());
       setAccount(data);
       if (data) {
         setNickname(data.nickname || "");

@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import RecurringPayment from "../models/RecurringPayment.js";
 import { Account } from "../models/Account.js";
+import { Card } from "../models/Card.js";
 import { isDbConnected } from "../config/db.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { logRecurringPayment } from "../services/recurringPaymentService.js";
@@ -17,6 +18,14 @@ const router = Router();
 router.get("/", requireAuth, async (req, res, next) => {
   try {
     const userId = req.user._id;
+    const requestedCardId = String(req.query.cardId || "").trim();
+
+    if (requestedCardId && !mongoose.isValidObjectId(requestedCardId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid card ID."
+      });
+    }
 
     if (!isDbConnected() || !userId) {
       return res.status(200).json({
@@ -32,7 +41,24 @@ router.get("/", requireAuth, async (req, res, next) => {
       });
     }
 
-    const subscriptions = await RecurringPayment.find({ user: userId }).sort({ nextDueDate: 1 });
+    let recurringQuery = { user: userId };
+    if (requestedCardId) {
+      const selectedCard = await Card.findOne({ _id: requestedCardId, user: userId });
+      if (!selectedCard) {
+        return res.status(404).json({
+          success: false,
+          message: "Selected card not found or access denied."
+        });
+      }
+      recurringQuery = selectedCard.isPrimary
+        ? {
+            user: userId,
+            $or: [{ card: selectedCard._id }, { card: null }]
+          }
+        : { user: userId, card: selectedCard._id };
+    }
+
+    const subscriptions = await RecurringPayment.find(recurringQuery).sort({ nextDueDate: 1 });
 
     const now = new Date();
     const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);

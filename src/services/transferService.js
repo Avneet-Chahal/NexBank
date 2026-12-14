@@ -271,11 +271,12 @@ export async function executeTransfer(payload) {
  * Fetch transfer history
  * @returns {Promise<{ transfers: Array<object>, source: string }>}
  */
-export async function fetchTransferHistory() {
+export async function fetchTransferHistory(cardId = null, isPrimary = false) {
   const token = getAuthToken();
   if (token) {
     try {
-      const response = await apiClient.get("/transfers");
+      const query = cardId ? `?cardId=${encodeURIComponent(cardId)}` : "";
+      const response = await apiClient.get(`/transfers${query}`);
       if (response.data?.success && Array.isArray(response.data.data)) {
         saveLocalTransfers(response.data.data);
         return {
@@ -288,8 +289,15 @@ export async function fetchTransferHistory() {
     }
   }
 
+  const localTransfers = getLocalTransfers();
   return {
-    transfers: getLocalTransfers(),
+    transfers: cardId
+      ? localTransfers.filter((transfer) =>
+        isPrimary
+          ? !transfer.cardId && !transfer.card
+          : String(transfer.cardId || transfer.card || "") === String(cardId)
+      )
+      : localTransfers,
     source: "Local Storage Fallback"
   };
 }

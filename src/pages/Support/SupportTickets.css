@@ -322,7 +322,7 @@
 /* ==========================================================================
    Modals & Form Styling
    ========================================================================== */
-.modal-overlay {
+.support-tickets-layout .modal-overlay {
   position: fixed;
   inset: 0;
   background-color: rgba(7, 13, 27, 0.65);
@@ -340,7 +340,7 @@
   to { opacity: 1; }
 }
 
-.modal-card {
+.support-tickets-layout .modal-card {
   background-color: var(--white);
   border-radius: var(--radius-xl);
   padding: 32px;
@@ -353,7 +353,7 @@
   overflow-y: auto;
 }
 
-.modal-header {
+.support-tickets-layout .modal-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -362,7 +362,7 @@
   border-bottom: 1px solid var(--navy-100);
 }
 
-.modal-badge {
+.support-tickets-layout .modal-badge {
   font-size: 0.72rem;
   font-weight: 800;
   color: var(--primary-600);
@@ -371,18 +371,18 @@
   margin-bottom: 2px;
 }
 
-.modal-title {
+.support-tickets-layout .modal-title {
   font-size: 1.35rem;
   font-weight: 800;
   color: var(--navy-900);
   letter-spacing: -0.02em;
 }
 
-.modal-title--with-margin {
+.support-tickets-layout .modal-title--with-margin {
   margin-top: 6px;
 }
 
-.modal-close-btn {
+.support-tickets-layout .modal-close-btn {
   background: none;
   border: none;
   font-size: 1.5rem;
@@ -394,12 +394,12 @@
   transition: all var(--transition-fast);
 }
 
-.modal-close-btn:hover {
+.support-tickets-layout .modal-close-btn:hover {
   color: var(--navy-900);
   background-color: var(--navy-100);
 }
 
-.form-error-alert {
+.support-tickets-layout .form-error-alert {
   background-color: #FEF2F2;
   border: 1px solid #FECACA;
   color: #DC2626;
@@ -410,11 +410,11 @@
   font-weight: 500;
 }
 
-.form-group {
+.support-tickets-layout .form-group {
   margin-bottom: 18px;
 }
 
-.form-label {
+.support-tickets-layout .form-label {
   display: block;
   font-size: 0.78rem;
   font-weight: 700;
@@ -424,8 +424,8 @@
   margin-bottom: 6px;
 }
 
-.form-select,
-.form-input {
+.support-tickets-layout .form-select,
+.support-tickets-layout .form-input {
   width: 100%;
   padding: 10px 14px;
   border-radius: var(--radius-md);
@@ -437,20 +437,20 @@
   transition: all var(--transition-fast);
 }
 
-.form-select:focus,
-.form-input:focus {
+.support-tickets-layout .form-select:focus,
+.support-tickets-layout .form-input:focus {
   outline: none;
   border-color: var(--primary-500);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
-.form-textarea {
+.support-tickets-layout .form-textarea {
   min-height: 100px;
   resize: vertical;
   line-height: 1.5;
 }
 
-.modal-footer {
+.support-tickets-layout .modal-footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -460,8 +460,8 @@
   border-top: 1px solid var(--navy-100);
 }
 
-.modal-footer .btn-secondary,
-.modal-footer .btn-primary {
+.support-tickets-layout .modal-footer .btn-secondary,
+.support-tickets-layout .modal-footer .btn-primary {
   padding: 10px 18px;
   border-radius: var(--radius-md);
   font-size: 0.88rem;
@@ -470,29 +470,29 @@
   transition: all var(--transition-fast);
 }
 
-.modal-footer .btn-secondary {
+.support-tickets-layout .modal-footer .btn-secondary {
   background: var(--navy-50);
   border: 1px solid var(--navy-200);
   color: var(--navy-700);
 }
 
-.modal-footer .btn-secondary:hover {
+.support-tickets-layout .modal-footer .btn-secondary:hover {
   background: var(--navy-100);
   color: var(--navy-900);
 }
 
-.modal-footer .btn-primary {
+.support-tickets-layout .modal-footer .btn-primary {
   background: var(--primary-gradient);
   border: 1px solid transparent;
   color: var(--white);
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
 }
 
-.modal-footer .btn-primary:hover {
+.support-tickets-layout .modal-footer .btn-primary:hover {
   background: var(--primary-hover-gradient);
 }
 
-.modal-footer .btn-primary:disabled {
+.support-tickets-layout .modal-footer .btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }

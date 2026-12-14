@@ -9,6 +9,7 @@ import {
 } from "../data/transactionStore.js";
 import { Transaction } from "../models/Transaction.js";
 import { Account } from "../models/Account.js";
+import { Card } from "../models/Card.js";
 import { isDbConnected } from "../config/db.js";
 import {
   validateTransactionId,
@@ -43,12 +44,22 @@ function getActiveUserId(req) {
  */
 router.get("/", optionalAuth, async (req, res, next) => {
   try {
-    const { type, search, sortBy } = req.query;
+    const { type, search, sortBy, cardId } = req.query;
     const currentUserId = getActiveUserId(req);
 
     // A. When MongoDB Atlas is connected
     if (isDbConnected() && req.user && (req.user._id || req.user.id)) {
       const filter = { user: req.user._id || req.user.id };
+      if (cardId) {
+        if (!mongoose.Types.ObjectId.isValid(cardId)) {
+          return res.status(400).json({ success: false, error: { message: "Invalid card selection.", statusCode: 400 } });
+        }
+        const selectedCard = await Card.findOne({ _id: cardId, user: filter.user });
+        if (!selectedCard) {
+          return res.status(404).json({ success: false, error: { message: "Selected card not found.", statusCode: 404 } });
+        }
+        if (!selectedCard.isPrimary) filter.cardId = selectedCard._id;
+      }
 
       if (type && type !== "all") {
         filter.type = type.toLowerCase();
@@ -192,7 +203,26 @@ router.post("/", requireAuth, ensureActiveAccount, validateTransactionCreate, as
       const userId = req.user._id || req.user.id;
       const uniqueSuffix = `${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
       const transactionId = `TX-${uniqueSuffix}`;
-      const account = await Account.findOne({
+      let account;
+      let card = null;
+      if (req.validatedBody.cardId) {
+        if (!mongoose.Types.ObjectId.isValid(req.validatedBody.cardId)) {
+          return res.status(400).json({ success: false, error: { message: "Invalid card selection.", statusCode: 400 } });
+        }
+        card = await Card.findOne({ _id: req.validatedBody.cardId, user: userId });
+        if (!card) {
+          return res.status(404).json({ success: false, error: { message: "Selected card not found.", statusCode: 404 } });
+        }
+        if (!card.isPrimary) {
+          account = card.account
+            ? await Account.findOne({ _id: card.account, user: userId, accountStatus: "Active" })
+            : await Account.findOne({ accountNumber: card.accountNumber, user: userId, accountStatus: "Active" });
+          if (!account) {
+            return res.status(409).json({ success: false, error: { message: "The secondary card has no active linked account.", statusCode: 409 } });
+          }
+        }
+      }
+      account ||= await Account.findOne({
         user: userId,
         isPrimary: true,
         accountStatus: "Active"
@@ -204,6 +234,7 @@ router.post("/", requireAuth, ensureActiveAccount, validateTransactionCreate, as
       const createdTx = await Transaction.create({
         user: userId,
         account: account?._id || null,
+        cardId: card && !card.isPrimary ? card._id : null,
         accountNumber: account?.accountNumber || req.user.accountNumber || "",
         transactionId: transactionId,
         title: req.validatedBody.title,

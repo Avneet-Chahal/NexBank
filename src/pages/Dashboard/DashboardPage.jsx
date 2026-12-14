@@ -20,7 +20,12 @@ import MonthlyTrendChart from "./components/MonthlyTrendChart";
 import CategoryBreakdownChart from "./components/CategoryBreakdownChart";
 import MonthOverMonthCard from "./components/MonthOverMonthCard";
 import { fetchGoals } from "../../services/savingsService";
-import { fetchCards } from "../../services/cardService";
+import {
+  fetchCards,
+  fetchCardTransactions,
+  getSelectedCardId,
+  SELECTED_CARD_CHANGED_EVENT
+} from "../../services/cardService";
 import { fetchAccounts } from "../../services/accountService";
 import { useNotification } from "../../context/NotificationContext";
 import "./Dashboard.css";
@@ -175,9 +180,11 @@ export function DashboardPage({
 
     window.addEventListener("nexbank_transaction_updated", refreshDashboard);
     window.addEventListener("nexbank_goal_updated", refreshGoals);
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, refreshDashboard);
     return () => {
       window.removeEventListener("nexbank_transaction_updated", refreshDashboard);
       window.removeEventListener("nexbank_goal_updated", refreshGoals);
+      window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, refreshDashboard);
     };
   }, []);
 
@@ -233,17 +240,54 @@ export function DashboardPage({
     setError(null);
     try {
       const abortSignal = signal instanceof AbortSignal ? signal : undefined;
-      const [responseData, accountData] = await Promise.all([
+      const storedSelectedCardId = getSelectedCardId();
+      const [responseData, accountData, cardsData] = await Promise.all([
         fetchDashboardData({ signal: abortSignal }),
-        fetchAccounts()
+        fetchAccounts(),
+        fetchCards()
       ]);
+      const availableCards = cardsData.cards || [];
+      const selectedCard =
+        availableCards.find(
+          (card) => String(card._id || card.id || "") === storedSelectedCardId
+        ) ||
+        availableCards.find((card) => card.isPrimary) ||
+        availableCards[0] ||
+        null;
+      const isSecondarySelected = Boolean(selectedCard && !selectedCard.isPrimary);
+      const selectedCardId = isSecondarySelected
+        ? String(selectedCard._id || selectedCard.id || "")
+        : null;
+      const selectedCardTransactions = selectedCardId
+        ? await fetchCardTransactions(selectedCardId)
+        : [];
+      const selectedCardAccount = selectedCard
+        ? accountData.accounts.find((account) =>
+          (selectedCard.account && (
+            String(account._id || account.id || "") === String(selectedCard.account)
+          )) ||
+          (selectedCard.accountNumber && account.accountNumber === selectedCard.accountNumber)
+        )
+        : null;
       const primaryAccount = accountData.accounts.find(
         (account) => account.accountNumber === user?.accountNumber
       ) || accountData.accounts.find((account) => account.isPrimary) || accountData.accounts[0];
-      const authoritativeBalance = primaryAccount
+      const authoritativeBalance = isSecondarySelected && selectedCardAccount
+        ? Number(
+          selectedCardAccount.balance
+        )
+        : primaryAccount
         ? Number(primaryAccount.availableBalance ?? primaryAccount.balance)
         : undefined;
-      setData({ ...responseData, authoritativeBalance });
+      setData({
+        ...responseData,
+        transactions: isSecondarySelected
+          ? selectedCardTransactions
+          : responseData.transactions,
+        authoritativeBalance,
+        selectedCard: isSecondarySelected ? selectedCard : null,
+        selectedCardAccount: isSecondarySelected ? selectedCardAccount : null
+      });
     } catch (err) {
       if (err.name === "AbortError") return;
       console.error("Dashboard loading error:", err);
@@ -425,6 +469,15 @@ export function DashboardPage({
     accountType = "Savings Account",
     balance = 84250.75
   } = user || {};
+
+  const dashboardCard = data.selectedCard;
+  const dashboardCardAccount = data.selectedCardAccount;
+  const dashboardAccountNumber =
+    dashboardCard?.accountNumber || accountNumber;
+  const dashboardCardHolder =
+    dashboardCard?.cardHolder || name;
+  const dashboardAccountType =
+    dashboardCardAccount?.accountType || accountType;
 
   // Dynamically calculate metrics using reduce()
   const metrics = useMemo(
@@ -811,8 +864,8 @@ export function DashboardPage({
 
                 <div className="virtual-card__bottom">
                   <div>
-                    <div className="virtual-card__acc-num">{accountNumber}</div>
-                    <div className="virtual-card__holder">{name} &bull; {accountType}</div>
+                    <div className="virtual-card__acc-num">{dashboardAccountNumber}</div>
+                    <div className="virtual-card__holder">{dashboardCardHolder} &bull; {dashboardAccountType}</div>
                   </div>
                   <div className="virtual-card__brand">NexBank</div>
                 </div>

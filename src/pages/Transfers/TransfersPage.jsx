@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   fetchBeneficiaries,
   addBeneficiary,
@@ -8,6 +8,11 @@ import {
   fetchTransferHistory
 } from "../../services/transferService";
 import { fetchAccounts } from "../../services/accountService";
+import {
+  fetchCards,
+  getSelectedCardId,
+  SELECTED_CARD_CHANGED_EVENT
+} from "../../services/cardService";
 import { formatCurrency } from "../../services/dashboardService";
 import { useNotification } from "../../context/NotificationContext";
 import "./Transfers.css";
@@ -23,6 +28,9 @@ export function TransfersPage({ onNavigate, onLogout }) {
   const [dataSource, setDataSource] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState("");
+  const [selectedCardId, setSelectedCardId] = useState(getSelectedCardId);
+  const [selectedCardIsPrimary, setSelectedCardIsPrimary] = useState(true);
+  const selectedCardRef = useRef(null);
 
   // Send Money Form State
   const [transferMode, setTransferMode] = useState("beneficiary"); // 'beneficiary' | 'quick'
@@ -69,12 +77,18 @@ export function TransfersPage({ onNavigate, onLogout }) {
     loadAllData();
   }, []);
 
+  useEffect(() => {
+    const handleCardChange = () => loadAllData();
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+    return () => window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+  }, []);
+
   const selectedSourceAccount = sourceAccounts.find((account) =>
     String(account._id || account.id) === String(selectedSourceAccountId)
   );
   const availableBalance = Number(selectedSourceAccount?.availableBalance ?? 0);
 
-  const updateSourceAccounts = (accounts) => {
+  const updateSourceAccounts = (accounts, isPrimaryCard = selectedCardIsPrimary) => {
     const activeAccounts = (accounts || []).filter(
       (account) =>
         account.accountStatus === "Active" &&
@@ -82,28 +96,57 @@ export function TransfersPage({ onNavigate, onLogout }) {
         account.availableBalance !== null &&
         Number.isFinite(Number(account.availableBalance))
     );
-    setSourceAccounts(activeAccounts);
+    const card = selectedCardRef.current;
+    const scopedAccounts = !isPrimaryCard
+      ? activeAccounts.filter((account) =>
+          (card?.account && String(account._id || account.id) === String(card.account)) ||
+          (card?.accountNumber && account.accountNumber === card.accountNumber)
+        )
+      : activeAccounts;
+    setSourceAccounts(scopedAccounts.map((account) => ({
+      ...account,
+      availableBalance: isPrimaryCard
+        ? Number(account.availableBalance)
+        : Number(account.balance)
+    })));
     setSelectedSourceAccountId((currentId) => {
-      if (activeAccounts.some((account) =>
+      if (scopedAccounts.some((account) =>
         String(account._id || account.id) === String(currentId)
       )) {
         return currentId;
       }
-      const primaryAccount = activeAccounts.find((account) => account.isPrimary);
-      return String(primaryAccount?._id || primaryAccount?.id || activeAccounts[0]?._id || activeAccounts[0]?.id || "");
+      const defaultAccount = isPrimaryCard
+        ? scopedAccounts.find((account) => account.isPrimary) || scopedAccounts[0]
+        : scopedAccounts[0];
+      return String(defaultAccount?._id || defaultAccount?.id || "");
     });
+    return scopedAccounts.length;
   };
 
   const loadAllData = async () => {
     setIsLoading(true);
+    let isPrimary = true;
     try {
-      const [bensRes, trfsRes] = await Promise.all([
+      const [bensRes, cardsRes] = await Promise.all([
         fetchBeneficiaries(),
-        fetchTransferHistory()
+        fetchCards()
       ]);
 
       setBeneficiaries(bensRes.beneficiaries || []);
-      setTransfers(trfsRes.transfers || []);
+      const storedCardId = getSelectedCardId();
+      const availableCards = cardsRes.cards || [];
+      const selectedCard =
+        availableCards.find((card) => String(card._id || card.id || "") === storedCardId) ||
+        availableCards.find((card) => card.isPrimary) ||
+        availableCards[0] ||
+        null;
+      const activeCardId = String(selectedCard?._id || selectedCard?.id || "");
+      isPrimary = Boolean(selectedCard?.isPrimary);
+      selectedCardRef.current = selectedCard;
+      setSelectedCardId(activeCardId);
+      setSelectedCardIsPrimary(isPrimary);
+      const selectedHistory = await fetchTransferHistory(activeCardId, isPrimary);
+      setTransfers(selectedHistory.transfers || []);
       setDataSource(bensRes.source || "Database");
     } catch (err) {
       console.error("Transfers page data loading error:", err);
@@ -113,8 +156,10 @@ export function TransfersPage({ onNavigate, onLogout }) {
 
     try {
       const accountsRes = await fetchAccounts({ requireBackend: true });
-      updateSourceAccounts(accountsRes.accounts);
-      setSourceAccountError("");
+      const sourceCount = updateSourceAccounts(accountsRes.accounts, isPrimary);
+      setSourceAccountError(!isPrimary && sourceCount === 0
+        ? "No active source account is linked to this secondary card. Transfers are disabled to protect other accounts."
+        : "");
     } catch (err) {
       updateSourceAccounts([]);
       setSourceAccountError(err.message || "Unable to load authoritative account balances.");
@@ -249,6 +294,7 @@ export function TransfersPage({ onNavigate, onLogout }) {
     try {
       const payload = {
         sourceAccountId: selectedSourceAccount._id || selectedSourceAccount.id,
+        cardId: selectedCardId,
         sourceAccount: selectedSourceAccount.accountNumber,
         destinationAccount: destAccount,
         recipientName: destName,

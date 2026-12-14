@@ -10,6 +10,7 @@
 
 import { getAuthToken } from "./authService.js";
 import { getStorageItem, setStorageItem } from "../utils/storage.js";
+import { API_BASE_URL } from "./apiConfig.js";
 import {
   getTransactionMonthKey,
   isConsumerExpense,
@@ -97,7 +98,7 @@ export async function fetchBudgets(month) {
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const url = month ? `http://localhost:5000/api/budgets?month=${month}` : "http://localhost:5000/api/budgets";
+    const url = month ? `${API_BASE_URL}/budgets?month=${month}` : `${API_BASE_URL}/budgets`;
     const response = await fetch(url, { headers });
 
     if (response.ok) {
@@ -138,7 +139,7 @@ export async function createOrUpdateBudget({ category, amount, month }) {
     };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const response = await fetch("http://localhost:5000/api/budgets", {
+    const response = await fetch(`${API_BASE_URL}/budgets`, {
       method: "POST",
       headers,
       body: JSON.stringify({ category, amount, month })
@@ -189,7 +190,7 @@ export async function deleteBudget(id) {
     const headers = {};
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const response = await fetch(`http://localhost:5000/api/budgets/${id}`, {
+    const response = await fetch(`${API_BASE_URL}/budgets/${id}`, {
       method: "DELETE",
       headers
     });

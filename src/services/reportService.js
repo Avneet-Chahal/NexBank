@@ -1,9 +1,10 @@
 import { getAuthToken } from "./authService.js";
+import { API_BASE_URL } from "./apiConfig.js";
 
 /**
  * Fetch financial report summary data matching ledger
  */
-export async function fetchFinancialReport(period = "monthly", year, month) {
+export async function fetchFinancialReport(period = "monthly", year, month, cardId = null) {
   try {
     const token = getAuthToken();
     const headers = { Accept: "application/json" };
@@ -12,8 +13,9 @@ export async function fetchFinancialReport(period = "monthly", year, month) {
     const params = new URLSearchParams({ period });
     if (year) params.append("year", year);
     if (month) params.append("month", month);
+    if (cardId) params.append("cardId", cardId);
 
-    const res = await fetch(`http://localhost:5000/api/reports/financial?${params.toString()}`, { headers });
+    const res = await fetch(`${API_BASE_URL}/reports/financial?${params.toString()}`, { headers });
     if (res.ok) {
       const json = await res.json();
       return json.data;
@@ -34,7 +36,7 @@ export async function fetchFinancialReport(period = "monthly", year, month) {
 /**
  * Trigger download of CSV report
  */
-export async function downloadCsvReport(period = "monthly", year, month) {
+export async function downloadCsvReport(period = "monthly", year, month, cardId = null) {
   const token = getAuthToken();
   const headers = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -42,8 +44,9 @@ export async function downloadCsvReport(period = "monthly", year, month) {
   const params = new URLSearchParams({ period });
   if (year) params.append("year", year);
   if (month) params.append("month", month);
+  if (cardId) params.append("cardId", cardId);
 
-  const res = await fetch(`http://localhost:5000/api/reports/financial/csv?${params.toString()}`, { headers });
+  const res = await fetch(`${API_BASE_URL}/reports/financial/csv?${params.toString()}`, { headers });
   if (!res.ok) throw new Error("Failed to export CSV report.");
 
   const blob = await res.blob();
@@ -60,7 +63,7 @@ export async function downloadCsvReport(period = "monthly", year, month) {
 /**
  * Trigger download of official PDF report
  */
-export async function downloadPdfReport(period = "monthly", year, month) {
+export async function downloadPdfReport(period = "monthly", year, month, cardId = null) {
   const token = getAuthToken();
   const headers = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -68,8 +71,9 @@ export async function downloadPdfReport(period = "monthly", year, month) {
   const params = new URLSearchParams({ period });
   if (year) params.append("year", year);
   if (month) params.append("month", month);
+  if (cardId) params.append("cardId", cardId);
 
-  const res = await fetch(`http://localhost:5000/api/reports/financial/pdf?${params.toString()}`, { headers });
+  const res = await fetch(`${API_BASE_URL}/reports/financial/pdf?${params.toString()}`, { headers });
   if (!res.ok) throw new Error("Failed to export PDF report.");
 
   const blob = await res.blob();

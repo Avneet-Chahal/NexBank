@@ -4,6 +4,7 @@ import Account from "../models/Account.js";
 import Budget from "../models/Budget.js";
 import SavingsGoal from "../models/SavingsGoal.js";
 import RecurringPayment from "../models/RecurringPayment.js";
+import { Card } from "../models/Card.js";
 import { getActiveTransactionQuery } from "../utils/activeTransactionQuery.js";
 import { calculateFinancialInsights } from "./financialInsightsCalculations.js";
 import {
@@ -31,6 +32,9 @@ export const QUERY_TYPES = {
   BUDGET_UTILIZATION: "BUDGET_UTILIZATION",
   FINANCIAL_HEALTH_SUMMARY: "FINANCIAL_HEALTH_SUMMARY",
   WHAT_IF_SCENARIO: "WHAT_IF_SCENARIO",
+  ACCOUNT_BALANCE_SUMMARY: "ACCOUNT_BALANCE_SUMMARY",
+  RECENT_TRANSACTIONS: "RECENT_TRANSACTIONS",
+  WEBSITE_GUIDANCE: "WEBSITE_GUIDANCE",
   GENERAL_FINANCIAL_HELP: "GENERAL_FINANCIAL_HELP",
   UNKNOWN_QUERY: "UNKNOWN_QUERY"
 };
@@ -41,6 +45,38 @@ export const QUERY_TYPES = {
  */
 export function classifyFinancialIntent(userInput = "", now = new Date()) {
   const text = String(userInput).toLowerCase().trim();
+
+  // 0. NexBank website guidance
+  if (
+    /how\s+(do|can)\s+i\s+(add|track|connect|import|create|set|record|use)/i.test(text) ||
+    /where\s+(can|do)\s+i\s+(add|find|create|import|record|manage)/i.test(text) ||
+    /\b(nexbank|nex finance|nexai|website|dashboard)\b.*\b(add external|import statement|create budget|savings goal|recurring|subscription)\b/i.test(text)
+  ) {
+    return {
+      queryType: QUERY_TYPES.WEBSITE_GUIDANCE
+    };
+  }
+
+  // 1. Account balances
+  if (
+    /\b(account|nexbank)\s+(balance|balances|money|funds)\b/i.test(text) ||
+    /\b(balance|balances)\b.*\b(account|nexbank|external|available)\b/i.test(text) ||
+    /how\s+much\s+(money|cash|funds).*(in|available).*(account|nexbank)/i.test(text)
+  ) {
+    return {
+      queryType: QUERY_TYPES.ACCOUNT_BALANCE_SUMMARY
+    };
+  }
+
+  // 2. Recent transactions
+  if (
+    /latest|recent|last\s+\d*\s*(transactions?|payments?|activity)/i.test(text) ||
+    /show\s+(me\s+)?(my\s+)?(latest|recent|last)\s+(transactions?|payments?|activity)/i.test(text)
+  ) {
+    return {
+      queryType: QUERY_TYPES.RECENT_TRANSACTIONS
+    };
+  }
 
   // 1. Top Spending Categories
   if (
@@ -318,9 +354,9 @@ function extractWhatIfParams(text = "") {
 /**
  * 1. Top Consumer Spending Categories
  */
-export async function calculateCategorySpending(userId, dateRange = null, limit = 5) {
+export async function calculateCategorySpending(userId, dateRange = null, limit = 5, cardId = null, isPrimary = false) {
   const range = dateRange || parseNaturalDateRange();
-  const transactions = await getTransactionsForRange(userId, range);
+  const transactions = await getTransactionsForRange(userId, range, cardId, isPrimary);
   const insights = calculateFinancialInsights({ transactions });
   const eligibleExpenses = transactions.filter((transaction) =>
     isEligibleFinancialTransaction(transaction) && isConsumerExpense(transaction)
@@ -349,10 +385,17 @@ export async function calculateCategorySpending(userId, dateRange = null, limit 
   };
 }
 
-async function getTransactionsForRange(userId, range) {
+async function getTransactionsForRange(userId, range, cardId = null, isPrimary = false) {
+  const cardFilter = cardId
+    ? isPrimary
+      ? { $or: [{ cardId: new mongoose.Types.ObjectId(cardId) }, { cardId: null }] }
+      : { cardId: new mongoose.Types.ObjectId(cardId) }
+    : {};
+
   return Transaction.find({
     user: new mongoose.Types.ObjectId(userId),
     date: { $gte: range.start, $lte: range.end },
+    ...cardFilter,
     ...getActiveTransactionQuery()
   }).select(
     "type amount category date title description paymentMethod channel allocationType status isReversed sourceType"
@@ -362,9 +405,9 @@ async function getTransactionsForRange(userId, range) {
 /**
  * 2. Monthly Expense & Income Totals
  */
-export async function calculateMonthlyCashflow(userId, dateRange = null) {
+export async function calculateMonthlyCashflow(userId, dateRange = null, cardId = null, isPrimary = false) {
   const range = dateRange || parseNaturalDateRange();
-  const transactions = await getTransactionsForRange(userId, range);
+  const transactions = await getTransactionsForRange(userId, range, cardId, isPrimary);
   const insights = calculateFinancialInsights({ transactions });
   const sources = new Set(
     transactions
@@ -389,15 +432,15 @@ export async function calculateMonthlyCashflow(userId, dateRange = null) {
 /**
  * 3. Month Over Month Comparison
  */
-export async function calculateMonthOverMonth(userId, currentMonthStr, priorMonthStr) {
+export async function calculateMonthOverMonth(userId, currentMonthStr, priorMonthStr, cardId = null, isPrimary = false) {
   const curRange = getRangeForMonthString(currentMonthStr);
   const priRange = getRangeForMonthString(priorMonthStr);
 
   const [currentCashflow, priorCashflow, currentCats, priorCats] = await Promise.all([
-    calculateMonthlyCashflow(userId, curRange),
-    calculateMonthlyCashflow(userId, priRange),
-    calculateCategorySpending(userId, curRange, 20),
-    calculateCategorySpending(userId, priRange, 20)
+    calculateMonthlyCashflow(userId, curRange, cardId, isPrimary),
+    calculateMonthlyCashflow(userId, priRange, cardId, isPrimary),
+    calculateCategorySpending(userId, curRange, 20, cardId, isPrimary),
+    calculateCategorySpending(userId, priRange, 20, cardId, isPrimary)
   ]);
 
   const expenseDelta = Math.round((currentCashflow.totalExpenses - priorCashflow.totalExpenses) * 100) / 100;
@@ -444,8 +487,13 @@ export async function calculateMonthOverMonth(userId, currentMonthStr, priorMont
 /**
  * 4. Recurring Commitments Calculation
  */
-export async function calculateRecurringCommitments(userId) {
-  const subs = await RecurringPayment.find({ user: userId, status: "Active" });
+export async function calculateRecurringCommitments(userId, cardId = null, isPrimary = false) {
+  const cardFilter = cardId
+    ? isPrimary
+      ? { $or: [{ card: new mongoose.Types.ObjectId(cardId) }, { card: null }] }
+      : { card: new mongoose.Types.ObjectId(cardId) }
+    : {};
+  const subs = await RecurringPayment.find({ user: userId, status: "Active", ...cardFilter });
 
   let monthlyTotal = 0;
   const items = subs.map((sub) => {
@@ -497,7 +545,18 @@ export async function calculateRecurringCommitments(userId) {
 /**
  * 5. Budget Utilization Calculation
  */
-export async function calculateBudgetUtilization(userId, monthStr = null) {
+export async function calculateBudgetUtilization(userId, monthStr = null, cardId = null, isPrimary = false) {
+  if (cardId && !isPrimary) {
+    return {
+      month: monthStr || parseNaturalDateRange().label,
+      totalBudgeted: 0,
+      totalSpentAcrossBudgets: 0,
+      overallBudgetUtilization: 0,
+      budgetsCount: 0,
+      overBudgetCount: 0,
+      budgets: []
+    };
+  }
   const currentMonth = monthStr || new Date().toISOString().slice(0, 7);
   const budgets = await Budget.find({ user: userId, month: currentMonth });
 
@@ -540,7 +599,15 @@ export async function calculateBudgetUtilization(userId, monthStr = null) {
 /**
  * 6. Savings Goal Recommendations
  */
-export async function calculateSavingsGoalAdvice(userId, specificGoalName = null) {
+export async function calculateSavingsGoalAdvice(userId, specificGoalName = null, cardId = null, isPrimary = false) {
+  if (cardId && !isPrimary) {
+    return {
+      activeGoalsCount: 0,
+      totalTargetAmount: 0,
+      totalSavedAmount: 0,
+      recommendations: []
+    };
+  }
   const query = { user: userId, isCompleted: false };
   if (specificGoalName) {
     query.name = { $regex: specificGoalName, $options: "i" };
@@ -588,22 +655,31 @@ export async function calculateSavingsGoalAdvice(userId, specificGoalName = null
 /**
  * 7. Comprehensive Financial Health Summary
  */
-export async function calculateFinancialHealthSummary(userId) {
+export async function calculateFinancialHealthSummary(userId, cardId = null, isPrimary = false) {
   const [cashflow, topCats, recurring, accounts, goals, budgets] = await Promise.all([
-    calculateMonthlyCashflow(userId),
-    calculateCategorySpending(userId, null, 3),
-    calculateRecurringCommitments(userId),
+    calculateMonthlyCashflow(userId, null, cardId, isPrimary),
+    calculateCategorySpending(userId, null, 3, cardId, isPrimary),
+    calculateRecurringCommitments(userId, cardId, isPrimary),
     Account.find({ user: userId }),
-    SavingsGoal.find({ user: userId }),
-    calculateBudgetUtilization(userId)
+    cardId && !isPrimary ? [] : SavingsGoal.find({ user: userId }),
+    calculateBudgetUtilization(userId, null, cardId, isPrimary)
   ]);
 
-  const internalWealth = accounts
+  let internalWealth = accounts
     .filter((a) => !a.isExternal)
     .reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
-  const externalWealth = accounts
+  let externalWealth = accounts
     .filter((a) => a.isExternal)
     .reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
+
+  if (cardId && !isPrimary) {
+    const selectedCard = await Card.findById(cardId);
+    const selectedAccount = selectedCard?.account
+      ? await Account.findOne({ _id: selectedCard.account, user: userId })
+      : await Account.findOne({ accountNumber: selectedCard?.accountNumber, user: userId });
+    internalWealth = Number(selectedAccount?.balance || 0);
+    externalWealth = 0;
+  }
 
   const totalWealth = Math.round((internalWealth + externalWealth) * 100) / 100;
 
@@ -679,10 +755,88 @@ export async function calculateFinancialHealthSummary(userId) {
 }
 
 /**
+ * Account balance summary across NexBank and manually tracked external accounts.
+ */
+export async function calculateAccountBalanceSummary(userId, cardId = null, isPrimary = false) {
+  let accounts = await Account.find({ user: userId, accountStatus: { $ne: "Closed" } })
+    .sort({ isPrimary: -1, isExternal: 1, createdAt: 1 });
+
+  if (cardId && !isPrimary) {
+    const selectedCard = await Card.findById(cardId);
+    accounts = selectedCard?.account
+      ? await Account.find({ _id: selectedCard.account, user: userId, accountStatus: { $ne: "Closed" } })
+      : await Account.find({ accountNumber: selectedCard?.accountNumber, user: userId, accountStatus: { $ne: "Closed" } });
+  }
+
+  const mappedAccounts = accounts.map((account) => ({
+    id: account._id,
+    name: account.nickname || account.accountType,
+    accountType: account.accountType,
+    institutionName: account.institutionName || "NexBank",
+    isExternal: Boolean(account.isExternal),
+    isPrimary: Boolean(account.isPrimary),
+    balance: Math.round((Number(account.balance) || 0) * 100) / 100,
+    currency: account.currency || "INR"
+  }));
+
+  const internalBalance = mappedAccounts
+    .filter((account) => !account.isExternal)
+    .reduce((sum, account) => sum + account.balance, 0);
+  const externalBalance = mappedAccounts
+    .filter((account) => account.isExternal)
+    .reduce((sum, account) => sum + account.balance, 0);
+
+  return {
+    accountCount: mappedAccounts.length,
+    internalAccountCount: mappedAccounts.filter((account) => !account.isExternal).length,
+    externalAccountCount: mappedAccounts.filter((account) => account.isExternal).length,
+    totalBalance: Math.round((internalBalance + externalBalance) * 100) / 100,
+    internalBalance: Math.round(internalBalance * 100) / 100,
+    externalBalance: Math.round(externalBalance * 100) / 100,
+    primaryAccount: mappedAccounts.find((account) => account.isPrimary) || mappedAccounts[0] || null,
+    accounts: mappedAccounts
+  };
+}
+
+/**
+ * Latest active transactions for basic banking questions.
+ */
+export async function calculateRecentTransactions(userId, limit = 5, cardId = null, isPrimary = false) {
+  const safeLimit = Math.min(10, Math.max(1, Number(limit) || 5));
+  const cardFilter = cardId
+    ? isPrimary
+      ? { $or: [{ cardId: new mongoose.Types.ObjectId(cardId) }, { cardId: null }] }
+      : { cardId: new mongoose.Types.ObjectId(cardId) }
+    : {};
+  const transactions = await Transaction.find({
+    user: userId,
+    ...cardFilter,
+    ...getActiveTransactionQuery()
+  })
+    .sort({ date: -1, createdAt: -1 })
+    .limit(safeLimit)
+    .lean();
+
+  return {
+    count: transactions.length,
+    transactions: transactions.map((transaction) => ({
+      title: transaction.title,
+      category: transaction.category,
+      type: transaction.type,
+      amount: Math.round((Number(transaction.amount) || 0) * 100) / 100,
+      date: transaction.date,
+      status: transaction.status,
+      description: transaction.description || "",
+      paymentMethod: transaction.paymentMethod || ""
+    }))
+  };
+}
+
+/**
  * 8. What-If Budget Scenario Simulation
  */
-export async function calculateWhatIfScenario(userId, category = "Food", reductionPercent = 20, dateRange = null) {
-  const catSpending = await calculateCategorySpending(userId, dateRange, 20);
+export async function calculateWhatIfScenario(userId, category = "Food", reductionPercent = 20, dateRange = null, cardId = null, isPrimary = false) {
+  const catSpending = await calculateCategorySpending(userId, dateRange, 20, cardId, isPrimary);
   const targetCategory = catSpending.allCategories.find((c) =>
     c.category.toLowerCase() === category.toLowerCase()
   );
@@ -738,5 +892,7 @@ export default {
   calculateBudgetUtilization,
   calculateSavingsGoalAdvice,
   calculateFinancialHealthSummary,
-  calculateWhatIfScenario
+  calculateWhatIfScenario,
+  calculateAccountBalanceSummary,
+  calculateRecentTransactions
 };

@@ -11,6 +11,7 @@ import {
 import { fetchAccounts } from "../../services/accountService";
 import { formatCurrency } from "../../services/dashboardService";
 import { useNotification } from "../../context/NotificationContext";
+import { API_BASE_URL } from "../../services/apiConfig";
 import "./Profile.css";
 
 /**
@@ -141,7 +142,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
         headers["Authorization"] = `Bearer ${token}`;
       }
 
-      const response = await fetch("http://localhost:5000/api/users/avatar", {
+      const response = await fetch(`${API_BASE_URL}/users/avatar`, {
         method: "POST",
         headers,
         body: formData
@@ -266,7 +267,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
     try {
       const token = getAuthToken();
       if (token) {
-        const response = await fetch("http://localhost:5000/api/users/me", {
+        const response = await fetch(`${API_BASE_URL}/users/me`, {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
@@ -396,7 +397,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
     try {
       const token = getAuthToken();
       if (token) {
-        const response = await fetch("http://localhost:5000/api/users/change-password", {
+        const response = await fetch(`${API_BASE_URL}/users/change-password`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -459,7 +460,7 @@ export function ProfilePage({ user, onNavigate, onLogout, onUserUpdate }) {
             <div className="profile-hero__avatar" style={{ position: "relative" }}>
               {isImageAvatar ? (
                 <img
-                  src={avatar.startsWith("http") ? avatar : `http://localhost:5000${avatar}`}
+                  src={avatar.startsWith("http") || avatar.startsWith("/") ? avatar : `/${avatar}`}
                   alt={name}
                   className="profile-hero__avatar-img"
                   style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }}

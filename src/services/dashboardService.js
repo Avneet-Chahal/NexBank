@@ -72,7 +72,7 @@ export function saveFilterPreferences(preferences) {
  * @returns {Promise<{ transactions: Array<object>, recentActivities: Array<object>, source: string }>}
  */
 export async function fetchDashboardData(options = {}) {
-  const { signal } = options;
+  const { signal, cardId } = options;
 
   // 1. Attempt to fetch live transactions from Express Backend REST API
   try {
@@ -82,7 +82,8 @@ export async function fetchDashboardData(options = {}) {
       headers["Authorization"] = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${API_BASE_URL}/transactions`, {
+    const query = cardId ? `?cardId=${encodeURIComponent(cardId)}` : "";
+    const response = await fetch(`${API_BASE_URL}/transactions${query}`, {
       method: "GET",
       headers,
       signal
@@ -581,7 +582,8 @@ export async function createTransaction(payload) {
     type: (payload.type || "expense").toLowerCase(),
     date: payload.date || new Date().toISOString().slice(0, 10),
     paymentMethod: payload.paymentMethod || "Debit Card",
-    description: payload.description || ""
+    description: payload.description || "",
+    ...(payload.cardId ? { cardId: payload.cardId } : {})
   };
 
   const response = await fetch(`${API_BASE_URL}/transactions`, {

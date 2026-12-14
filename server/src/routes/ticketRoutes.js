@@ -10,9 +10,35 @@ import {
 } from "../data/ticketStore.js";
 import { createNotification } from "../data/notificationStore.js";
 import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
+import { getDesignatedAdminEmail } from "../middleware/authMiddleware.js";
+import { sendSupportTicketAdminEmail } from "../utils/emailService.js";
 
 const router = Router();
 const DEFAULT_CUSTOMER_ID = "NX-8801";
+
+async function notifyAdminAboutTicket({ ticket, user }) {
+  const adminEmail = getDesignatedAdminEmail();
+  const emailResult = await sendSupportTicketAdminEmail({
+    to: adminEmail,
+    customerName: user?.name,
+    customerEmail: user?.email,
+    accountNumber: user?.accountNumber,
+    ticketId: ticket.ticketId || ticket.id,
+    category: ticket.category,
+    subject: ticket.subject,
+    description: ticket.description,
+    transactionReference: ticket.transactionReference,
+    priority: ticket.priority
+  });
+
+  if (!emailResult.sent) {
+    console.error(
+      `[TICKETS] Admin email notification failed for ${ticket.ticketId || ticket.id}: ${emailResult.reason}`
+    );
+  }
+
+  return emailResult;
+}
 
 function getActiveUserId(req) {
   if (req.user) {
@@ -137,6 +163,10 @@ router.post("/", requireAuth, async (req, res, next) => {
         } catch (notifErr) {
           console.error("[TICKETS] Failed to create in-app notification (handled gracefully):", notifErr.message);
         }
+
+        if (!alreadyExists) {
+          await notifyAdminAboutTicket({ ticket: created, user: req.user });
+        }
       }
 
       return res.status(201).json({
@@ -174,6 +204,8 @@ router.post("/", requireAuth, async (req, res, next) => {
     } catch (notifErr) {
       console.error("[TICKETS] In-memory notification creation error (handled gracefully):", notifErr.message);
     }
+
+    await notifyAdminAboutTicket({ ticket: newTicket, user: req.user });
 
     res.status(201).json({
       success: true,

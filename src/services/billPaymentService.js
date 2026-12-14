@@ -163,6 +163,8 @@ export async function payUtilityBill(payload) {
     consumerNumber: payload.consumerNumber,
     billNumber: payload.billNumber || `BILL-${Date.now().toString().slice(-4)}`,
     amount: Number(payload.amount),
+    cardId: payload.cardId || null,
+    card: payload.cardId || null,
     status: "Paid",
     createdAt: new Date().toISOString()
   };
@@ -184,11 +186,12 @@ export async function payUtilityBill(payload) {
  * Fetch bill payment history
  * @returns {Promise<{ bills: Array<object>, source: string }>}
  */
-export async function fetchBillHistory() {
+export async function fetchBillHistory(cardId = null, isPrimary = false) {
   const token = getAuthToken();
   if (token) {
     try {
-      const response = await apiClient.get("/bills/history");
+      const query = cardId ? `?cardId=${encodeURIComponent(cardId)}` : "";
+      const response = await apiClient.get(`/bills/history${query}`);
       if (response.data?.success && Array.isArray(response.data.data)) {
         saveLocalBills(response.data.data);
         return {
@@ -201,8 +204,15 @@ export async function fetchBillHistory() {
     }
   }
 
+  const localBills = getLocalBills();
   return {
-    bills: getLocalBills(),
+    bills: cardId
+      ? localBills.filter((bill) =>
+        isPrimary
+          ? !bill.cardId && !bill.card
+          : String(bill.cardId || bill.card || "") === String(cardId)
+      )
+      : localBills,
     source: "Local Storage Fallback"
   };
 }

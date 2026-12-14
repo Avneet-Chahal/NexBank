@@ -1,5 +1,6 @@
 import { getAuthToken } from "./authService.js";
 import { getStorageItem, setStorageItem } from "../utils/storage.js";
+import { API_BASE_URL } from "./apiConfig.js";
 
 const LOCAL_TICKETS_KEY = "nexbank_local_support_tickets";
 
@@ -48,7 +49,7 @@ export async function fetchTickets() {
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetch("http://localhost:5000/api/tickets", { headers });
+    const res = await fetch(`${API_BASE_URL}/tickets`, { headers });
     if (res.ok) {
       const data = await res.json();
       return {
@@ -79,7 +80,7 @@ export async function createTicket(ticketData, submissionKey = `ticket-${Date.no
     };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    response = await fetch("http://localhost:5000/api/tickets", {
+    response = await fetch(`${API_BASE_URL}/tickets`, {
       method: "POST",
       headers: { ...headers, "Idempotency-Key": submissionKey },
       body: JSON.stringify(ticketData)

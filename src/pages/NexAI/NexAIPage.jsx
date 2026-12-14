@@ -6,18 +6,23 @@ import {
   fetchProactiveInsights,
   fetchAiStatus
 } from "../../services/nexAiService";
+import {
+  getSelectedCardId,
+  SELECTED_CARD_CHANGED_EVENT
+} from "../../services/cardService";
 import "./NexAI.css";
 
 const SUGGESTED_QUESTIONS = [
+  "What is my current NexBank account balance?",
+  "Show my latest transactions",
   "Where did I spend the most this month?",
-  "Compare my expenses across two months",
   "How much income did I receive?",
   "What is my savings rate?",
-  "Which category has increased the most?",
   "How much do my recurring payments cost?",
   "How much should I save every month to reach my goal?",
-  "Show my top five spending categories",
-  "What if I cut food spending by 20%?",
+  "How do I add an external account?",
+  "How do I import a statement?",
+  "How do I create a budget?",
   "Give me a summary of my financial health"
 ];
 
@@ -51,6 +56,15 @@ export function NexAIPage({ user, onNavigate, onLogout }) {
     loadInsights();
   }, []);
 
+  useEffect(() => {
+    const handleCardChange = () => {
+      loadHistory();
+      loadInsights();
+    };
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+    return () => window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, handleCardChange);
+  }, []);
+
   const loadStatus = async () => {
     try {
       const data = await fetchAiStatus();
@@ -62,7 +76,7 @@ export function NexAIPage({ user, onNavigate, onLogout }) {
 
   const loadHistory = async () => {
     try {
-      const data = await fetchChatHistory();
+      const data = await fetchChatHistory(getSelectedCardId());
       if (data.messages && data.messages.length > 0) {
         setMessages(data.messages);
       }
@@ -73,7 +87,7 @@ export function NexAIPage({ user, onNavigate, onLogout }) {
 
   const loadInsights = async () => {
     try {
-      const data = await fetchProactiveInsights();
+      const data = await fetchProactiveInsights(getSelectedCardId());
       if (data.insights) {
         setProactiveInsights(data.insights);
       }
@@ -100,7 +114,7 @@ export function NexAIPage({ user, onNavigate, onLogout }) {
     setIsLoading(true);
 
     try {
-      const response = await sendChatMessage(question);
+      const response = await sendChatMessage(question, null, getSelectedCardId());
 
       const assistantMsg = {
         _id: `resp-${Date.now()}`,
@@ -138,7 +152,7 @@ export function NexAIPage({ user, onNavigate, onLogout }) {
       return;
     }
     try {
-      await clearChatHistory();
+      await clearChatHistory(getSelectedCardId());
       setMessages([]);
     } catch (err) {
       console.error("Failed to clear chat history:", err);

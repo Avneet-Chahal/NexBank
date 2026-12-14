@@ -5,6 +5,7 @@ import {
   fetchFinancialTransactions
 } from "../../services/importService";
 import { formatCurrency } from "../../services/dashboardService";
+import { fetchCards, getSelectedCardId, SELECTED_CARD_CHANGED_EVENT } from "../../services/cardService";
 import {
   isCreditTransaction,
   isReversedTransaction
@@ -64,17 +65,35 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
   });
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [modalFeedback, setModalFeedback] = useState(null);
+  const [cardScope, setCardScope] = useState(null);
 
   // Load Accounts & Unified Transactions
   const loadData = async (targetPage = 1) => {
     setIsLoading(true);
     try {
+      const cardsRes = await fetchCards();
+      const selectedCard = (cardsRes.cards || []).find((card) =>
+        String(card._id || card.id || "") === String(getSelectedCardId() || "")
+      ) || (cardsRes.cards || []).find((card) => card.isPrimary) || null;
+      const secondary = selectedCard && !selectedCard.isPrimary ? selectedCard : null;
+      setCardScope(secondary);
       // 1. Fetch Accounts
       const accRes = await fetchFinancialAccounts();
       if (accRes && accRes.data) {
-        setAccounts(accRes.data);
+        const scopedAccounts = secondary
+          ? accRes.data.filter((account) =>
+              (secondary.account && String(account._id || account.id) === String(secondary.account)) ||
+              (secondary.accountNumber && account.accountNumber === secondary.accountNumber)
+            )
+          : accRes.data;
+        setAccounts(scopedAccounts);
         if (accRes.summary) {
-          setAccountSummary(accRes.summary);
+          setAccountSummary(secondary ? {
+            totalTrackedBalance: Number(scopedAccounts[0]?.availableBalance ?? scopedAccounts[0]?.balance ?? 0),
+            totalInternalBalance: Number(scopedAccounts[0]?.availableBalance ?? scopedAccounts[0]?.balance ?? 0),
+            allocatedSavingsBalance: 0,
+            totalExternalBalance: 0
+          } : accRes.summary);
         }
       }
 
@@ -86,7 +105,8 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
         accountId: accountFilter !== "all" ? accountFilter : undefined,
         category: categoryFilter !== "All" ? categoryFilter : undefined,
         type: typeFilter !== "all" ? typeFilter : undefined,
-        search: searchQuery || undefined
+        search: searchQuery || undefined,
+        cardId: secondary ? String(secondary._id || secondary.id) : undefined
       };
 
       const txRes = await fetchFinancialTransactions(params);
@@ -104,6 +124,12 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
 
   useEffect(() => {
     loadData(1);
+  }, [sourceFilter, accountFilter, categoryFilter, typeFilter, searchQuery]);
+
+  useEffect(() => {
+    const refreshCardScope = () => loadData(1);
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, refreshCardScope);
+    return () => window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, refreshCardScope);
   }, [sourceFilter, accountFilter, categoryFilter, typeFilter, searchQuery]);
 
   useEffect(() => {
@@ -170,6 +196,7 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
           <div className="nex-finances-hero__content">
             <div className="nex-finances-hero__title-row">
               <div>
+                <span className="nex-finances-hero__badge">NEX FINANCE</span>
                 <h1 className="nex-finances-title">Unified Financial Dashboard</h1>
                 <p className="nex-finances-subtitle">
                   Aggregated wealth tracking across native NexBank accounts and imported external statements with multi-source transparency.
@@ -203,14 +230,6 @@ export function UnifiedFinancesPage({ user, onNavigate, onLogout }) {
                   type="button"
                   className="nex-btn nex-btn--ai"
                   onClick={() => onNavigate("nexai")}
-                  style={{
-                    background: "linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(168, 85, 247, 0.2) 100%)",
-                    border: "1px solid rgba(168, 85, 247, 0.4)",
-                    color: "#e0e7ff",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px"
-                  }}
                   title="Ask questions about your finances to NexAI"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">

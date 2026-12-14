@@ -43,6 +43,12 @@ const TransferSchema = new mongoose.Schema(
       required: [true, "Source account number is required"],
       trim: true
     },
+    card: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Card",
+      default: null,
+      index: true
+    },
     destinationAccount: {
       type: String,
       required: [true, "Destination account number is required"],

@@ -4,6 +4,7 @@ import { requireAuth, ensureActiveAccount } from "../middleware/authMiddleware.j
 import { BillPayment } from "../models/BillPayment.js";
 import { Transaction } from "../models/Transaction.js";
 import { Account } from "../models/Account.js";
+import { Card } from "../models/Card.js";
 import { isDbConnected } from "../config/db.js";
 import { computeAccountBalance } from "../services/accountBalanceService.js";
 import { createNotificationEventId, createNotificationOnce } from "../services/notificationService.js";
@@ -169,6 +170,7 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
       amount,
       paymentAccountId,
       paymentAccount,
+      cardId,
       otp
     } = req.body;
 
@@ -221,6 +223,23 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
         success: false,
         error: { message: "Payment source account details do not match the selected account.", statusCode: 400 }
       });
+    }
+
+    let linkedCard = null;
+    if (cardId) {
+      if (!mongoose.isValidObjectId(cardId)) {
+        return res.status(400).json({
+          success: false,
+          error: { message: "A valid card ID is required.", statusCode: 400 }
+        });
+      }
+      linkedCard = await Card.findOne({ _id: cardId, user: userId });
+      if (!linkedCard) {
+        return res.status(404).json({
+          success: false,
+          error: { message: "Selected card not found or access denied.", statusCode: 404 }
+        });
+      }
     }
 
     // OTP / PIN validation (Sandbox default: 123456)
@@ -298,6 +317,7 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
           user: userId,
           account: lockedAccount._id,
           accountNumber: cleanAccount,
+          cardId: linkedCard?._id || null,
           transactionId: `TX-BP-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
           title: `${billerName.trim()} (${category})`,
           category: "Bills & Utilities",
@@ -320,6 +340,7 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
           dueDate: transactionDate,
           amount: numericAmount,
           paymentAccount: cleanAccount,
+          card: linkedCard?._id || null,
           status: "Paid",
           paymentMethod: "NexBank Direct Debit",
           transactionReference: paymentRef,
@@ -401,7 +422,32 @@ router.post("/pay", requireAuth, ensureActiveAccount, async (req, res, next) => 
 router.get("/history", requireAuth, async (req, res, next) => {
   try {
     if (isDbConnected() && req.user && req.user._id) {
-      const history = await BillPayment.find({ user: req.user._id }).sort({ createdAt: -1 });
+      const requestedCardId = String(req.query.cardId || "").trim();
+      let historyQuery = { user: req.user._id };
+
+      if (requestedCardId) {
+        if (!mongoose.isValidObjectId(requestedCardId)) {
+          return res.status(400).json({
+            success: false,
+            error: { message: "Invalid card ID.", statusCode: 400 }
+          });
+        }
+        const selectedCard = await Card.findOne({ _id: requestedCardId, user: req.user._id });
+        if (!selectedCard) {
+          return res.status(404).json({
+            success: false,
+            error: { message: "Selected card not found or access denied.", statusCode: 404 }
+          });
+        }
+        historyQuery = selectedCard.isPrimary
+          ? {
+              user: req.user._id,
+              $or: [{ card: selectedCard._id }, { card: null }]
+            }
+          : { user: req.user._id, card: selectedCard._id };
+      }
+
+      const history = await BillPayment.find(historyQuery).sort({ createdAt: -1 });
       return res.status(200).json({
         success: true,
         count: history.length,

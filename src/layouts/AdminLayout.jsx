@@ -145,18 +145,6 @@ export function AdminLayout() {
         <div className="nex-admin-sidebar__footer">
           <button
             type="button"
-            className="nex-admin-customer-switch-btn"
-            onClick={handleGoToCustomerDashboard}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <polyline points="9 22 9 12 15 12 15 22" />
-            </svg>
-            <span>Customer Portal</span>
-          </button>
-
-          <button
-            type="button"
             className="nex-admin-logout-btn"
             onClick={handleLogout}
           >

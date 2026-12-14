@@ -360,3 +360,50 @@
   gap: 8px;
   font-size: 0.84rem;
 }
+
+/* Ensure Bill Pay form inputs always use crisp light banking styling */
+.bills-form .form-input,
+.bills-form input,
+.bills-form select {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-size: 0.94rem;
+}
+
+.bills-form .form-input:focus,
+.bills-form input:focus,
+.bills-form select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.bills-history-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.bills-history-filter {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bills-history-list {
+  max-height: 430px;
+  overflow-y: auto;
+  padding-right: 4px;
+}

@@ -11,6 +11,7 @@ import {
   formatCurrency,
   createTransaction
 } from "../../services/dashboardService";
+import { fetchCards, getSelectedCardId, SELECTED_CARD_CHANGED_EVENT } from "../../services/cardService";
 import "./Budgets.css";
 
 const AVAILABLE_CATEGORIES = [
@@ -34,6 +35,7 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
   const [dataSource, setDataSource] = useState("Loading...");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedSecondaryCard, setSelectedSecondaryCard] = useState(null);
 
   // Modal State - Budget Limit
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -52,17 +54,32 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
     loadData();
   }, [selectedMonth]);
 
+  useEffect(() => {
+    const refreshCardScope = () => loadData();
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, refreshCardScope);
+    return () => window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, refreshCardScope);
+  }, [selectedMonth]);
+
   const loadData = async () => {
     setIsLoading(true);
     setError(null);
     try {
+      const cardsRes = await fetchCards();
+      const activeCard = (cardsRes.cards || []).find((card) =>
+        String(card._id || card.id || "") === String(getSelectedCardId() || "")
+      ) || (cardsRes.cards || []).find((card) => card.isPrimary) || null;
+      const secondaryCard = activeCard && !activeCard.isPrimary ? activeCard : null;
+      setSelectedSecondaryCard(secondaryCard);
       const [budgetRes, dashRes] = await Promise.all([
         fetchBudgets(selectedMonth),
-        fetchDashboardData()
+        fetchDashboardData({ cardId: secondaryCard ? String(secondaryCard._id || secondaryCard.id) : undefined })
       ]);
       setBudgets(budgetRes.budgets || []);
       setDataSource(budgetRes.source || "Demo Store");
-      setTransactions(dashRes.transactions || []);
+      const cardId = secondaryCard ? String(secondaryCard._id || secondaryCard.id) : null;
+      setTransactions(cardId
+        ? (dashRes.transactions || []).filter((transaction) => String(transaction.cardId || "") === cardId)
+        : (dashRes.transactions || []));
     } catch (err) {
       console.error("Error loading budgets:", err);
       setError("Unable to retrieve monthly budget plans. Please try again.");
@@ -112,6 +129,7 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
 
   // Handle open modal for create
   const handleOpenCreate = () => {
+    if (selectedSecondaryCard) return;
     setEditingBudget(null);
     setModalForm({ category: "Shopping", amount: "" });
     setModalError("");
@@ -120,6 +138,7 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
 
   // Handle open modal for edit
   const handleOpenEdit = (budget) => {
+    if (selectedSecondaryCard) return;
     setEditingBudget(budget);
     setModalForm({ category: budget.category, amount: budget.amount });
     setModalError("");
@@ -129,6 +148,7 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
   // Handle Save
   const handleSaveBudget = async (e) => {
     e.preventDefault();
+    if (selectedSecondaryCard) return;
     const amt = Number(modalForm.amount);
     if (!amt || amt <= 0) {
       setModalError("Please enter a valid positive budget amount.");
@@ -150,6 +170,7 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
 
   // Handle Delete
   const handleDeleteBudget = async (id) => {
+    if (selectedSecondaryCard) return;
     if (window.confirm("Are you sure you want to remove this category budget?")) {
       try {
         await deleteBudget(id);
@@ -209,7 +230,8 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
         type: "expense",
         date: spentForm.date,
         description: descriptionText,
-        paymentMethod: "Debit Card"
+        paymentMethod: "Debit Card",
+        cardId: selectedSecondaryCard ? String(selectedSecondaryCard._id || selectedSecondaryCard.id) : undefined
       });
 
       setIsSpentModalOpen(false);
@@ -230,7 +252,9 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
           <div>
             <h1 className="budgets-header__title">Budget Planner</h1>
             <p className="budgets-header__subtitle">
-              Set spending limits and automatically track expenses against your live records.
+              {selectedSecondaryCard
+                ? `Activity is filtered to ${selectedSecondaryCard.nickname || "your secondary card"}. Shared budget plans are read-only here.`
+                : "Set spending limits and automatically track expenses against your live records."}
             </p>
           </div>
 
@@ -428,6 +452,7 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
                           type="button"
                           className="budget-card-btn"
                           onClick={() => handleOpenEdit(b)}
+                          disabled={Boolean(selectedSecondaryCard)}
                         >
                           Edit Limit
                         </button>
@@ -435,6 +460,7 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
                           type="button"
                           className="budget-card-btn budget-card-btn--delete"
                           onClick={() => handleDeleteBudget(b.id || b._id)}
+                          disabled={Boolean(selectedSecondaryCard)}
                         >
                           Delete
                         </button>
@@ -467,18 +493,24 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
 
         {/* Create / Edit Budget Modal */}
         {isModalOpen && (
-          <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
-            <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-              <div className="modal-header">
+          <div className="budget-modal-overlay" onClick={() => setIsModalOpen(false)}>
+            <div
+              className="budget-modal-card"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="budget-modal-title"
+            >
+              <div className="budget-modal-header">
                 <div>
-                  <span className="modal-badge">{editingBudget ? "MODIFY LIMIT" : "NEW ALLOCATION"}</span>
-                  <h3 className="modal-title">
+                  <span className="budget-modal-badge">{editingBudget ? "MODIFY LIMIT" : "NEW ALLOCATION"}</span>
+                  <h3 id="budget-modal-title" className="budget-modal-title">
                     {editingBudget ? "Edit Category Budget" : "Create Category Budget"}
                   </h3>
                 </div>
                 <button
                   type="button"
-                  className="modal-close-btn"
+                  className="budget-modal-close-btn"
                   onClick={() => setIsModalOpen(false)}
                   aria-label="Close modal"
                 >
@@ -487,16 +519,16 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
               </div>
 
               {modalError && (
-                <div className="form-error-alert">
+                <div className="budget-form-error-alert">
                   {modalError}
                 </div>
               )}
 
               <form onSubmit={handleSaveBudget}>
-                <div className="form-group">
-                  <label className="form-label">Category</label>
+                <div className="budget-form-group">
+                  <label className="budget-form-label">Category</label>
                   <select
-                    className="form-select"
+                    className="budget-form-select"
                     value={modalForm.category}
                     onChange={(e) => setModalForm({ ...modalForm, category: e.target.value })}
                     disabled={!!editingBudget}
@@ -509,11 +541,11 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
                   </select>
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Monthly Limit (INR)</label>
+                <div className="budget-form-group">
+                  <label className="budget-form-label">Monthly Limit (INR)</label>
                   <input
                     type="number"
-                    className="form-input"
+                    className="budget-form-input"
                     placeholder="e.g. 5000"
                     min="100"
                     step="100"
@@ -523,25 +555,25 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
                   />
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Applied Period</label>
+                <div className="budget-form-group">
+                  <label className="budget-form-label">Applied Period</label>
                   <input
                     type="text"
-                    className="form-input"
+                    className="budget-form-input"
                     value={monthDisplayLabel}
                     disabled
                   />
                 </div>
 
-                <div className="modal-footer">
+                <div className="budget-modal-footer">
                   <button
                     type="button"
-                    className="btn-secondary"
+                    className="budget-btn-secondary"
                     onClick={() => setIsModalOpen(false)}
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="btn-primary">
+                  <button type="submit" className="budget-btn-primary">
                     Save Budget
                   </button>
                 </div>
@@ -552,18 +584,24 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
 
         {/* Add Spent Modal */}
         {isSpentModalOpen && spentBudget && (
-          <div className="modal-overlay" onClick={() => !isSpentSubmitting && setIsSpentModalOpen(false)}>
-            <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-              <div className="modal-header">
+          <div className="budget-modal-overlay" onClick={() => !isSpentSubmitting && setIsSpentModalOpen(false)}>
+            <div
+              className="budget-modal-card"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="spent-modal-title"
+            >
+              <div className="budget-modal-header">
                 <div>
-                  <span className="modal-badge">RECORD SPENDING</span>
-                  <h3 className="modal-title">
+                  <span className="budget-modal-badge">RECORD SPENDING</span>
+                  <h3 id="spent-modal-title" className="budget-modal-title">
                     Add Spent — {spentBudget.category}
                   </h3>
                 </div>
                 <button
                   type="button"
-                  className="modal-close-btn"
+                  className="budget-modal-close-btn"
                   onClick={() => !isSpentSubmitting && setIsSpentModalOpen(false)}
                   aria-label="Close modal"
                   disabled={isSpentSubmitting}
@@ -573,27 +611,27 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
               </div>
 
               {spentError && (
-                <div className="form-error-alert">
+                <div className="budget-form-error-alert">
                   {spentError}
                 </div>
               )}
 
               <form onSubmit={handleSaveSpent}>
-                <div className="form-group">
-                  <label className="form-label">Budget Category</label>
+                <div className="budget-form-group">
+                  <label className="budget-form-label">Budget Category</label>
                   <input
                     type="text"
-                    className="form-input"
+                    className="budget-form-input"
                     value={spentBudget.category}
                     disabled
                   />
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Amount Spent (INR) *</label>
+                <div className="budget-form-group">
+                  <label className="budget-form-label">Amount Spent (INR) *</label>
                   <input
                     type="number"
-                    className="form-input"
+                    className="budget-form-input"
                     placeholder="e.g. 1500"
                     min="0.01"
                     step="0.01"
@@ -604,22 +642,22 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
                   />
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Date of Spending *</label>
+                <div className="budget-form-group">
+                  <label className="budget-form-label">Date of Spending *</label>
                   <input
                     type="date"
-                    className="form-input"
+                    className="budget-form-input"
                     value={spentForm.date}
                     onChange={(e) => setSpentForm({ ...spentForm, date: e.target.value })}
                     required
                   />
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Description (Optional)</label>
+                <div className="budget-form-group">
+                  <label className="budget-form-label">Description (Optional)</label>
                   <input
                     type="text"
-                    className="form-input"
+                    className="budget-form-input"
                     placeholder="e.g. Grocery purchase at supermarket"
                     maxLength={100}
                     value={spentForm.description}
@@ -627,16 +665,16 @@ export function BudgetsPage({ user, onNavigate, onLogout }) {
                   />
                 </div>
 
-                <div className="modal-footer">
+                <div className="budget-modal-footer">
                   <button
                     type="button"
-                    className="btn-secondary"
+                    className="budget-btn-secondary"
                     onClick={() => setIsSpentModalOpen(false)}
                     disabled={isSpentSubmitting}
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="btn-primary" disabled={isSpentSubmitting}>
+                  <button type="submit" className="budget-btn-primary" disabled={isSpentSubmitting}>
                     {isSpentSubmitting ? "Saving..." : "Save Spending"}
                   </button>
                 </div>

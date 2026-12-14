@@ -30,7 +30,7 @@ export function DataSourceBadge({ source = "Local Demo Fallback" }) {
           ? "Express API (In-Memory)"
           : "Academic Demo Dataset"}
       </span>
-      <span className="data-source-badge__tag">DEMO</span>
+      <span className="data-source-badge__tag">{isAtlas ? "LIVE" : "DEMO"}</span>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import DataSourceBadge from "../Dashboard/components/DataSourceBadge";
 import { fetchFinancialInsights } from "../../services/analyticsService";
 import { formatCurrency } from "../../services/dashboardService";
+import { getSelectedCardId, SELECTED_CARD_CHANGED_EVENT } from "../../services/cardService";
 import "./FinancialInsights.css";
 
 function formatMonth(monthKey) {
@@ -39,14 +40,18 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
 
     const handleUpdate = () => loadInsights();
     window.addEventListener("nexbank_transaction_updated", handleUpdate);
-    return () => window.removeEventListener("nexbank_transaction_updated", handleUpdate);
+    window.addEventListener(SELECTED_CARD_CHANGED_EVENT, handleUpdate);
+    return () => {
+      window.removeEventListener("nexbank_transaction_updated", handleUpdate);
+      window.removeEventListener(SELECTED_CARD_CHANGED_EVENT, handleUpdate);
+    };
   }, [user]);
 
   const loadInsights = async () => {
     setIsLoading(true);
     setError("");
     try {
-      const res = await fetchFinancialInsights();
+      const res = await fetchFinancialInsights(getSelectedCardId());
       setData(res);
     } catch (err) {
       console.error("Failed to load financial insights:", err);
@@ -259,12 +264,12 @@ export function FinancialInsightsPage({ user, onNavigate, onLogout }) {
                             <div className="bars-pair">
                               <div
                                 className="bar bar--income"
-                                style={{ height: `${Math.max(8, incPct)}%` }}
+                                style={{ height: `${m.income > 0 ? Math.max(8, incPct) : 0}%` }}
                                 title={`Income: ₹${m.income}`}
                               />
                               <div
                                 className="bar bar--expense"
-                                style={{ height: `${Math.max(8, expPct)}%` }}
+                                style={{ height: `${m.expense > 0 ? Math.max(8, expPct) : 0}%` }}
                                 title={`Expense: ₹${m.expense}`}
                               />
                             </div>

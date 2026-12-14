@@ -27,7 +27,7 @@ const BillPaymentSchema = new mongoose.Schema(
       type: String,
       required: [true, "Utility category is required"],
       enum: {
-        values: ["Electricity", "Water", "Gas", "Broadband", "Mobile Recharge"],
+        values: ["Electricity", "Water", "Gas", "Broadband", "Mobile", "Mobile Recharge", "DTH", "DTH / Cable TV"],
         message: "Invalid utility category"
       }
     },
@@ -65,6 +65,12 @@ const BillPaymentSchema = new mongoose.Schema(
       type: String,
       required: [true, "Payment source account is required"],
       trim: true
+    },
+    card: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Card",
+      default: null,
+      index: true
     },
     status: {
       type: String,
