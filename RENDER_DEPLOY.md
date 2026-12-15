@@ -1,6 +1,6 @@
 # Deploy NexBank on Render Free
 
-The root `render.yaml` defines one free Node web service. It builds the Vite client, serves it from Express, and routes `/api` requests to the same service, so the browser does not need a separately configured API URL.
+The root `render.yaml` defines one free Node web service. Its build installs the server's development dependencies, runs the Jest suite in `server/tests/jest/`, removes development-only server packages, and builds the Vite client. The service serves the client from Express and routes `/api` requests through the same service, so the browser does not need a separately configured API URL.
 
 ## Required setup
 
