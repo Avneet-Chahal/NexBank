@@ -97,3 +97,125 @@ The financial insights functionality combines cash flow, spending categories, re
 | `server/src/models/NexAIMessage.js` | Conversation message persistence |
 
 ---
+
+---
+
+## 2. NexShield – AI-Powered Fraud and Anomaly Detection
+
+### 2.1 Overview
+
+NexShield is the fraud and anomaly detection component of NexBank. It analyzes a user's completed financial transactions and identifies unusual activity by comparing transactions with the user's historical behavior.
+
+The system generates a risk score, assigns a risk level, and provides explanations for detected anomalies. It uses a Python-based machine learning service integrated with the Node.js backend.
+
+### 2.2 Technology Stack
+
+- Python for machine learning and data analysis.
+- FastAPI for exposing the ML analysis service.
+- Scikit-learn for the Isolation Forest algorithm.
+- NumPy for numerical feature processing.
+- MongoDB for transaction records and risk assessment storage.
+- Node.js and Express for backend integration.
+- React for presenting risk assessments and analytics.
+
+### 2.3 Machine Learning Model – Isolation Forest
+
+NexShield uses the Isolation Forest algorithm from Scikit-learn to identify anomalous financial transactions.
+
+Isolation Forest is an unsupervised anomaly detection algorithm. It identifies observations that behave differently from the majority of the data without requiring manually labelled fraud examples.
+
+The implementation trains separate models for different transaction classes, such as:
+
+- Consumer expenses
+- Consumer income
+- Transfers
+- Savings goal allocations
+
+This allows transactions to be compared with similar financial activities rather than treating every transaction as identical.
+
+The model uses 200 estimators, automatic contamination selection, and a fixed random state of 42.
+
+### 2.4 Feature Engineering
+
+Before applying the machine learning model, NexShield extracts numerical features from transaction history.
+
+The major features include:
+
+1. Transaction amount: The transaction amount is transformed using a logarithmic scale and compared against a robust historical baseline.
+2. Transaction frequency: The number of comparable transactions within the previous 24 hours and 7 days is calculated.
+3. Frequency deviation: The system measures how unusual the transaction frequency is compared with historical activity.
+4. Transaction timing: Weekday and hour information is used to identify unusual transaction timings when sufficient timing history is available.
+
+Robust statistical measures, including the median and median absolute deviation, are used to establish baselines.
+
+### 2.5 Risk Scoring and Classification
+
+The Isolation Forest model produces anomaly decision scores. These are calibrated into a relative anomaly severity score between 0 and 100.
+
+The default risk thresholds are:
+
+- Low Risk: Below 70
+- Medium Risk: 70 to below 90
+- High Risk: 90 and above
+
+These thresholds can be configured through environment variables.
+
+The risk score represents relative anomaly severity, not the probability that a transaction is fraudulent.
+
+For medium- and high-risk transactions, NexShield generates explanations based on the strongest detected deviations, such as unusual amounts, transaction frequency, or transaction timing.
+
+### 2.6 Minimum Transaction History
+
+NexShield requires at least 10 eligible transactions overall before performing an analysis.
+
+It also requires at least 5 comparable transactions within a transaction class. If a class does not have sufficient history, the transactions in that class remain unscored rather than receiving an unreliable risk score.
+
+This helps avoid producing misleading assessments from insufficient historical data.
+
+### 2.7 Backend and ML Service Integration
+
+The integration follows this process:
+
+1. The user requests transaction analysis through the NexShield interface.
+2. The Node.js backend verifies authentication.
+3. It retrieves eligible completed transactions belonging to the authenticated user.
+4. The backend prepares a structured payload containing transaction details and the required history count.
+5. The payload is sent to the Python FastAPI service through the `/v1/analyze` endpoint when the internal service is configured.
+6. The Python service validates the request and verifies the internal service token.
+7. The Isolation Forest model analyzes transaction history and generates risk assessments.
+8. The Node.js backend validates the returned results and stores assessments in MongoDB.
+9. The frontend retrieves assessments and summary statistics for presentation.
+
+### 2.8 Fallback and Error Handling
+
+NexShield includes a local statistical fallback. When the internal ML service token is not configured, the Node.js backend uses a simpler statistical method based on transaction amount deviations.
+
+When the external Python service is configured but unavailable, times out, or returns an invalid response, the backend reports an appropriate service error instead of silently treating the analysis as successful.
+
+The implementation also validates transaction ownership, model version, assessment scores, risk levels, and returned transaction identifiers.
+
+### 2.9 Security and Data Protection
+
+- Analysis endpoints require authenticated users.
+- Transactions are retrieved using the authenticated user's database identifier.
+- Only eligible completed transactions are considered.
+- Reversed and inactive transactions are excluded.
+- The internal ML service uses a dedicated service token.
+- The service compares tokens securely using constant-time comparison.
+- Returned assessments are checked against the expected transaction identifiers before storage.
+
+### 2.10 Important Implementation Files
+
+| File | Responsibility |
+|---|---|
+| `server/src/routes/nexShieldRoutes.js` | Analysis, assessment history, and summary API endpoints |
+| `server/src/services/nexShieldService.js` | Transaction preparation, service communication, validation, and fallback |
+| `nexshield-ml/app/analyzer.py` | Feature extraction, Isolation Forest training, scoring, and explanations |
+| `nexshield-ml/app/main.py` | FastAPI application, request validation, and internal authentication |
+| `src/pages/NexShield/NexShieldPage.jsx` | NexShield user interface |
+| `server/tests/nexshield-service-test.mjs` | NexShield service testing |
+
+### 2.11 Conclusion
+
+NexShield combines transaction history analysis, feature engineering, unsupervised machine learning, and backend validation to identify unusual financial behavior. Its risk scoring and explanatory output help users understand potentially suspicious activity while accounting for individual transaction patterns.
+
