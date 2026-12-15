@@ -43,7 +43,7 @@ import { verifyEmailConfig } from "./utils/emailService.js";
 
 // Initialize Express Application
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 const CLIENT_DIST_DIR = path.resolve(__dirname, "../../dist");
 const allowedOrigins = new Set([CLIENT_ORIGIN, process.env.RENDER_EXTERNAL_URL].filter(Boolean));
@@ -56,7 +56,12 @@ const allowedOrigins = new Set([CLIENT_ORIGIN, process.env.RENDER_EXTERNAL_URL].
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+      const isLocalDevelopmentOrigin =
+        process.env.NODE_ENV !== "production" &&
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
+      if (!origin || allowedOrigins.has(origin) || isLocalDevelopmentOrigin) {
+        return callback(null, true);
+      }
       return callback(new Error("Origin is not allowed by CORS."));
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -230,24 +235,48 @@ async function startServer() {
     }
   }
 
-  const connected = await connectDB();
-  if (isProduction && !connected) {
-    throw new Error("MongoDB connection is required in production; refusing to start in fallback mode.");
-  }
-  if (connected) {
+  const listen = () => {
+    const server = app.listen(PORT, () => {
+      console.log("=================================================");
+      console.log(` NexBank Core Express Server Running`);
+      console.log(` Port:        ${PORT}`);
+      console.log(` Environment: ${process.env.NODE_ENV || "development"}`);
+      console.log(` Allowed CORS Origin: ${CLIENT_ORIGIN}`);
+      console.log(` Health:      /api/health`);
+      console.log("=================================================");
+    });
+    server.on("error", (error) => {
+      if (error.code === "EADDRINUSE") {
+        console.error(`[STARTUP] Port ${PORT} is already in use. The API may already be running.`);
+        return;
+      }
+      console.error(`[STARTUP] Could not listen on port ${PORT}: ${error.message}`);
+    });
+    return server;
+  };
+
+  if (isProduction) {
+    const connected = await connectDB();
+    if (!connected) {
+      throw new Error("MongoDB connection is required in production; refusing to start in fallback mode.");
+    }
     await seedDefaultUserIfMissing();
     startGoalReminderScheduler();
+    return listen();
   }
 
-  return app.listen(PORT, () => {
-    console.log("=================================================");
-    console.log(` NexBank Core Express Server Running`);
-    console.log(` Port:        ${PORT}`);
-    console.log(` Environment: ${process.env.NODE_ENV || "development"}`);
-    console.log(` Allowed CORS Origin: ${CLIENT_ORIGIN}`);
-    console.log(` Health:      /api/health`);
-    console.log("=================================================");
-  });
+  const server = listen();
+  void connectDB()
+    .then(async (connected) => {
+      if (connected) {
+        await seedDefaultUserIfMissing();
+        startGoalReminderScheduler();
+      }
+    })
+    .catch((error) => {
+      console.warn(`[DATABASE] Background connection attempt failed: ${error.message}`);
+    });
+  return server;
 }
 
 const server = await startServer().catch((error) => {

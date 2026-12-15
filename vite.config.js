@@ -9,9 +9,16 @@ export default defineConfig({
     open: false,
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'http://localhost:5001',
         changeOrigin: true,
-        secure: false
+        secure: false,
+        configure(proxy) {
+          proxy.on('proxyReq', (proxyRequest, request) => {
+            if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(request.headers.origin || '')) {
+              proxyRequest.setHeader('origin', 'http://localhost:5173')
+            }
+          })
+        }
       }
     }
   }
