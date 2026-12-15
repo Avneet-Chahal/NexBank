@@ -197,6 +197,10 @@ Configure the backend environment variables in the server's `.env` file accordin
 
 These may include database connection details, JWT configuration, email service credentials, and other required API settings.
 
+For Brevo email delivery, set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, and `BREVO_SENDER_EMAIL` in `server/.env`. The sender address must be verified in the Brevo account that owns the API key. Keep real credentials only in `server/.env` or your hosting provider's secret environment settings; never commit them or paste them into issues or chat. The repository ignores `.env` files.
+
+For the Render deployment, add or update `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` under the service's **Environment** settings. Render reads these values at runtime; changing a local `.env` file does not update the deployed service. Save the Render environment changes and deploy the service to apply them. Use Brevo's transactional email logs to check the delivery status of OTP messages.
+
 Start the backend:
 
 ```bash
@@ -279,6 +283,7 @@ Tests should be run according to their scope. Database-connected integration tes
 - OTP verification provides an additional authentication layer.
 - Role-based access control separates user and administrator permissions.
 - Sensitive configuration and API credentials must be stored in environment variables.
+- Use a separate, restricted Brevo API key for this application and rotate it if it was shared or exposed. Never store the key in source code, `render.yaml`, or committed environment files.
 - Database access should be restricted to authorized application services.
 
 
