@@ -24,6 +24,7 @@
     "test:imports": "node --test tests/statement-parser-test.mjs tests/statement-import-deduplication-test.mjs",
     "test:v2": "node tests/nexbank-v2-features-test.mjs",
     "test:improvements": "node tests/targeted-improvements-test.mjs",
+    "test:jest": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "test": "node tests/transaction-auth-test.mjs && node tests/stream-test.mjs && node tests/native-http-test.mjs && node tests/db-connection-test.mjs && node tests/promise-chaining-test.mjs && node tests/nexbank-v2-features-test.mjs && node tests/targeted-improvements-test.mjs"
   },
   "dependencies": {
@@ -38,6 +39,7 @@
     "pdfkit": "^0.20.2"
   },
   "devDependencies": {
+    "jest": "^30.5.2",
     "nodemon": "^3.1.14"
   }
 }
