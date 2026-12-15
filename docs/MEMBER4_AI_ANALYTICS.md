@@ -219,3 +219,161 @@ The implementation also validates transaction ownership, model version, assessme
 
 NexShield combines transaction history analysis, feature engineering, unsupervised machine learning, and backend validation to identify unusual financial behavior. Its risk scoring and explanatory output help users understand potentially suspicious activity while accounting for individual transaction patterns.
 
+
+---
+
+## 3. AI Security and Financial Query Processing
+
+### 3.1 AI Security Architecture
+
+NexBank implements security mechanisms to protect financial information during AI-powered interactions.
+
+The AI security utilities process user input, sanitize transaction narration, mask sensitive information, and minimize the financial context provided to the language model.
+
+### 3.2 Input Sanitization
+
+Before processing a user prompt, NexAI applies input sanitization through the AI security utility.
+
+This helps prevent unsafe or malicious input from being passed directly into the AI processing pipeline. The chat route also checks the sanitized input and blocks requests identified as unsafe.
+
+Security events can be recorded when the database is available.
+
+### 3.3 Sensitive Data Masking
+
+The `maskSensitiveData` utility identifies and masks sensitive information in text.
+
+The implementation includes masking for:
+
+- 16-digit card numbers while preserving the last four digits.
+- Account numbers while preserving the last four digits.
+- CVV and CVC security codes.
+- Passwords, JWT values, tokens, and secrets.
+
+This reduces the exposure of confidential information during AI processing.
+
+### 3.4 Minimized Prompt Context
+
+NexBank uses a context minimization mechanism through `buildMinimizedPromptContext`.
+
+Instead of sending raw transaction ledger records or unnecessary personally identifiable information to the language model, the utility prepares a concise context containing:
+
+- Customer's first name.
+- Recognized financial query type.
+- Authoritative financial calculations.
+
+This allows the AI model to explain verified financial results without independently calculating or inventing financial figures.
+
+### 3.5 Financial Query Engine
+
+The Financial Query Engine is responsible for interpreting natural-language financial questions and retrieving accurate financial information from MongoDB.
+
+It uses deterministic query classification and database-backed calculation functions.
+
+The engine does not execute arbitrary LLM-generated code to calculate financial values.
+
+### 3.6 Natural Language Intent Classification
+
+The `classifyFinancialIntent` function analyzes the user's question and identifies the corresponding query category.
+
+The implementation supports the following query types:
+
+1. Top Spending Categories
+2. Month-over-Month Comparison
+3. Income Summary
+4. Savings Rate
+5. Category Increase
+6. Recurring Commitments
+7. Savings Goal Advice
+8. Budget Utilization
+9. Financial Health Summary
+10. What-If Scenario
+11. Account Balance Summary
+12. Recent Transactions
+13. Website Guidance
+14. General Financial Help
+15. Unknown Query
+
+For example, a question such as "Where did I spend the most last month?" can be classified as a spending-category query with a corresponding date range.
+
+### 3.7 Natural Language Date Interpretation
+
+The `parseNaturalDateRange` function interprets date expressions provided by users.
+
+It supports expressions such as:
+
+- Last month or previous month.
+- Specific months and years.
+- Past 30 days.
+- Past 90 days or 3 months.
+- Previous year.
+- Year to date.
+- Annual and yearly periods.
+- Explicit calendar years.
+
+When no date range is specified, the current month is used as the default.
+
+### 3.8 Database-Backed Financial Calculations
+
+The financial query service provides dedicated calculation functions for different financial requirements.
+
+**Category Spending:** Calculates total expenditure, category-wise spending, transaction counts, percentages, and the highest spending category.
+
+**Monthly Cashflow:** Calculates total income, total expenses, net savings, and savings rate.
+
+**Month-over-Month Comparison:** Compares current and previous periods, calculates expense and income changes, and identifies categories with increased spending.
+
+**Recurring Commitments:** Calculates active recurring payments and normalizes daily, weekly, monthly, quarterly, and yearly payments into monthly commitments.
+
+**Budget Utilization:** Compares actual category spending against budget limits and identifies healthy, warning, and exceeded budgets.
+
+**Savings Goal Advice:** Calculates remaining savings requirements, monthly contributions, and progress toward financial goals.
+
+**Financial Health Summary:** Combines cashflow, spending, recurring payments, accounts, savings goals, and budgets to generate a financial overview and proactive insights.
+
+**Account Balance Summary:** Retrieves internal and external account balances and calculates the combined tracked balance.
+
+**Recent Transactions:** Retrieves the latest active transactions with a maximum result limit of 10.
+
+**What-If Scenario:** Simulates potential savings when a user reduces spending in a selected category by a specified percentage.
+
+### 3.9 User and Card-Specific Financial Data
+
+Financial calculations use the authenticated user's database identifier to retrieve the appropriate financial records.
+
+The query service also supports optional card filtering. When a primary card is selected, transactions associated with that card and transactions without a card association can be included.
+
+For a non-primary card, calculations are scoped to the selected card where supported.
+
+This allows NexAI to answer questions using the relevant financial context rather than combining unrelated user or card data.
+
+### 3.10 Financial Query Processing Workflow
+
+The overall financial query workflow is:
+
+1. The user submits a natural-language question through NexAI.
+2. The backend validates and sanitizes the input.
+3. The financial intent classifier identifies the query type.
+4. The date interpreter extracts the relevant time period when required.
+5. The appropriate calculation function retrieves data from MongoDB.
+6. Financial transaction rules determine eligible income and expense records.
+7. The calculation engine generates verified financial results.
+8. Sensitive information is masked and unnecessary context is excluded.
+9. The AI provider generates a natural-language explanation using the verified results.
+10. The response is returned to the frontend with its query type and supporting financial data.
+
+### 3.11 Important Implementation Files
+
+| File | Responsibility |
+|---|---|
+| `server/src/utils/aiSecurity.js` | Input sanitization, sensitive-data masking, and prompt context minimization |
+| `server/src/services/financialQueryService.js` | Intent classification and financial calculation functions |
+| `server/src/services/financialInsightsCalculations.js` | Shared financial insight calculations |
+| `server/src/services/aiProvider.js` | AI provider integration and explanation generation |
+| `server/src/routes/nexAiRoutes.js` | NexAI chat API and request processing |
+
+### 3.12 Conclusion
+
+The AI security and financial query processing components make NexAI more reliable by separating financial calculations from natural-language explanation generation.
+
+Database-backed calculations provide the authoritative financial figures, while security utilities minimize sensitive information shared with the AI provider. Together, these components support secure and context-aware financial assistance.
+
