@@ -281,7 +281,6 @@ Tests should be run according to their scope. Database-connected integration tes
 - Sensitive configuration and API credentials must be stored in environment variables.
 - Database access should be restricted to authorized application services.
 
-**Never commit `.env` files, API keys, database credentials, or other secrets to GitHub.**
 
 ---
 
@@ -311,6 +310,10 @@ Documentation/
 ## Contributors
 
 Developed as a collaborative academic project by a team of four members.
+Avneet Kaur - 2410998521
+Aman Arora - 2410998511
+Aaryan Verma - 2410998506
+Mitansh Kaushal - 24109985
 
 Each team member contributes to different areas of the application, including frontend development, backend services, authentication and security, financial management, AI integration, and administrative functionality.
 
