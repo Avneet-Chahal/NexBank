@@ -25,6 +25,8 @@ import savingsRoutes from "./routes/savingsRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import ticketRoutes from "./routes/ticketRoutes.js";
 import cardRoutes from "./routes/cardRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
+import importRoutes from "./routes/importRoutes.js";
 
 // Initialize Express Application
 const app = express();
@@ -91,6 +93,9 @@ app.use("/api/goals", savingsRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/tickets", ticketRoutes);
 app.use("/api/cards", cardRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/imports", importRoutes);
+app.use("/api", importRoutes);
 
 // =============================================================================
 // 3. Error Handling Middleware

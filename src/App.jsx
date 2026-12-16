@@ -7,6 +7,13 @@ import ProfilePage from "./pages/Profile/ProfilePage";
 import BudgetsPage from "./pages/Budgets/BudgetsPage";
 import SavingsGoalsPage from "./pages/Savings/SavingsGoalsPage";
 import CardsPage from "./pages/Cards/CardsPage";
+import { AccountsDashboardPage } from "./pages/Accounts/AccountsDashboardPage";
+import { AccountDetailsPage } from "./pages/Accounts/AccountDetailsPage";
+import { AccountOpeningPage } from "./pages/Accounts/AccountOpeningPage";
+import { AccountRequestsPage } from "./pages/Accounts/AccountRequestsPage";
+import { FinancialReportsPage } from "./pages/Reports/FinancialReportsPage";
+import { ImportManagementPage } from "./pages/Imports/ImportManagementPage";
+import { NotificationProvider } from "./context/NotificationContext";
 import StatementsPage from "./pages/Statements/StatementsPage";
 import SupportTicketsPage from "./pages/Support/SupportTicketsPage";
 import { getCurrentUser, logoutUser } from "./services/authService";
@@ -14,6 +21,12 @@ import "./App.css";
 
 const PROTECTED_PAGES = [
   "dashboard",
+  "accounts",
+  "account-details",
+  "account-opening",
+  "account-requests",
+  "reports",
+  "imports",
   "profile",
   "budgets",
   "savings",
@@ -48,6 +61,7 @@ const PROTECTED_PAGES = [
  */
 export function App() {
   const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
+  const [selectedAccountId, setSelectedAccountId] = useState(null);
   const [currentPage, setCurrentPage] = useState(() => {
     const activeUser = getCurrentUser();
     return activeUser ? "dashboard" : "home";
@@ -75,12 +89,21 @@ export function App() {
     const targetPage = page === "landing" ? "home" : page;
 
     // Authentication Guard: Disallow direct access to protected pages if unauthenticated
-    if (PROTECTED_PAGES.includes(targetPage) && !currentUser) {
+    if ((PROTECTED_PAGES.includes(targetPage) || targetPage.startsWith("accounts/") || targetPage.startsWith("statements?")) && !currentUser) {
       setCurrentPage("signin");
       return;
     }
 
-    setCurrentPage(targetPage);
+    if (targetPage.startsWith("accounts/")) {
+      setSelectedAccountId(targetPage.split("/")[1]);
+      setCurrentPage("account-details");
+    } else if (targetPage.startsWith("statements?")) {
+      const query = targetPage.split("?")[1] || "";
+      window.history.replaceState({}, "", `${window.location.pathname}?${query}`);
+      setCurrentPage("statements");
+    } else {
+      setCurrentPage(targetPage);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -115,6 +138,7 @@ export function App() {
   const isPublicPage = ["home", "landing", "features", "security", "about", "support"].includes(currentPage);
 
   return (
+    <NotificationProvider>
     <div className="nex-app">
       {/* 
         ========================================================================
@@ -153,6 +177,26 @@ export function App() {
         3. AUTHENTICATED APPLICATION
         ========================================================================
       */}
+      {/* Core Banking – Accounts */}
+      {currentPage === "accounts" && currentUser && (
+        <AccountsDashboardPage user={currentUser} onNavigate={handleNavigate} onLogout={handleLogout} />
+      )}
+      {currentPage === "account-details" && currentUser && (
+        <AccountDetailsPage user={currentUser} accountId={selectedAccountId} onNavigate={handleNavigate} onLogout={handleLogout} />
+      )}
+      {currentPage === "account-opening" && currentUser && (
+        <AccountOpeningPage user={currentUser} onNavigate={handleNavigate} onLogout={handleLogout} />
+      )}
+      {currentPage === "account-requests" && currentUser && (
+        <AccountRequestsPage user={currentUser} onNavigate={handleNavigate} onLogout={handleLogout} />
+      )}
+      {currentPage === "reports" && currentUser && (
+        <FinancialReportsPage user={currentUser} onNavigate={handleNavigate} onLogout={handleLogout} />
+      )}
+      {currentPage === "imports" && currentUser && (
+        <ImportManagementPage user={currentUser} onNavigate={handleNavigate} onLogout={handleLogout} />
+      )}
+
       {/* Page: Dashboard */}
       {currentPage === "dashboard" && currentUser && (
         <DashboardPage
@@ -217,6 +261,7 @@ export function App() {
         />
       )}
     </div>
+    </NotificationProvider>
   );
 }
 

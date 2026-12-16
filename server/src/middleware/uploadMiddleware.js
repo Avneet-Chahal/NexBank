@@ -154,3 +154,115 @@ export function handleAvatarUpload(req, res, next) {
     next();
   });
 }
+
+// Maximum allowed CSV statement file size: 5 Megabytes
+export const MAX_CSV_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+const csvUpload = multer({
+  storage: memoryStorage,
+  limits: {
+    fileSize: MAX_CSV_SIZE_BYTES,
+    files: 1
+  },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const allowedExts = [".csv", ".txt"];
+    const allowedMimes = [
+      "text/csv",
+      "text/plain",
+      "application/vnd.ms-excel",
+      "application/csv",
+      "text/x-csv",
+      "application/octet-stream"
+    ];
+
+    if (!allowedExts.includes(ext) || (!allowedMimes.includes(file.mimetype) && !ext.endsWith(".csv"))) {
+      const err = new Error("Invalid file type: Bank statement must be a valid .csv file.");
+      err.statusCode = 400;
+      return cb(err, false);
+    }
+
+    cb(null, true);
+  }
+});
+
+/**
+ * Middleware handling CSV statement file upload ('file' or 'statement' field)
+ * Also gracefully supports JSON bodies providing raw 'csvData' or 'csvText'
+ */
+export function handleCsvUpload(req, res, next) {
+  // If request has Content-Type application/json or already has body csvData, bypass multer
+  const contentType = req.headers["content-type"] || "";
+  if (contentType.includes("application/json")) {
+    if (req.body && (req.body.csvData || req.body.csvText)) {
+      req.csvText = req.body.csvData || req.body.csvText;
+      req.csvFilename = req.body.filename || "statement.csv";
+      return next();
+    }
+  }
+
+  const multiUpload = csvUpload.fields([
+    { name: "file", maxCount: 1 },
+    { name: "statement", maxCount: 1 }
+  ]);
+
+  multiUpload(req, res, (err) => {
+    if (err) {
+      if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+        return res.status(400).json({
+          success: false,
+          error: {
+            message: "File Too Large: Statement CSV must be smaller than 5MB.",
+            statusCode: 400
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: err.message || "Invalid upload file format. Please upload a valid CSV statement.",
+          statusCode: 400
+        },
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    const uploadedFile = req.files?.file?.[0] || req.files?.statement?.[0] || req.file;
+
+    if (uploadedFile) {
+      const ext = path.extname(uploadedFile.originalname).toLowerCase();
+      if (ext !== ".csv" && ext !== ".txt") {
+        return res.status(400).json({
+          success: false,
+          error: {
+            message: "Invalid file type: Bank statement must be a valid .csv file.",
+            statusCode: 400
+          },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      req.csvText = uploadedFile.buffer.toString("utf8");
+      req.csvFilename = uploadedFile.originalname;
+      req.csvFileSize = uploadedFile.size;
+      return next();
+    }
+
+    if (req.body && (req.body.csvData || req.body.csvText)) {
+      req.csvText = req.body.csvData || req.body.csvText;
+      req.csvFilename = req.body.filename || "statement.csv";
+      req.csvFileSize = Buffer.byteLength(req.csvText, "utf8");
+      return next();
+    }
+
+    return res.status(400).json({
+      success: false,
+      error: {
+        message: "No CSV statement provided. Please upload a .csv file or pass csvData.",
+        statusCode: 400
+      },
+      timestamp: new Date().toISOString()
+    });
+  });
+}

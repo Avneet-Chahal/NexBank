@@ -39,6 +39,16 @@ const NAV_ITEMS = [
     )
   },
   {
+    id: "accounts",
+    label: "Accounts",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+        <rect x="2" y="5" width="20" height="14" rx="2" />
+        <path d="M2 10h20M7 15h4" />
+      </svg>
+    )
+  },
+  {
     id: "cards",
     label: "Cards",
     icon: (
@@ -57,6 +67,24 @@ const NAV_ITEMS = [
         <polyline points="14 2 14 8 20 8" />
         <line x1="16" y1="13" x2="8" y2="13" />
         <line x1="16" y1="17" x2="8" y2="17" />
+      </svg>
+    )
+  },
+  {
+    id: "reports",
+    label: "Reports",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+        <path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 5-6" />
+      </svg>
+    )
+  },
+  {
+    id: "imports",
+    label: "Imports",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+        <path d="M12 3v12m-5-5 5 5 5-5" /><path d="M5 19h14" />
       </svg>
     )
   },
