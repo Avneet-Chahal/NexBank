@@ -1,0 +1,537 @@
+/**
+ * NexBank – Multi-Account Management Stylesheet
+ */
+
+.accounts-layout {
+  min-height: 100vh;
+  background-color: var(--navy-50, #F8FAFC);
+  background-image: 
+    radial-gradient(circle at 12% 16%, rgba(37, 99, 235, 0.035) 0%, transparent 45%),
+    radial-gradient(circle at 88% 84%, rgba(37, 99, 235, 0.035) 0%, transparent 45%);
+  display: flex;
+  flex-direction: column;
+}
+
+.accounts-main {
+  flex: 1;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 24px 64px 24px;
+}
+
+/* Toast */
+.accounts-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 14px 20px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+  z-index: 2000;
+  animation: slideUpToast 250ms ease;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.accounts-toast svg {
+  color: #10B981;
+}
+
+@keyframes slideUpToast {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* Header */
+.accounts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.accounts-header__title {
+  font-size: 1.95rem;
+  font-weight: 800;
+  color: var(--navy-900, #0F172A);
+  letter-spacing: -0.03em;
+}
+
+.accounts-header__subtitle {
+  font-size: 0.95rem;
+  color: var(--navy-500, #64748B);
+  margin-top: 4px;
+}
+
+.accounts-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.acc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 160ms ease;
+  border: none;
+}
+
+.acc-action-btn--primary {
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+}
+
+.acc-action-btn--primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+}
+
+.acc-action-btn--secondary {
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #CBD5E1;
+}
+
+.acc-action-btn--secondary:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+}
+
+/* Portfolio Summary Card */
+.portfolio-summary-card {
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+  border-radius: 18px;
+  padding: 28px 32px;
+  color: #FFFFFF;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.15);
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.portfolio-badge {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.12);
+  color: #60A5FA;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+
+.portfolio-balance {
+  font-size: 2.35rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #F8FAFC;
+}
+
+.portfolio-sub {
+  font-size: 0.85rem;
+  color: #94A3B8;
+  margin-top: 6px;
+  max-width: 480px;
+  line-height: 1.45;
+}
+
+.primary-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+}
+
+.primary-pill__label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #60A5FA;
+  letter-spacing: 0.08em;
+}
+
+.primary-pill__value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin: 4px 0 2px 0;
+}
+
+.primary-pill__num {
+  font-family: ui-monospace, monospace;
+  font-size: 0.84rem;
+  color: #94A3B8;
+}
+
+/* List Header */
+.accounts-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.section-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.data-source-tag {
+  font-size: 0.78rem;
+  color: #64748B;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+/* Grid */
+.accounts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 24px;
+}
+
+@media (max-width: 600px) {
+  .accounts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.account-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+  position: relative;
+}
+
+.account-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.account-card--primary {
+  border-color: #60A5FA;
+  box-shadow: 0 4px 20px rgba(37, 99, 235, 0.08);
+}
+
+.account-card--closed {
+  opacity: 0.75;
+  background: #F8FAFC;
+}
+
+.account-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.account-type-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-card__type {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.primary-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #EFF6FF;
+  color: #2563EB;
+  border: 1px solid #BFDBFE;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.status-badge--active {
+  background: #ECFDF5;
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.status-badge--closed {
+  background: #FEE2E2;
+  color: #DC2626;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+}
+
+.status-badge--dormant {
+  background: #FFFBEB;
+  color: #D97706;
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.account-card__nickname {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #0F172A;
+  margin-top: -6px;
+}
+
+.account-card__balance-block {
+  background: #F8FAFC;
+  border-radius: 12px;
+  padding: 14px 16px;
+  border: 1px solid #F1F5F9;
+}
+
+.balance-label {
+  font-size: 0.75rem;
+  color: #64748B;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.balance-amount {
+  font-size: 1.65rem;
+  font-weight: 900;
+  color: #059669;
+  margin-top: 2px;
+}
+
+.account-card__metadata {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.meta-label {
+  color: #64748B;
+}
+
+.meta-value {
+  color: #0F172A;
+  font-weight: 600;
+}
+
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+
+.account-card__actions {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 140ms ease;
+  border: none;
+}
+
+.card-btn--primary {
+  background: #F0F6FF;
+  color: #2563EB;
+  border: 1px solid #BFDBFE;
+}
+
+.card-btn--primary:hover {
+  background: #2563EB;
+  color: #FFFFFF;
+}
+
+.card-btn--secondary {
+  background: #F8FAFC;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+
+.card-btn--secondary:hover {
+  background: #E2E8F0;
+  color: #0F172A;
+}
+
+/* Info Banner */
+.accounts-info-banner {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 36px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.info-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #EFF6FF;
+  color: #2563EB;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.info-text h4 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin-bottom: 4px;
+}
+
+.info-text p {
+  font-size: 0.84rem;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.empty-accounts-box {
+  background: #FFFFFF;
+  border: 1px dashed #CBD5E1;
+  border-radius: 16px;
+  padding: 48px;
+  text-align: center;
+  color: #64748B;
+}
+
+.empty-accounts-box h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 12px 0 6px 0;
+}
+
+.accounts-layout {
+  background: var(--surface-page);
+}
+
+.accounts-main {
+  max-width: 1320px;
+  padding: 28px 28px 52px;
+}
+
+.accounts-header__title {
+  font-size: clamp(1.65rem, 2.4vw, 2.05rem);
+}
+
+.portfolio-summary-card {
+  background:
+    radial-gradient(ellipse at 92% 4%, rgba(37, 99, 235, 0.2), transparent 36%),
+    linear-gradient(120deg, #111a20 0%, #1b2932 68%, #26343b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 30px 34px;
+  box-shadow: 0 18px 34px rgba(13, 20, 27, 0.16);
+}
+
+.accounts-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+}
+
+.account-card {
+  border-color: rgba(22, 33, 43, 0.11);
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 5px 18px rgba(19, 31, 40, 0.045);
+}
+
+.account-card__balance-block {
+  background: linear-gradient(135deg, #f3f5f5 0%, #fff 100%);
+  border-color: var(--border-default);
+  padding: 16px;
+}
+
+.account-card--primary {
+  border-color: var(--primary-300);
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.1);
+}
+
+.primary-tag,
+.card-btn--primary {
+  background: var(--primary-50);
+  border-color: var(--primary-200);
+  color: var(--primary-700);
+}
+
+.accounts-info-banner {
+  border-color: var(--border-default);
+  background: var(--surface-card);
+}
+
+@media (max-width: 680px) {
+  .accounts-main {
+    padding: 22px 16px 40px;
+  }
+
+  .portfolio-summary-card {
+    padding: 24px 20px;
+  }
+
+  .portfolio-balance {
+    font-size: clamp(1.8rem, 8vw, 2.25rem);
+  }
+
+  .primary-pill {
+    min-width: 0;
+    width: 100%;
+  }
+}

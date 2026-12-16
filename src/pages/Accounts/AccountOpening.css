@@ -1,0 +1,506 @@
+/**
+ * NexBank – Account Opening Application Stylesheet
+ */
+
+.account-opening-layout {
+  min-height: 100vh;
+  background-color: var(--navy-50, #F8FAFC);
+  display: flex;
+  flex-direction: column;
+}
+
+.account-opening-main {
+  flex: 1;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 24px 64px 24px;
+}
+
+.account-opening-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.opening-title {
+  font-size: 1.95rem;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.03em;
+}
+
+.opening-subtitle {
+  font-size: 0.95rem;
+  color: #64748B;
+  margin-top: 4px;
+}
+
+/* Admin Toggle */
+.admin-toggle-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  padding: 8px 14px;
+  border-radius: 10px;
+}
+
+.admin-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.switch-label {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+}
+
+.switch-label input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #CBD5E1;
+  transition: 200ms ease;
+  border-radius: 20px;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: 200ms ease;
+  border-radius: 50%;
+}
+
+input:checked + .slider {
+  background-color: #2563EB;
+}
+
+input:checked + .slider:before {
+  transform: translateX(16px);
+}
+
+/* Academic Banner */
+.academic-disclaimer-banner {
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.disclaimer-icon {
+  color: #2563EB;
+  flex-shrink: 0;
+}
+
+.disclaimer-text {
+  font-size: 0.85rem;
+  color: #1E3A8A;
+  line-height: 1.5;
+}
+
+/* Grid */
+.opening-content-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .opening-content-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.opening-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 32px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+.form-heading {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.form-subheading {
+  font-size: 0.86rem;
+  color: #64748B;
+  margin: 4px 0 24px 0;
+}
+
+.type-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 650px) {
+  .type-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.type-select-card {
+  border: 2px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 18px;
+  cursor: pointer;
+  transition: all 160ms ease;
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+}
+
+.type-select-card:hover {
+  border-color: #60A5FA;
+  transform: translateY(-2px);
+}
+
+.type-select-card--active {
+  border-color: #2563EB !important;
+  background: #F0F6FF !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
+}
+
+.type-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #F1F5F9;
+  color: #2563EB;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.type-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin-bottom: 4px;
+}
+
+.type-desc {
+  font-size: 0.78rem;
+  color: #64748B;
+  line-height: 1.4;
+  flex: 1;
+  margin-bottom: 12px;
+}
+
+.min-deposit-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #059669;
+  background: #ECFDF5;
+  padding: 3px 8px;
+  border-radius: 6px;
+  align-self: flex-start;
+}
+
+.opening-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.submit-app-btn {
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+  color: #FFFFFF;
+  border: none;
+  padding: 14px 24px;
+  border-radius: 12px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: all 180ms ease;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+}
+
+.submit-app-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+}
+
+/* Tracking Column */
+.tracking-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.tracking-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.tracking-desc {
+  font-size: 0.8rem;
+  color: #64748B;
+  margin: 2px 0 16px 0;
+}
+
+.apps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-item {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.app-type {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.app-status {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  text-transform: uppercase;
+}
+
+.app-status--pending {
+  background: #FFFBEB;
+  color: #B45309;
+}
+
+.app-status--approved {
+  background: #ECFDF5;
+  color: #059669;
+}
+
+.app-status--rejected {
+  background: #FEE2E2;
+  color: #DC2626;
+}
+
+.app-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: #64748B;
+}
+
+.app-result-box {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  color: #166534;
+}
+
+.app-remarks {
+  font-size: 0.76rem;
+  color: #64748B;
+  background: #FFFFFF;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #E2E8F0;
+}
+
+.admin-sandbox-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sandbox-btn {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: none;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.sandbox-btn--approve {
+  background: #ECFDF5;
+  color: #059669;
+  border: 1px solid #A7F3D0;
+}
+
+.sandbox-btn--approve:hover {
+  background: #059669;
+  color: #FFFFFF;
+}
+
+.sandbox-btn--reject {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+}
+
+.sandbox-btn--reject:hover {
+  background: #DC2626;
+  color: #FFFFFF;
+}
+
+.empty-apps-box {
+  padding: 32px 16px;
+  text-align: center;
+  color: #94A3B8;
+  font-size: 0.84rem;
+}
+
+/* Success Card */
+.success-app-card {
+  text-align: center;
+}
+
+.success-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #ECFDF5;
+  color: #059669;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.app-id-display {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #2563EB;
+  background: #EFF6FF;
+  border: 1px dashed #60A5FA;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 14px 0;
+}
+
+.app-next-steps {
+  font-size: 0.84rem;
+  color: #64748B;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+.account-opening-layout {
+  background: var(--surface-page);
+}
+
+.account-opening-main {
+  max-width: 1320px;
+  padding: 28px 28px 52px;
+}
+
+.opening-title {
+  font-size: clamp(1.6rem, 2.4vw, 2.05rem);
+}
+
+.academic-disclaimer-banner {
+  border-color: var(--primary-200);
+  background: linear-gradient(110deg, var(--primary-50), var(--surface-card));
+  color: var(--navy-800);
+}
+
+.opening-content-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 360px);
+  gap: 22px;
+}
+
+.opening-card,
+.tracking-card {
+  border-color: rgba(22, 33, 43, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 5px 18px rgba(19, 31, 40, 0.045);
+}
+
+.type-cards-grid {
+  gap: 12px;
+}
+
+.type-select-card {
+  border-color: var(--border-default);
+}
+
+.type-select-card--active {
+  border-color: var(--primary-500) !important;
+  background: var(--primary-50) !important;
+  box-shadow: 0 5px 16px rgba(37, 99, 235, 0.12);
+}
+
+.type-icon {
+  background: var(--primary-50);
+  color: var(--primary-700);
+}
+
+.submit-app-btn {
+  background: var(--primary-gradient);
+}
+
+.submit-app-btn:hover:not(:disabled) {
+  background: var(--primary-hover-gradient);
+}
+
+@media (max-width: 760px) {
+  .account-opening-main {
+    padding: 22px 16px 40px;
+  }
+
+  .opening-card {
+    padding: 24px 18px;
+  }
+}
+
+@media (max-width: 960px) {
+  .opening-content-grid {
+    grid-template-columns: 1fr;
+  }
+}

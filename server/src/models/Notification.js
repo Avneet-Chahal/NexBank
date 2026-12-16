@@ -19,9 +19,13 @@ const notificationSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
+    eventId: {
+      type: String,
+      trim: true
+    },
     type: {
       type: String,
-      enum: ["activity", "budget_warning", "bill_reminder", "security"],
+      enum: ["activity", "budget_warning", "bill_reminder", "security", "goal_reminder", "transaction"],
       default: "activity"
     },
     isRead: {
@@ -31,8 +35,20 @@ const notificationSchema = new mongoose.Schema(
     }
   },
   {
-    timestamps: true
+    timestamps: true,
+    toJSON: {
+      transform: function (doc, ret) {
+        ret.id = ret._id ? ret._id.toString() : ret.id;
+        delete ret.__v;
+        return ret;
+      }
+    }
   }
+);
+
+notificationSchema.index(
+  { user: 1, eventId: 1 },
+  { unique: true, partialFilterExpression: { eventId: { $type: "string" } } }
 );
 
 export const Notification =
