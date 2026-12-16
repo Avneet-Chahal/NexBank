@@ -315,10 +315,11 @@ Documentation/
 ## Contributors
 
 Developed as a collaborative academic project by a team of four members.
+
 Avneet Kaur - 2410998521
 Aman Arora - 2410998511
 Aaryan Verma - 2410998506
-Mitansh Kaushal - 24109985
+Mitansh Kaushal - 2410998551
 
 Each team member contributes to different areas of the application, including frontend development, backend services, authentication and security, financial management, AI integration, and administrative functionality.
 
